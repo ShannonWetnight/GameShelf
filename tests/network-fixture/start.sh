@@ -5,7 +5,12 @@ set -eu
 # are observable; ordinary smoke fixtures retain their stricter defaults.
 if [ "${GAMESHELF_CONTAINMENT_FIXTURE:-0}" = 1 ]; then
     export RCLONE_LOCAL_COPY_LINKS=true
-    export RCLONE_DIR_CACHE_TIME=0s
+fi
+export RCLONE_DIR_CACHE_TIME=0s
+library_root=/fixture
+if [ "${GAMESHELF_SERVER_BOUNDARY_FIXTURE:-0}" = 1 ]; then
+    library_root=/fixture/Library
+    mkdir -p "$library_root"
 fi
 cat > /etc/samba/smb.conf <<'CONFIG'
 [global]
@@ -26,12 +31,15 @@ CONFIG
 if [ "${GAMESHELF_CONTAINMENT_FIXTURE:-0}" = 1 ]; then
     sed -i 's/follow symlinks = no/follow symlinks = yes/' /etc/samba/smb.conf
 fi
-printf '/fixture (ro,insecure,all_squash,anonuid=10001,anongid=10001)\n' > /etc/exports
+if [ "${GAMESHELF_SERVER_BOUNDARY_FIXTURE:-0}" = 1 ]; then
+    sed -i 's|path = /fixture$|path = /fixture/Library|' /etc/samba/smb.conf
+fi
+printf '%s (ro,insecure,all_squash,anonuid=10001,anongid=10001)\n' "$library_root" > /etc/exports
 rpcbind -f -w &
 until nc -z 127.0.0.1 111; do sleep .1; done
 unfsd -d -e /etc/exports &
 smbd --foreground --no-process-group --configfile=/etc/samba/smb.conf &
-if [ "${GAMESHELF_CONTAINMENT_FIXTURE:-0}" = 1 ]; then
+if [ "${GAMESHELF_CONTAINMENT_FIXTURE:-0}" = 1 ] || [ "${GAMESHELF_SERVER_BOUNDARY_FIXTURE:-0}" = 1 ]; then
     # Preserve actual SFTP link metadata. A VFS server backed by copy-links
     # would hide those links before the client could exercise skip_links.
     ssh-keygen -A
@@ -45,12 +53,26 @@ ForceCommand internal-sftp
 Subsystem sftp internal-sftp
 PidFile /run/containment-sshd.pid
 CONFIG
+    if [ "${GAMESHELF_SERVER_BOUNDARY_FIXTURE:-0}" = 1 ]; then
+        sed -i 's|ChrootDirectory /fixture$|ChrootDirectory /fixture/Library|' /tmp/containment-sshd.conf
+    fi
     /usr/sbin/sshd -D -e -f /tmp/containment-sshd.conf &
 else
     rclone serve sftp /fixture --addr :2022 --user reader --pass fixture-password --read-only --log-level ERROR &
 fi
-rclone serve webdav /fixture --addr :8085 --user reader --pass fixture-password --read-only --log-level ERROR &
-rclone serve ftp /fixture --addr :2121 --user reader --pass fixture-password --read-only --passive-port 32000-32010 --log-level ERROR &
+if [ "${GAMESHELF_SERVER_BOUNDARY_FIXTURE:-0}" = 1 ]; then
+    # Listing filters alone do not confine direct GET/RETR reads. Give these
+    # disposable servers an actual filesystem root with no Outside sibling.
+    # Invoke Alpine's loader directly so no runtime subdirectory looks like a
+    # game. These two root-level fixture files are never indexed as games.
+    cp /usr/bin/rclone "$library_root/.fixture-rclone"
+    cp /lib/ld-musl-*.so.1 "$library_root/.fixture-loader"
+    chroot "$library_root" /.fixture-loader /.fixture-rclone serve webdav / --addr :8085 --user reader --pass fixture-password --read-only --log-level ERROR &
+    chroot "$library_root" /.fixture-loader /.fixture-rclone serve ftp / --addr :2121 --user reader --pass fixture-password --read-only --passive-port 32000-32010 --log-level ERROR &
+else
+    rclone serve webdav "$library_root" --addr :8085 --user reader --pass fixture-password --read-only --log-level ERROR &
+    rclone serve ftp "$library_root" --addr :2121 --user reader --pass fixture-password --read-only --passive-port 32000-32010 --log-level ERROR &
+fi
 cat > /etc/vsftpd/vsftpd.conf <<'CONFIG'
 listen=YES
 background=NO
@@ -82,5 +104,8 @@ pasv_addr_resolve=YES
 pasv_address=network-fixture
 userlist_enable=NO
 CONFIG
+if [ "${GAMESHELF_SERVER_BOUNDARY_FIXTURE:-0}" = 1 ]; then
+    sed -i 's|local_root=/fixture$|local_root=/fixture/Library|' /etc/vsftpd/vsftpd.conf
+fi
 vsftpd /etc/vsftpd/vsftpd.conf &
 wait

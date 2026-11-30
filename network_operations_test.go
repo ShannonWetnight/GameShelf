@@ -48,7 +48,7 @@ func operationSource(protocol string) networkSource {
 	if protocol == "webdav" {
 		scheme = "https"
 	}
-	return networkSource{Protocol: protocol, URL: scheme + "://nas/games", Username: "fixture-user", Password: "fixture-password", HostKey: "ssh-ed25519 AAAA"}
+	return networkSource{ServerBoundaryConfirmed: true, Protocol: protocol, URL: scheme + "://nas/games", Username: "fixture-user", Password: "fixture-password", HostKey: "ssh-ed25519 AAAA"}
 }
 
 func TestRemoteCommandRejectsUnsupportedOperationsBeforeProcesses(t *testing.T) {

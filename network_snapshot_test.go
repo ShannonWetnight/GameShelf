@@ -23,7 +23,7 @@ func snapshotFixture(t *testing.T) (networkSource, *bool) {
 		cachedIDs, cachedIDRoot, cachedIDData = oldIDs, oldRoot, oldData
 	})
 	rootDir, rootDirs = "", nil
-	source := networkSource{ID: newSourceID(), URL: "smb://nas/games", Protocol: "smb", Name: "NAS", Username: "private-user", Password: "private-password", PasswordCipher: "private-cipher"}
+	source := networkSource{ServerBoundaryConfirmed: true, ID: newSourceID(), URL: "smb://nas/games", Protocol: "smb", Name: "NAS", Username: "private-user", Password: "private-password", PasswordCipher: "private-cipher"}
 	setActiveSources([]networkSource{source})
 	online := true
 	networkList = func(context.Context, networkSource, bool) ([]remoteItem, error) {

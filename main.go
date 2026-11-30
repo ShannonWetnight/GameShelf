@@ -986,7 +986,11 @@ func writeLibraryBackupWithHealth(dst io.Writer, includeState, includeLogs, incl
 		if err := validatePreferences(settings.Preferences); err != nil {
 			return err
 		}
-		contents, marshalErr := json.MarshalIndent(publicSettings(settings), "", "  ")
+		exported := publicSettings(settings)
+		for i := range exported.Sources {
+			exported.Sources[i].ServerBoundaryConfirmed = false
+		}
+		contents, marshalErr := json.MarshalIndent(exported, "", "  ")
 		if marshalErr != nil {
 			err = marshalErr
 		} else {

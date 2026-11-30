@@ -142,7 +142,7 @@ func TestHealthNetworkErrorsAreSanitizedAndStatusAggregated(t *testing.T) {
 	rootDirs = nil
 	old := snapshotSources()
 	defer setActiveSources(old)
-	source := networkSource{ID: "share1", Protocol: "smb", URL: "smb://server/games", Name: "Family Library"}
+	source := networkSource{ServerBoundaryConfirmed: true, ID: "share1", Protocol: "smb", URL: "smb://server/games", Name: "Family Library"}
 	setActiveSources([]networkSource{source})
 	original := healthNetworkList
 	defer func() { healthNetworkList = original }()

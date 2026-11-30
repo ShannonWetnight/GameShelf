@@ -204,7 +204,7 @@ func TestWebDAVNetworkLibraryStreamsFilesCoversZIPAndRanges(t *testing.T) {
 			t.Fatal(err)
 		}
 		t.Setenv("SSL_CERT_FILE", cert)
-		source := networkSource{Protocol: "webdav", URL: tlsServer.URL, Username: "reader", Password: "test-password"}
+		source := networkSource{ServerBoundaryConfirmed: true, Protocol: "webdav", URL: tlsServer.URL, Username: "reader", Password: "test-password"}
 		var out bytes.Buffer
 		if err := copyRemote(ctx, &out, source, "Network Game/game.bin", 0, -1); err != nil || !bytes.Equal(out.Bytes(), payload) {
 			t.Fatalf("custom CA transfer failed: %v", err)
@@ -222,13 +222,13 @@ func TestWebDAVNetworkLibraryStreamsFilesCoversZIPAndRanges(t *testing.T) {
 		t.Setenv("http_proxy", proxy.URL)
 		t.Setenv("NO_PROXY", "")
 		t.Setenv("no_proxy", "")
-		source := networkSource{Protocol: "webdav", URL: "http://gameshelf-proxy-fixture.invalid", Username: "reader", Password: "test-password"}
+		source := networkSource{ServerBoundaryConfirmed: true, Protocol: "webdav", URL: "http://gameshelf-proxy-fixture.invalid", Username: "reader", Password: "test-password"}
 		var out bytes.Buffer
 		if err := copyRemote(ctx, &out, source, "Network Game/game.bin", 0, -1); err != nil || !bytes.Equal(out.Bytes(), payload) || calls.Load() == 0 {
 			t.Fatalf("proxy transfer failed: %v", err)
 		}
 	})
-	value := serverSettings{DataDir: data, RefreshInterval: "0", Sources: []networkSource{{ID: newSourceID(), URL: "http://" + address, Protocol: "webdav", Password: "test-password", Username: "reader", Name: "WebDAV fixture"}}}
+	value := serverSettings{DataDir: data, RefreshInterval: "0", Sources: []networkSource{{ServerBoundaryConfirmed: true, ID: newSourceID(), URL: "http://" + address, Protocol: "webdav", Password: "test-password", Username: "reader", Name: "WebDAV fixture"}}}
 	if err = saveServerSettings(value); err != nil {
 		t.Fatal(err)
 	}
@@ -385,7 +385,7 @@ func TestSFTPVerifiesPinnedServerKeyAndStreamsAuthenticatedFiles(t *testing.T) {
 		}
 		time.Sleep(20 * time.Millisecond)
 	}
-	source := networkSource{ID: newSourceID(), Name: "SSH", Protocol: "sftp", URL: "sftp://" + address + "/", Username: "reader", Password: "fixture-password", HostKey: sshRSAHostKey(&key.PublicKey)}
+	source := networkSource{ServerBoundaryConfirmed: true, ID: newSourceID(), Name: "SSH", Protocol: "sftp", URL: "sftp://" + address + "/", Username: "reader", Password: "fixture-password", HostKey: sshRSAHostKey(&key.PublicKey)}
 	items, err := listRemote(ctx, source, true)
 	if err != nil {
 		t.Fatal("pinned SFTP connection failed", err, logs.String())
@@ -433,7 +433,7 @@ func TestRemovedNetworkSourceDisappearsWhenReplacementIsOffline(t *testing.T) {
 
 func TestNetworkSettingsBackupOmitsPasswordsAndEncryptionKey(t *testing.T) {
 	_, data := setupFreshServer(t)
-	value := serverSettings{DataDir: data, RefreshInterval: "168h", Sources: []networkSource{{URL: "smb://nas/games", Password: "secret-not-for-backups"}}}
+	value := serverSettings{DataDir: data, RefreshInterval: "168h", Sources: []networkSource{{ServerBoundaryConfirmed: true, URL: "smb://nas/games", Password: "secret-not-for-backups"}}}
 	if err := saveServerSettings(value); err != nil {
 		t.Fatal(err)
 	}
@@ -473,6 +473,9 @@ func TestNetworkSettingsBackupOmitsPasswordsAndEncryptionKey(t *testing.T) {
 		}
 		if len(settings.Sources) != 1 || settings.Sources[0].ID != configuredSettings.Sources[0].ID {
 			t.Fatal("source identity missing from backup")
+		}
+		if settings.Sources[0].ServerBoundaryConfirmed || !configuredSettings.Sources[0].ServerBoundaryConfirmed {
+			t.Fatal("backup carried server confirmation or changed the live setting")
 		}
 	}
 	if !found {

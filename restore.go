@@ -333,6 +333,7 @@ func handleLibraryRestore(w http.ResponseWriter, r *http.Request) {
 			effective.DataDir = dataDir
 		}
 		for i := range effective.Sources {
+			effective.Sources[i].ServerBoundaryConfirmed = false
 			effective.Sources[i].Password = ""
 			effective.Sources[i].PasswordCipher = ""
 			effective.Sources[i].HasPassword = false

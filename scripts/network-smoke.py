@@ -95,7 +95,7 @@ def main(image):
                 ("ftps", "ftps://network-fixture:990/"),
             ]
             for protocol, url in protocols:
-                source = dict(id="", name=protocol.upper() + " fixture", protocol=protocol, url=url,
+                source = dict(serverBoundaryConfirmed=True, id="", name=protocol.upper() + " fixture", protocol=protocol, url=url,
                     username="" if protocol == "nfs" else "reader", password="" if protocol == "nfs" else "fixture-password",
                     nfsVersion=0, uid=10001, gid=10001)
                 for attempt in range(3):

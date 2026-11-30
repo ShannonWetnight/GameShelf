@@ -121,6 +121,12 @@ Use a server account restricted to reading the intended folders. GameShelf's con
 
 The configured network folder is a path selection, not a server-side sandbox. Servers may resolve links or aliases outside that folder, and paths can change after indexing. Restrict the account, share, export, or server jail to the intended library; read-only permissions alone do not restrict which files can be read. See the [remote containment review](docs/remote-containment.md) for protocol differences and remaining race limitations.
 
+**A server-side library boundary is required for every direct network location.** Use a dedicated share/export/jail/virtual root and restrict the account to that library. Block links, junctions, referrals, and aliases that expose other folders or games. A jail around a larger tree does not confine a selected subfolder. Follow the [server configuration guide](docs/network-library-boundaries.md), then confirm the boundary and link policy in the Network editor before connecting. The confirmation records your configuration; GameShelf's connection test checks readability and cannot verify remote server policies.
+
+Existing locations without this confirmation pause after upgrading. Open **Library Sources**, edit each network location, configure its server boundary, confirm it, test, and save the location and source list. Previously indexed catalogs remain available offline. Changing connection details clears the editor's confirmation. Settings backups omit it, and restoring server settings always requires fresh confirmation, including passwordless locations. Local or host-mounted folders do not need this step.
+
+Remote reads and cached folder artwork are bound to the indexed location and account identity. Changing either requires a fresh scan; older cached folder artwork may need to be fetched again after this upgrade. Uploaded artwork is unaffected.
+
 ### Organize the collection
 
 Each direct child folder becomes a game. Its files and subfolders are included in downloads:

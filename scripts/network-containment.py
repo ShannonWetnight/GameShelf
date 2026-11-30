@@ -56,10 +56,10 @@ def zip_contents(body):
         position = start
 
 
-def main(image, report_path):
+def main(image, report_path, server_boundary=False):
     network = "gameshelf-containment-" + uuid.uuid4().hex[:10]
     server = app = None
-    report = {"scope": "disposable tmpfs only", "protocols": {}}
+    report = {"scope": "disposable tmpfs only", "server_boundary": server_boundary, "protocols": {}}
     fixture_image = "gameshelf:network-test-servers"
     context = pathlib.Path(__file__).resolve().parents[1] / "tests" / "network-fixture"
     import subprocess
@@ -71,7 +71,8 @@ def main(image, report_path):
     docker("network", "create", http_network)
     try:
         server = docker("run", "-d", "--network", network, "--network-alias", "network-fixture",
-                        "--tmpfs", "/fixture:rw,mode=0755", "--env", "GAMESHELF_CONTAINMENT_FIXTURE=1",
+                        "--tmpfs", "/fixture:rw,exec,mode=0755" if server_boundary else "/fixture:rw,mode=0755", "--env",
+                        "GAMESHELF_SERVER_BOUNDARY_FIXTURE=1" if server_boundary else "GAMESHELF_CONTAINMENT_FIXTURE=1",
                         "--security-opt", "no-new-privileges:true", fixture_image)
         # Copy only the fixture's ephemeral public CA into a Docker volume.
         ca_volume = network + "-ca"
@@ -132,7 +133,7 @@ def main(image, report_path):
         def reset(clean_links=True):
             # Constants only, inside the newly created server's tmpfs.
             mutate('''
-                rm -rf /fixture/Library /fixture/Outside
+                rm -rf /fixture/Library/* /fixture/Outside
                 mkdir -p /fixture/Library/Game/Sub /fixture/Outside/Game/Sub /fixture/Outside/Dir
                 printf '%s' "$INSIDE" > /fixture/Library/Game/game.bin
                 printf '%s' "$INSIDE" > /fixture/Library/Game/Sub/file.bin
@@ -161,15 +162,15 @@ def main(image, report_path):
 
         configured = False
         for protocol, url in [
-            ("smb", "smb://network-fixture/games/Library"),
+            ("smb", "smb://network-fixture/games" + ("" if server_boundary else "/Library")),
             ("nfs", "nfs://network-fixture/fixture/Library"),
-            ("sftp", "sftp://network-fixture:2022/Library"),
-            ("webdav", "http://network-fixture:8085/Library"),
-            ("ftp", "ftp://network-fixture:2121/Library"),
-            ("ftps", "ftps://network-fixture:990/Library"),
+            ("sftp", "sftp://network-fixture:2022/" + ("" if server_boundary else "Library")),
+            ("webdav", "http://network-fixture:8085/" + ("" if server_boundary else "Library")),
+            ("ftp", "ftp://network-fixture:2121/" + ("" if server_boundary else "Library")),
+            ("ftps", "ftps://network-fixture:990/" + ("" if server_boundary else "Library")),
         ]:
             reset(clean_links=False)
-            source = dict(protocol=protocol, url=url, name=protocol + " containment fixture",
+            source = dict(serverBoundaryConfirmed=True, protocol=protocol, url=url, name=protocol + " containment fixture",
                           username="" if protocol == "nfs" else "reader",
                           password="" if protocol == "nfs" else "fixture-password", uid=10001, gid=10001)
             result = request("/api/network-test", source)
@@ -190,6 +191,12 @@ def main(image, report_path):
             assert body == INSIDE, (protocol, outcomes)
             outcomes["static_link"], _ = observe(file_path + "linked.bin")
             outcomes["static_link_directory"], _ = observe(file_path + "LinkedDir/file.bin")
+            if server_boundary:
+                assert "LinkedGame" not in outcomes["indexed_games"], (protocol, outcomes)
+                # Some FTP listings expose blocked links as zero-byte objects.
+                # The boundary is enforced on reads, not inferred from names.
+                assert not outcomes["static_link"]["outside_content"], (protocol, outcomes)
+                assert not outcomes["static_link_directory"]["outside_content"], (protocol, outcomes)
             for bad in ["../Outside/game.bin", "/Outside/game.bin", "Sub/../../Outside/game.bin"]:
                 observation, _ = observe(file_path + urllib.parse.quote(bad, safe=""))
                 assert observation["status"] in (400, 404) and not observation["outside_content"], observation
@@ -210,7 +217,9 @@ def main(image, report_path):
                     result[key], _ = observe(path, archive, marker)
                 return result
 
-            workflows("static_link_workflows")
+            result = workflows("static_link_workflows")
+            if server_boundary:
+                assert all(not item["outside_content"] for item in result.values()), (protocol, result)
             reset()
             docker("exec", server, "sh", "-ec", '''
                 rm /fixture/Library/Game/game.bin /fixture/Library/Game/cover.png
@@ -218,7 +227,7 @@ def main(image, report_path):
                 ln -s ../../Outside/cover.png /fixture/Library/Game/cover.png
             ''')
             result = workflows("file_replaced_by_link")
-            if protocol in ("sftp", "nfs"):
+            if server_boundary or protocol in ("sftp", "nfs"):
                 assert all(not item["outside_content"] for item in result.values()), (protocol, result)
             reset()
             docker("exec", server, "sh", "-ec", '''
@@ -226,7 +235,7 @@ def main(image, report_path):
                 ln -s ../../Outside/Dir /fixture/Library/Game/Sub
             ''')
             outcomes["parent_replaced_by_link"], _ = observe(file_path + "Sub/file.bin")
-            if protocol in ("sftp", "nfs"):
+            if server_boundary or protocol in ("sftp", "nfs"):
                 assert not outcomes["parent_replaced_by_link"]["outside_content"], protocol
             reset()
             docker("exec", server, "sh", "-ec", '''
@@ -234,7 +243,7 @@ def main(image, report_path):
                 ln -s ../Outside/Game /fixture/Library/Game
             ''')
             result = workflows("game_replaced_by_link")
-            if protocol in ("sftp", "nfs"):
+            if server_boundary or protocol in ("sftp", "nfs"):
                 assert all(not item["outside_content"] for item in result.values()), (protocol, result)
             reset()
             # There are no static aliases in this regression: any returned marker
@@ -301,5 +310,6 @@ if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("image")
     parser.add_argument("--report", default="reports/network-containment.json")
+    parser.add_argument("--server-boundary", action="store_true", help="Require no outside-file exposure with dedicated server namespaces and link restrictions")
     args = parser.parse_args()
-    main(args.image, args.report)
+    main(args.image, args.report, args.server_boundary)

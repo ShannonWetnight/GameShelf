@@ -26,6 +26,7 @@ case "$1" in
   network)
     python3 -u scripts/network-smoke.py gameshelf:candidate
     python3 -u scripts/network-containment.py gameshelf:candidate --report reports/network-containment.json
+    python3 -u scripts/network-containment.py gameshelf:candidate --server-boundary --report reports/network-server-boundary.json
     ;;
   smb) python3 -u scripts/smb-write-smoke.py gameshelf:candidate ;;
   scan) bash scripts/scan.sh ;;

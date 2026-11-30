@@ -6,6 +6,13 @@ only server-side namespace/access restrictions prevent reads of other content
 that the account can access. Local `os.OpenRoot` protections do not extend to
 the network connectors.
 
+GameShelf now requires an operator-confirmed server-side library boundary and
+link policy before any direct connector use. Existing unconfirmed locations
+pause and restored settings must be confirmed again. This is a required server
+configuration contract, not client-side verification or a race-free protocol
+primitive. See [configuration and verification](network-library-boundaries.md).
+The review below retains the limitations of deliberately uncontained servers.
+
 ## Confirmed implementation behavior
 
 All protocols reject lexical parent traversal and invalid relative paths.

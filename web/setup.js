@@ -185,7 +185,7 @@
   function editorSource() {
     const nfs = $('network-protocol').value === 'nfs';
     return { id: editorID, protocol: $('network-protocol').value, url: $('network-url').value.trim(), name: $('network-name').value.trim(), username: nfs ? '' : $('network-username').value,
-      password: nfs ? '' : $('network-password').value, hasPassword: nfs ? false : editorHasPassword, domain: nfs ? '' : $('network-domain').value, hostKey: editorHostKey, nfsVersion: Number($('network-nfs-version').value), uid: Number($('network-uid').value), gid: Number($('network-gid').value) };
+      password: nfs ? '' : $('network-password').value, hasPassword: nfs ? false : editorHasPassword, domain: nfs ? '' : $('network-domain').value, hostKey: editorHostKey, nfsVersion: Number($('network-nfs-version').value), uid: Number($('network-uid').value), gid: Number($('network-gid').value), serverBoundaryConfirmed: $('network-boundary-confirmed').checked };
   }
   function signature(source = editorSource()) { const { name, ...connection } = source; return JSON.stringify(connection); }
   function invalidateTest() { tested = ''; saveAfterTrust=false;$('network-use').disabled = testing || !$('network-url').value.trim();   }
@@ -208,9 +208,11 @@
     $('network-username').value = source.username || ''; $('network-password').value = source.password || ''; $('network-domain').value = source.domain || '';
     $('network-password').classList.toggle('gs-password-saved',editorHasPassword&&!source.password);$('network-password').placeholder = editorHasPassword && !source.password ? '••••••••' : 'Optional';
     $('network-nfs-version').value = String(source.nfsVersion || 0); $('network-uid').value = String(source.uid || 10001); $('network-gid').value = String(source.gid || 10001);
+    $('network-boundary-confirmed').checked = source.serverBoundaryConfirmed === true;
     $('network-advanced').open = false; invalidateTest(); updateProtocol(); openModal($('network-editor-dialog'));
   }
   async function testConnection(save = false) {
+    if (!$('network-boundary-confirmed').checked) { showNotification('Configure the server-side library boundary and link policy, then confirm it before connecting.','error'); $('network-boundary-confirmed').focus(); return; }
     if (testing) return; const version = editorVersion;let failed=false; networkController = new AbortController(); testing = true; $('network-test').disabled = true;$('network-test').setAttribute('aria-busy','true');animateControl($('network-test')); $('network-use').disabled = true;
 
     try {
@@ -234,9 +236,10 @@
     const edited=editing!==null;render(panel); closeNetwork(); showNotification(edited?'Location edits saved. '+(panel==='setup'?'Continue setup to apply them.':'Save your library to apply them.'):'Network location added. Save to apply your choices.');
   }
   $('network-use').addEventListener('click',()=>{if(testing)return;if(tested===signature())commitNetwork();else testConnection(true);});
-  for (const id of ['network-url', 'network-username', 'network-password', 'network-domain', 'network-uid', 'network-gid', 'network-nfs-version']) $(id).addEventListener('input', invalidateTest);
+  for (const id of ['network-url', 'network-username', 'network-password', 'network-domain', 'network-uid', 'network-gid', 'network-nfs-version']) $(id).addEventListener('input', () => { $('network-boundary-confirmed').checked = false; invalidateTest(); });
+  $('network-boundary-confirmed').addEventListener('change', invalidateTest);
   $('network-url').addEventListener('input', () => { const match = /^([a-z]+):\/\//i.exec($('network-url').value.trim()); const protocol = match ? ({ http: 'webdav', https: 'webdav', webdav: 'webdav', webdavs: 'webdav' }[match[1]] || match[1]) : null; if (['smb', 'nfs', 'sftp', 'webdav', 'ftp', 'ftps'].includes(protocol)) { $('network-protocol').value = protocol; updateProtocol(); } });
-  $('network-protocol').addEventListener('change', () => { const prefix = $('network-protocol').value === 'webdav' ? 'https' : $('network-protocol').value; $('network-url').value = $('network-url').value.replace(/^[a-z]+:\/\//i, prefix + '://'); invalidateTest(); updateProtocol(); });
+  $('network-protocol').addEventListener('change', () => { $('network-boundary-confirmed').checked = false; const prefix = $('network-protocol').value === 'webdav' ? 'https' : $('network-protocol').value; $('network-url').value = $('network-url').value.replace(/^[a-z]+:\/\//i, prefix + '://'); invalidateTest(); updateProtocol(); });
   $('network-recheck-key').addEventListener('click', () => { editorHostKey = ''; invalidateTest(); updateProtocol(); testConnection(); });
   $('network-trust-confirm').addEventListener('click', () => { editorHostKey = pendingTrust || ''; pendingTrust = null; $('network-trust-dialog').close(); updateProtocol();const save=saveAfterTrust;saveAfterTrust=false;testConnection(save); });
   for (const id of ['network-trust-close', 'network-trust-cancel']) $(id).addEventListener('click', () => { pendingTrust = null;saveAfterTrust=false;$('network-trust-dialog').close(); });

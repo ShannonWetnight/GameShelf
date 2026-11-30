@@ -106,7 +106,7 @@ def main(image):
                 time.sleep(.2)
         assert setup['required'] and setup['mounts'] == [], setup
         assert docker('exec', app, 'id', '-u') == '10001'
-        source = dict(id='', name='Writable SMB security fixture', protocol='smb',
+        source = dict(serverBoundaryConfirmed=True, id='', name='Writable SMB security fixture', protocol='smb',
                       url='smb://smb-write-fixture/games', username='writer', password='fixture-write-password')
         result = request('/api/network-test', source)
         source.update(result['source'])

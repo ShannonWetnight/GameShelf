@@ -32,19 +32,20 @@ import (
 // Connection passwords are write-only API fields. Ciphertext is persisted, never
 // returned to browsers or exported. The encryption key stays in the data volume.
 type networkSource struct {
-	ID             string `json:"id"`
-	Name           string `json:"name"`
-	Protocol       string `json:"protocol"`
-	URL            string `json:"url"`
-	Username       string `json:"username,omitempty"`
-	Domain         string `json:"domain,omitempty"`
-	Password       string `json:"password,omitempty"`
-	HasPassword    bool   `json:"hasPassword,omitempty"`
-	PasswordCipher string `json:"passwordCipher,omitempty"`
-	HostKey        string `json:"hostKey,omitempty"`
-	NFSVersion     int    `json:"nfsVersion,omitempty"`
-	UID            int    `json:"uid,omitempty"`
-	GID            int    `json:"gid,omitempty"`
+	ID                      string `json:"id"`
+	Name                    string `json:"name"`
+	Protocol                string `json:"protocol"`
+	URL                     string `json:"url"`
+	Username                string `json:"username,omitempty"`
+	Domain                  string `json:"domain,omitempty"`
+	Password                string `json:"password,omitempty"`
+	HasPassword             bool   `json:"hasPassword,omitempty"`
+	ServerBoundaryConfirmed bool   `json:"serverBoundaryConfirmed,omitempty"`
+	PasswordCipher          string `json:"passwordCipher,omitempty"`
+	HostKey                 string `json:"hostKey,omitempty"`
+	NFSVersion              int    `json:"nfsVersion,omitempty"`
+	UID                     int    `json:"uid,omitempty"`
+	GID                     int    `json:"gid,omitempty"`
 }
 type remoteItem struct {
 	Path    string `json:"Path"`
@@ -61,6 +62,17 @@ var nfsBinary = "/app/gameshelf-nfs"
 var networkSecretMu sync.Mutex
 var networkSourcesMu sync.RWMutex
 var activeNetworkSources []networkSource
+var errNetworkBoundary = errors.New("Network access paused. In Library Sources, edit this location and confirm its dedicated server-side library boundary and link policy")
+
+// This records an operator's server configuration, not a client-side proof.
+// Remote protocols can expose aliases as ordinary files. No path or length
+// check in this process can replace a server-enforced namespace/link policy.
+func requireNetworkBoundary(source networkSource) error {
+	if !source.ServerBoundaryConfirmed {
+		return errNetworkBoundary
+	}
+	return nil
+}
 
 func setActiveSources(sources []networkSource) {
 	networkSourcesMu.Lock()
@@ -208,6 +220,17 @@ func sourceByID(id string) (networkSource, bool) {
 		}
 	}
 	return networkSource{}, false
+}
+
+// A source ID survives edits. A request may already hold an entry from the old
+// catalog when the source is replaced; never apply its file allowlist to a new
+// endpoint just because that endpoint has the same source ID.
+func remoteSourceForEntry(entry *gameEntry) (networkSource, error) {
+	source, ok := sourceByID(entry.NetworkID)
+	if !ok || entry.NetworkIdentity == "" || entry.NetworkIdentity != networkIdentity(source) {
+		return networkSource{}, errors.New("This network location changed. Refresh the library before downloading files")
+	}
+	return source, nil
 }
 func savedSourceByID(id string) (networkSource, bool) {
 	settingsMu.RLock()
@@ -412,6 +435,12 @@ func remoteCommand(ctx context.Context, source networkSource, operation, relativ
 	if err != nil {
 		return nil, func() {}, err
 	}
+	if err := requireNetworkBoundary(source); err != nil {
+		return nil, func() {}, err
+	}
+	if (operation == "cat" && (relative == "" || offset < 0 || count < -1)) || (relative != "" && !safeRemotePath(relative)) {
+		return nil, func() {}, errors.New("invalid network file path or range")
+	}
 	slots := metadataSlots
 	if operation == "cat" && count > 20<<20 {
 		slots = transferSlots
@@ -428,9 +457,6 @@ func remoteCommand(ctx context.Context, source networkSource, operation, relativ
 			release()
 		}
 	}()
-	if relative != "" && !safeRemotePath(relative) {
-		return nil, func() {}, errors.New("invalid network file path")
-	}
 	u, _ := url.Parse(source.URL)
 	if source.Protocol == "nfs" {
 		q := url.Values{}
@@ -659,6 +685,10 @@ func handleNetworkTest(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, err.Error(), 400)
 		return
 	}
+	if err := requireNetworkBoundary(source); err != nil {
+		http.Error(w, err.Error(), http.StatusBadRequest)
+		return
+	}
 	if source.ID == "" {
 		source.ID = newSourceID()
 	}
@@ -745,11 +775,11 @@ func remoteCoverFile(ctx context.Context, entry *gameEntry, relative string) (*o
 	if !ok || item.Size > 20<<20 {
 		return nil, errors.New("unsupported cover file")
 	}
-	source, ok := sourceByID(entry.NetworkID)
-	if !ok {
-		return nil, errors.New("network source no longer exists")
+	source, err := remoteSourceForEntry(entry)
+	if err != nil {
+		return nil, err
 	}
-	sum := sha256.Sum256([]byte(strings.Join([]string{entry.NetworkID, entry.DirName, relative, item.ModTime, strconv.FormatInt(item.Size, 10)}, "\x00")))
+	sum := sha256.Sum256([]byte(strings.Join([]string{entry.NetworkID, entry.NetworkIdentity, entry.DirName, relative, item.ModTime, strconv.FormatInt(item.Size, 10)}, "\x00")))
 	directory := filepath.Join(dataDir, "network-covers")
 	filename := filepath.Join(directory, hex.EncodeToString(sum[:]))
 	if err := os.MkdirAll(directory, 0700); err != nil {
@@ -784,9 +814,9 @@ func remoteCoverFile(ctx context.Context, entry *gameEntry, relative string) (*o
 	return os.Open(filename)
 }
 func addRemoteGameToZIP(ctx context.Context, archive *zip.Writer, entry *gameEntry, base string) error {
-	source, ok := sourceByID(entry.NetworkID)
-	if !ok {
-		return errors.New("network source no longer exists")
+	source, err := remoteSourceForEntry(entry)
+	if err != nil {
+		return err
 	}
 	for _, item := range entry.RemoteFiles {
 		if !safeRemotePath(item.Path) {
@@ -827,9 +857,9 @@ func serveRemoteFile(w http.ResponseWriter, r *http.Request, entry *gameEntry, r
 		http.NotFound(w, r)
 		return
 	}
-	source, ok := sourceByID(entry.NetworkID)
-	if !ok {
-		http.NotFound(w, r)
+	source, err := remoteSourceForEntry(entry)
+	if err != nil {
+		http.Error(w, err.Error(), http.StatusServiceUnavailable)
 		return
 	}
 	offset, count := int64(0), item.Size
@@ -941,7 +971,7 @@ func collectNetworkFolders(state libraryState) ([]networkFolder, []*gameEntry, e
 			gamesMu.RUnlock()
 			if len(previous) == 0 {
 				cached := snapshot.Sources[source.ID]
-				if cached.Identity == networkIdentity(source) {
+				if cached.Identity == networkIdentity(source) || cached.Identity == legacyNetworkIdentity(source) {
 					for _, game := range cached.Games {
 						previous = append(previous, restoreNetworkGame(source, game, state))
 					}
@@ -1178,6 +1208,9 @@ func listRemote(ctx context.Context, source networkSource, recursive bool) ([]re
 		return nil, err
 	}
 	source = normalized
+	if err := requireNetworkBoundary(source); err != nil {
+		return nil, err
+	}
 	if source.Protocol != "nfs" || source.NFSVersion != 0 {
 		return listRemoteVersion(ctx, source, recursive)
 	}
@@ -1221,8 +1254,20 @@ type networkSnapshot struct {
 }
 
 func networkIdentity(source networkSource) string {
-	// Source IDs survive edits. Bind the snapshot to the actual location too.
+	// An account or NFS identity can select a different server-side namespace
+	// even when its URL is unchanged. Password rotation alone keeps identity.
 	// Never serialize the source struct (which contains authentication material).
+	parts := []string{"account-v2", source.Protocol, source.URL, source.Username, source.Domain, source.HostKey}
+	if source.Protocol == "nfs" {
+		parts = append(parts, strconv.Itoa(source.UID), strconv.Itoa(source.GID))
+	}
+	sum := sha256.Sum256([]byte(strings.Join(parts, "\x00")))
+	return hex.EncodeToString(sum[:])
+}
+
+// Old endpoint-only snapshots may be displayed offline during upgrade. They
+// never authorize reads: restored entries are Unavailable until a live scan.
+func legacyNetworkIdentity(source networkSource) string {
 	sum := sha256.Sum256([]byte(source.Protocol + "\x00" + source.URL))
 	return hex.EncodeToString(sum[:])
 }
@@ -1376,6 +1421,15 @@ func restoreNetworkGame(source networkSource, game networkSnapshotGame, state li
 }
 
 func rejectUnavailableNetwork(w http.ResponseWriter, r *http.Request, entry *gameEntry) bool {
+	source, err := remoteSourceForEntry(entry)
+	if err == nil {
+		err = requireNetworkBoundary(source)
+	}
+	if err != nil {
+		w.Header().Set("Cache-Control", "no-store")
+		http.Error(w, err.Error(), http.StatusServiceUnavailable)
+		return true
+	}
 	if entry.Game.Unavailable {
 		w.Header().Set("Cache-Control", "no-store")
 		http.Error(w, "This network library is offline. Reconnect and refresh before downloading files.", http.StatusServiceUnavailable)

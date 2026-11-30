@@ -5,10 +5,12 @@ GameShelf is intentionally minimalist: no required accounts, no databases, no ex
 ---
 
 ### Recommended Next
+* [ ] Complete a dedicated UI polish phase for the next major release: audit every screen, theme, dialog, keyboard flow, narrow layout, and empty/loading/offline/restricted/error state.
+* [ ] Target the isolated public demo alongside the next major release. Online artwork lookup and downloads from game providers are outside that release's scope.
 * [x] Add a Library Health panel with per-source status, last successful connection check, manual retry, scheduled checks, and exportable history. Keep offline catalogs visible while diagnosing a source.
 * [x] Add **Library View**: filter by a named library instead of All Sources, with its health indicator beside the source name.
 * [x] Add optional authenticated owner/member access with operator-enrolled client certificates. Owners complete setup and manage the shelf. Members browse and download under the existing Family Controls and profile rules.
-* [ ] Prioritize the network read-only safeguards review below, including guidance to use dedicated read-only share accounts.
+* [ ] Complete the network safeguards review below. Direct protocols require a server-enforced library namespace and link policy; retain client checks as defense in depth and expand protocol-specific verification.
 * [x] Add a validated restore flow for exported library backups, with a preview and selection before replacing saved data; keep the mounted game library read-only.
 * [x] Add an optional download Playlist for choosing several games, reviewing their estimated size, and creating one ZIP.
 * [x] Add a first-launch setup guide for library and data mounts, including a path check and clear guidance for read-only library access.
@@ -42,14 +44,15 @@ GameShelf is intentionally minimalist: no required accounts, no databases, no ex
 * [x] Integrate download button into card main body
 * [x] Add graceful fallback UI when `/api/games` fails
   - Show an error with retry; keep the last loaded cards when refresh fails
-* [ ] Toggle for "Game card is download button"
+* **Will not implement:** Toggle for "Game card is download button". Retired after the card and download-control overhaul; retain the dedicated download actions.
 
 ### Artwork Enhancements
 * [x] Ensure user-supplied artwork always overrides auto-detected art
 * [x] *(Planned)* Placeholder artwork fallback
-* [ ] *(Planned)* Add optional external artwork fetching (IGDB / RAWG / SteamGridDB)
-  - Env to include, optional 
-  - [ ] If enabled, cache fetched artwork locally and skip the remote fetch when a cached copy exists
+* [ ] **Planned, later release:** Add optional **Online artwork lookup**, off by default, with its own small Settings subsection. See the [implementation spec](docs/online-artwork-lookup.md).
+  - Prefer supported providers without account creation; providers requiring an account or API credentials have lower integration priority. No account-free candidate has been verified yet.
+  - Keep provider responses and accepted images locally through the existing artwork storage design; caching is an internal API-conservation requirement, not a separate user-facing feature.
+  - Enforce built-in server-side request limits, quotas, backoff, and deduplication. Settings, environment variables, API calls, and restored data cannot disable or raise these limits; changing the ceilings requires a source-code change and rebuild.
 * [x] Add ability to upload and edit cover images from the UI while keeping game folders read-only
 * [x] Let the cover editor choose a supported image already inside a game's folder
 * [x] Export uploaded and available game-folder covers with library data; exclude placeholder artwork
@@ -87,27 +90,28 @@ GameShelf is intentionally minimalist: no required accounts, no databases, no ex
 * [x] Confirm successful title, cover, favorite, settings, metadata-reset, and export actions with a notification banner
 * [x] *(Planned)* Folder autodiscovery
 * [x] Add an optional Playlist to download multiple game folders in one ZIP
-* [ ] Add optional GOG API integration for automatic downloads (account-based, but reduces the need for manual transfers)
-  - Env to include, optional 
+* [ ] **Deferred to a later major release:** Explore optional GOG library/installer downloads. Authentication, supported integration methods, download safety, and storage/write boundaries need a separate design before implementation; excluded from the next major release.
 * [x] Add support for multiple local or host-mounted library directories
-* [x] Add direct SMB, NFS, SFTP, WebDAV, FTP, and FTPS connections with encrypted passwords, pinned SFTP host keys, confined paths, and read-only connector commands
+* [x] Add direct SMB, NFS, SFTP, WebDAV, FTP, and FTPS connections with encrypted passwords, pinned SFTP host keys, validated relative paths, and read-only connector commands; require server-side library boundaries for remote containment
 * [x] Add a first-launch setup page for library paths, multiple directories, and clearly explained download/ZIP streaming options; define where settings persist and preserve read-only library access
 * [x] Let users save mounted library and data paths and the refresh interval from Settings, applying library and interval changes immediately; data-location changes still require restart
 * [x] Keep cover reads and ZIP contents within the selected game directory, including symlinks and files changed during a request; preserve uploaded covers under application data
 * [x] Handle unreadable files and interrupted ZIP downloads cleanly; close each file after streaming and abort partial archives
 
-### Network Library Read-Only Safeguards (Future Review)
+### Network Library Read-Only Safeguards
 GameShelf currently limits network library access to read operations, but a network account with write permissions retains those permissions on the remote server. Application safeguards do not replace server-enforced read-only access.
 
 * [x] **First: add a clear disclaimer** in first-time Network setup and the Library Sources editor. Explain that GameShelf only performs read operations, but supplied credentials may still have write permissions; recommend a dedicated read-only account/share. Keep the wording consistent with the README.
 * [x] Explicitly reject unsupported network connector operations at the backend boundary rather than treating every non-list operation as a read.
 * [ ] Review remote path validation and containment across scans, artwork, individual downloads, and ZIP streams, including symlinks and paths that change during a request.
   - Partial review: [protocol boundaries and isolated verification](docs/remote-containment.md). Exact single-file reads reject replacement directories. NFS compares the opened file's identity with the final path check. Dedicated SMB shares enforce server-side link policy.
+* [x] Preserve all six direct protocols while requiring an operator-confirmed server-side library boundary and link policy before connection tests, discovery, health checks, or reads. Existing unconfirmed sources pause; restored settings require fresh confirmation. See the [configuration guide](docs/network-library-boundaries.md).
+  - Operator confirmation is not technical verification of a server policy. Protocol-specific lookup/open races and opaque aliases remain outside client-only enforcement; the broader review stays open.
 * [x] Expand network smoke and regression tests using isolated SMB credentials that have read/write access. Independently prove write permissions, then verify connection tests, indexing, artwork, file/ZIP downloads and browser Playlist operations preserve remote names, contents and relevant metadata. HTTP and process regression tests reject unsupported mutation operations. Use only disposable fixtures, never a user's library. Verified in [Edge run 40421264038](https://github.com/ShannonWetnight/GameShelf/actions/runs/40421264038).
 * [ ] Review protocol-specific read-only file access and whether SMB can request only the minimum file and directory permissions needed. Evaluate the tradeoffs before replacing the existing limited rclone connector.
 * [ ] Evaluate tighter connector process isolation, including source-specific credentials, approved destinations, least privilege, and a narrow read-only interface.
   - Partial hardening: [explicit subprocess environments](docs/connector-environments.md) exclude unrelated application/source secrets and restrict agent, CA and proxy configuration by operation. Destination enforcement and OS process boundaries remain open.
-* [ ] Document the security boundary: container read-only filesystems and unprivileged execution do not revoke remote SMB account permissions. Server-side read-only credentials remain the strongest enforcement.
+* [x] Document the security boundary: container read-only filesystems and unprivileged execution do not revoke remote account permissions. Server-side read-only credentials prevent writes; dedicated namespaces and link/alias restrictions confine reads.
 
 ### Administration, Security & LAN
 * [x] Bound HTTP header reads and idle keep-alive connections, while retaining existing header-size bounds, streaming downloads, and large uploads.
@@ -158,7 +162,7 @@ Security is an ongoing product requirement, including server-enforced access rul
 - [x] Optional per-profile PIN entry for non-administrative shelves; require an explicit waiver for administrative access without a personal PIN, while retaining Guardian-only locks.
 - [x] Square profile photo cards, 50 original game-inspired portraits and an exclusive Guardian portrait, cropped uploads, and shared minimal PIN sign-in. Include photos in protected profile backups.
 - [x] Portable profile backups: nicknames, settings, roles, group memberships, permissions, library grants, and salted PIN verifiers (never plaintext). Require Guardian approval when protected and offer an optional separate passphrase for AES-GCM profile exports/restores; keep imported profiles disabled on a fresh server until a new Guardian PIN is created.
-- [ ] Anonymous public live demo for the GameShelf website: isolated visitor sessions, disposable state, generic sample games, download/network limits, and abuse controls so visitors cannot collide or persist changes globally.
+- [ ] **Next major release companion:** Anonymous public live demo for the GameShelf website: isolated visitor sessions, disposable state, generic sample games, download/network limits, and abuse controls so visitors cannot collide or persist changes globally. No live online artwork lookup or game-provider downloads; use approved bundled sample artwork and files.
 
 - [x] Compact settings with themed help, menu-scoped PIN approval, a separate PIN configurator, and release-only UI scaling with resolution-aware defaults.
 - [x] Shared library assignments for role-backed groups, with opt-in inheritance and individual library/game limits.

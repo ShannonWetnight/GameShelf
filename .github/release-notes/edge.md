@@ -37,6 +37,10 @@
 
 ## Security
 
+- Network locations pause until their server-side library boundary and link policy are confirmed in Library Sources; restored settings require fresh confirmation.
+- Isolated six-protocol tests now distinguish server-enforced boundaries from deliberately uncontained sources.
+- Remote downloads and cached folder artwork are bound to the indexed location and account so source edits cannot reuse an earlier read allowlist or another account's cached cover.
+
 - Profile restrictions are enforced on catalogs, statistics, cover/file routes, and single/bulk ZIP downloads.
 - Profile/role changes revoke sessions; switching profiles clears Guardian unlocks. Login is rate limited, and private records fail closed when unreadable.
 - AES-256-GCM profile exports use a separately derived passphrase key. Restore validates the authenticated document before replacement and never imports Guardian PIN authority.
