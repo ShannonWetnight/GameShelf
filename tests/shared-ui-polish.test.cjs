@@ -1,0 +1,60 @@
+const {test}=require('node:test');
+const assert=require('node:assert/strict');
+const {fullUI}=require('./browser-fixture.cjs');
+
+test('keyboard dropdown choices restore focus to the originating control',()=>{
+ const r=fullUI(`
+  $('setup-add-network').click();const select=$('network-protocol');result.choices=[];
+  for(const key of ['Enter',' ']){
+   select.focus();select.dispatchEvent(new KeyboardEvent('keydown',{key:'ArrowDown',bubbles:true}));await pause();
+   $('gs-select-menu').dispatchEvent(new KeyboardEvent('keydown',{key:'ArrowDown',bubbles:true}));
+   $('gs-select-menu').dispatchEvent(new KeyboardEvent('keydown',{key,bubbles:true}));await pause(350);
+   result.choices.push({focus:document.activeElement.id,expanded:select.getAttribute('aria-expanded'),open:$('gs-select-menu').matches(':popover-open')});
+  }
+ `,{setup:true,live:true,motion:1});
+ assert.deepEqual(r.choices,Array(2).fill({focus:'network-protocol',expanded:'false',open:false}));
+});
+
+test('settings help stays associated with controls even when visual hints are disabled',()=>{
+ const r=fullUI(`
+  $('build-info').click();$('settings-advanced').click();await pause();
+  const button=$('open-library-manager');result.name=button.getAttribute('aria-label');
+  const description=()=>button.getAttribute('aria-describedby')?.split(' ').map(id=>$(id)?.textContent).join(' ');
+  result.help=description();document.body.classList.add('gs-hide-tooltips');result.hiddenHelp=description();
+  result.extraStop=button.closest('.gs-settings-backup').querySelector('strong').hasAttribute('tabindex');
+  const control=document.createElement('button');control.id='polish-hint';control.textContent='Example';
+  const existing=document.createElement('span');existing.id='existing-help';existing.textContent='Existing help';
+  document.body.append(existing);button.closest('dialog').append(control);control.setAttribute('aria-describedby','existing-help');control.dataset.tooltip='First hint';await pause();
+  result.ids=control.getAttribute('aria-describedby').split(' ');result.initial=result.ids.map(id=>$(id).textContent);
+  control.dataset.tooltip='Updated hint';await pause();result.updated=control.getAttribute('aria-describedby').split(' ').map(id=>$(id).textContent);
+  delete control.dataset.tooltip;await pause();result.remaining=control.getAttribute('aria-describedby');
+  control.dataset.tooltip='Temporary hint';await pause();const own=control.getAttribute('aria-describedby').split(' ').find(id=>id!=='existing-help');control.remove();await pause();result.cleaned=!$(own);
+ `);
+ assert.equal(r.name,'Configure Library Manager');assert.match(r.help,/locations, health/);assert.equal(r.hiddenHelp,r.help);assert.equal(r.extraStop,false);
+ assert.deepEqual(r.initial,['Existing help','First hint']);assert.deepEqual(r.updated,['Existing help','Updated hint']);assert.equal(r.remaining,'existing-help');assert.equal(r.cleaned,true);
+});
+
+test('shared narrow-screen controls and action footers keep their geometry in every palette',()=>{
+ const r=fullUI(`
+  $('setup-add-network').click();const dialog=$('network-editor-dialog');$('network-advanced').open=true;
+  result.themes=[];
+  for(const theme of ['classic','light','dark','retro','neon','cartridge','cosmos','ion','rose','midnight','lattice','rain','storm','autumn']){
+   document.documentElement.dataset.theme=theme;await pause(10);
+   const close=$('network-editor-close').getBoundingClientRect(),actions=document.querySelector('.gs-network-editor-actions').getBoundingClientRect(),bounds=dialog.getBoundingClientRect();
+   result.themes.push({theme,target:[close.width,close.height],footer:actions.top>=bounds.top&&actions.bottom<=bounds.bottom+1,overflow:dialog.scrollWidth>dialog.clientWidth+1});
+  }
+ `,{setup:true,width:390,live:true});
+ for(const x of r.themes){assert.ok(x.target.every(n=>n>=44),JSON.stringify(x));assert.equal(x.footer,true,JSON.stringify(x));assert.equal(x.overflow,false,x.theme);}
+});
+
+for(const width of [320,1280])test(`permission controls keep readable labels and fit every palette at ${width}px`,()=>{
+ const r=fullUI(`
+  await GameShelfProfiles.open();$('role-add').click();await pause();result.palettes=[];
+  const row=$('role-rules').querySelector('[data-action="settings"]');
+  for(const theme of ['classic','light','dark','retro','neon','cartridge','cosmos','ion','rose','midnight','lattice','rain','storm','autumn']){
+   document.documentElement.dataset.theme=theme;const rect=row.getBoundingClientRect(),mode=row.querySelector('.gs-role-mode'),box=mode.getBoundingClientRect();
+   result.palettes.push({theme,overflow:$('role-editor-dialog').scrollWidth>$('role-editor-dialog').clientWidth+1,inside:box.left>=rect.left&&box.right<=rect.right+1,label:mode.closest('label').textContent.startsWith('Access'),size:parseFloat(getComputedStyle(mode).fontSize)});
+  }
+ `,{width,withProfiles:true,configured:false});
+ for(const p of r.palettes){assert.equal(p.overflow,false,p.theme);assert.equal(p.inside,true,p.theme);assert.equal(p.label,true,p.theme);assert.ok(p.size>=12,JSON.stringify(p));}
+});

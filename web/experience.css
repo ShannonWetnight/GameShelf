@@ -170,23 +170,37 @@ body:not(.gs-needs-setup)>.gs-header{position:sticky;top:0;z-index:30;background
 .gs-role-columns,:root #role-rules .gs-role-rule{display:grid;grid-template-columns:minmax(130px,1.5fr) minmax(110px,1fr) minmax(100px,1fr) 44px;gap:12px;align-items:center;}
 .gs-role-columns{padding:8px 18px;text-align:center;font-size:.8rem;font-weight:650;flex:none;}
 .gs-role-columns>:first-child{text-align:left;}
-:root #role-rules .gs-role-rule>select{width:100%;min-width:0;}
+:root #role-rules .gs-role-field{min-width:0;}
+:root #role-rules .gs-role-field>select{width:100%;min-width:0;}
+.gs-role-field>span:first-child,.gs-role-visibility>span{display:none;}
+.gs-role-visibility{display:flex;align-items:center;justify-content:center;gap:8px;}
 .gs-role-category-note,.gs-role-visible{justify-self:center;}
 :root #group-member-choices{border-top:0;padding-top:0;margin-top:10px;}
 :root #group-member-choices .gs-group-member{transition:border-color .18s ease,box-shadow .18s ease;}
 :root #group-member-choices .gs-group-member:has(input:checked){border-color:var(--group-color);box-shadow:inset 0 0 0 2px var(--group-color);}
 #group-member-choices input{accent-color:var(--group-color);}
 #group-member-choices .gs-group-member:has(input:checked) .gs-group-member-caption{background:linear-gradient(transparent,color-mix(in srgb,var(--group-color) 30%,#060a12) 65%);}
-@media(max-width:600px){:root #settings-dialog #settings-management{grid-template-columns:1fr;}.gs-role-columns,:root #role-rules .gs-role-rule{grid-template-columns:minmax(95px,1.2fr) minmax(82px,1fr) minmax(78px,1fr) 28px;gap:6px;}.gs-role-columns{padding-inline:8px;font-size:.65rem;}:root #role-rules .gs-role-rule{font-size:.7rem;}:root #role-rules .gs-role-rule>select{font-size:.65rem;padding-inline:4px;}:root #roles-list .gs-assignment-card,:root #groups-list .gs-assignment-card{padding:50px 6px 16px;min-height:130px;}}
+@media(max-width:600px){
+ :root #settings-dialog #settings-management{grid-template-columns:1fr;}
+ :root #role-rules>.gs-role-columns{display:none;}
+ :root #role-rules .gs-role-rule{grid-template-columns:minmax(0,1fr) auto;gap:10px;font-size:.85rem;}
+ :root #role-rules .gs-role-rule>span:first-child{grid-column:1;grid-row:1;}
+ .gs-role-visibility{grid-column:2;grid-row:1;min-height:44px;font-size:.75rem;}
+ .gs-role-visibility>span{display:inline;}
+ :root #role-rules .gs-role-field{grid-column:1 / -1;display:grid;grid-template-columns:65px minmax(0,1fr);align-items:center;gap:8px;}
+ .gs-role-field>span:first-child{display:block;color:var(--text-muted);font-size:.75rem;}
+ :root #role-rules .gs-role-field>select{font-size:.8rem;min-height:44px;}
+ :root #role-rules .gs-role-field-unavailable{display:none;}
+ :root #roles-list .gs-assignment-card,:root #groups-list .gs-assignment-card{padding:50px 6px 16px;min-height:130px;}
+}
 @media(prefers-reduced-motion:reduce){.gs-health-refresh.gs-control-feedback svg{animation:none;}}
 body.gs-no-animations .gs-health-refresh.gs-control-feedback svg{animation:none;}
-@media(max-width:600px){.gs-role-columns,:root #role-rules .gs-role-rule{grid-template-columns:minmax(0,1fr) minmax(0,1fr) 32px;}.gs-role-columns>:first-child,:root #role-rules .gs-role-rule>span:first-child{grid-column:1 / -1;}.gs-role-columns{row-gap:4px;}:root #role-rules .gs-role-rule{row-gap:8px;}}
 
 .gs-color-picker svg{color:var(--swatch-color,var(--text-muted));}
 :root :is(#roles-list,#groups-list) .gs-assignment-card>:is(strong,.gs-role-badge){max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}
 
 :root dialog#role-editor-dialog{width:min(920px,calc((100dvw - 24px)/var(--ui-scale)));}
-:root #role-rules .gs-family-group{margin-block:10px;padding:0;}
+:root #role-rules .gs-family-group{margin-block:16px;padding:0;border:0;border-top:1px solid var(--border-subtle);border-radius:0;}
 :root #role-rules .gs-family-group>legend{margin-left:12px;}
 :root #role-rules>.gs-role-columns{position:sticky;top:0;z-index:2;flex:none;margin:0;padding:8px 13px;background:var(--bg-elevated);border-bottom:1px solid var(--border-subtle);}
 .gs-role-visible{accent-color:var(--accent);}

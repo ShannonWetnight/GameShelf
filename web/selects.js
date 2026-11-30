@@ -13,12 +13,12 @@
  }
  function close(restore=false,immediate=false){
   if(!anchor){if(immediate)pendingClose?.();return;}cancelAnimationFrame(positionFrame);const select=anchor,closing=++version;anchor=null;menu.inert=true;select.setAttribute('aria-expanded','false');select.classList.add('gs-select-closing');
-  const finish=()=>{if(closing!==version)return;pendingClose=null;if(menu.matches(':popover-open'))menu.hidePopover();motion?.cancel();select.classList.remove('gs-select-open','gs-select-above','gs-select-closing');select.classList.add('gs-select-changed');menu.replaceChildren();document.body.append(menu);menu.inert=false;};
+  const finish=()=>{if(closing!==version)return;pendingClose=null;if(menu.matches(':popover-open'))menu.hidePopover();motion?.cancel();select.classList.remove('gs-select-open','gs-select-above','gs-select-closing');select.classList.add('gs-select-changed');menu.replaceChildren();document.body.append(menu);menu.inert=false;if(restore&&select.isConnected&&!select.disabled&&document.activeElement===document.body)select.focus({preventScroll:true});};
   pendingClose=finish;if(immediate){motion?.cancel();finish();}else animateMenu(false,finish);
   if(restore)select.focus({preventScroll:true});else select.blur();
  }
  function highlight(){const items=[...menu.children];items.forEach((item,i)=>{item.classList.toggle('is-highlighted',i===index);item.setAttribute('aria-selected',String(item.dataset.value===anchor.value));});const item=items[index];if(item){menu.setAttribute('aria-activedescendant',item.id);if(item.offsetTop<menu.scrollTop)menu.scrollTop=item.offsetTop;else if(item.offsetTop+item.offsetHeight>menu.scrollTop+menu.clientHeight)menu.scrollTop=item.offsetTop+item.offsetHeight-menu.clientHeight;}}
- function choose(){if(!anchor)return;const select=anchor,option=options()[index];if(!option)return;select.value=option.value;if(option.dataset.role)select.dataset.role=option.dataset.role;else delete select.dataset.role;select.dispatchEvent(new Event('input',{bubbles:true}));select.dispatchEvent(new Event('change',{bubbles:true}));close(false);}
+ function choose(){if(!anchor)return;const select=anchor,option=options()[index];if(!option)return;select.value=option.value;if(option.dataset.role)select.dataset.role=option.dataset.role;else delete select.dataset.role;select.dispatchEvent(new Event('input',{bubbles:true}));select.dispatchEvent(new Event('change',{bubbles:true}));close(keyboard);}
  function open(select,fromKeyboard=false){
   if(select.disabled||select.closest('[inert],.gs-access-disabled,.gs-access-locked'))return;if(anchor===select){close();return;}close(false,true);motion?.cancel();version++;menu.replaceChildren();menu.inert=false;anchor=select;keyboard=fromKeyboard;const entries=options();index=Math.max(0,entries.findIndex(option=>option.value===select.value));
   const bounds=select.getBoundingClientRect();if(bounds.top<0||bounds.bottom>innerHeight)select.scrollIntoView({block:'nearest',behavior:'instant'});ignoreScrollUntil=Date.now()+100;
@@ -32,7 +32,7 @@
  document.addEventListener('keydown',event=>{
   const select=event.target.closest('select');if(!anchor&&select&&['ArrowDown','ArrowUp','Enter',' ','F4'].includes(event.key)){event.preventDefault();open(select,true);return;}if(!anchor)return;
   const entries=options();if(event.key==='Escape'){event.preventDefault();event.stopImmediatePropagation();close(true);return;}if(event.key==='Tab'){close(true);return;}
-  if(['ArrowDown','ArrowUp','Home','End','Enter',' '].includes(event.key)){event.preventDefault();if(event.key==='Enter'||event.key===' '){choose();return;}index=event.key==='Home'?0:event.key==='End'?entries.length-1:Math.max(0,Math.min(entries.length-1,index+(event.key==='ArrowDown'?1:-1)));highlight();}
+  if(['ArrowDown','ArrowUp','Home','End','Enter',' '].includes(event.key)){keyboard=true;event.preventDefault();if(event.key==='Enter'||event.key===' '){choose();return;}index=event.key==='Home'?0:event.key==='End'?entries.length-1:Math.max(0,Math.min(entries.length-1,index+(event.key==='ArrowDown'?1:-1)));highlight();}
   else if(event.key.length===1&&!event.ctrlKey&&!event.metaKey){event.preventDefault();event.stopPropagation();clearTimeout(searchTimer);search+=event.key.toLowerCase();const found=entries.findIndex(option=>option.textContent.toLowerCase().startsWith(search));if(found>=0){index=found;highlight();}searchTimer=setTimeout(()=>search='',600);}
  },true);
  document.addEventListener('focusout',event=>{if(event.target.matches('select'))event.target.classList.remove('gs-select-changed');});

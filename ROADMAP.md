@@ -6,6 +6,7 @@ GameShelf is intentionally minimalist: no required accounts, no databases, no ex
 
 ### Recommended Next
 * [ ] Complete a dedicated UI polish phase for the next major release: audit every screen, theme, dialog, keyboard flow, narrow layout, and empty/loading/offline/restricted/error state.
+  - First shared pass: dropdown focus recovery, accessible control descriptions, contextual Configure labels, larger narrow/coarse-pointer targets, persistent long-form actions, and readable mobile permission fields. Regression checks cover all 14 explicit palettes. Remaining live-server coverage is tracked in the [UI audit](docs/ui-polish-audit.md).
 * [ ] Target the isolated public demo alongside the next major release. Online artwork lookup and downloads from game providers are outside that release's scope.
 * [x] Add a Library Health panel with per-source status, last successful connection check, manual retry, scheduled checks, and exportable history. Keep offline catalogs visible while diagnosing a source.
 * [x] Add **Library View**: filter by a named library instead of All Sources, with its health indicator beside the source name.

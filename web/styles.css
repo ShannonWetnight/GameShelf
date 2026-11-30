@@ -2686,3 +2686,36 @@ body.gs-needs-setup{height:calc(100dvh / var(--ui-scale));min-height:0;overflow:
   #reset-game-metadata, #game-cover-stretch) {
   display: none !important;
 }
+
+/* Shared interaction geometry inherits every palette's existing surface tokens. */
+.gs-settings-dialog { scroll-padding-block: 1rem 6rem; }
+.gs-settings-dialog :is(button, input, select, textarea):focus-visible,
+.gs-setup-help > summary:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 3px;
+}
+.gs-settings-dialog:is(.gs-network-editor, .gs-sources-dialog, .gs-export-dialog)
+  > :is(.gs-network-editor-actions, .gs-export-actions) {
+  position: sticky;
+  bottom: 0;
+  z-index: 3;
+  padding-block: 12px 4px;
+  border-top: 1px solid var(--border-subtle);
+  background: var(--bg-elevated);
+}
+@media (max-width: 680px), (pointer: coarse) {
+  .gs-settings-dialog :is(button, select, input[type="color"]):not(.gs-default-reset),
+  .gs-settings-dialog .gs-default-reset.is-visible {
+    min-width: 44px;
+    min-height: 44px;
+  }
+  .gs-settings-dialog .gs-settings-mode { height: auto; min-height: 50px; }
+  .gs-settings-dialog .gs-settings-mode button { min-height: 44px; }
+  .gs-grid :is(.gs-card-download, .gs-card-cart, .gs-card-info, .gs-favorite-star) {
+    min-width: 44px;
+    min-height: 44px;
+  }
+  .gs-home-trigger, .gs-refresh-trigger { min-width: 44px; min-height: 44px; }
+  .gs-network-editor-actions { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .gs-network-editor-actions #network-test { grid-column: 1 / -1; width: 100%; }
+}

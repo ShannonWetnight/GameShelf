@@ -17,6 +17,10 @@
 
 ## Changes
 
+- Shared settings and dialogs provide larger touch targets and keep long-form actions visible across themes.
+- Permission editors use readable mobile field labels and lighter category grouping without changing access rules.
+- Network setup keeps its required boundary confirmation while placing the detailed explanation in an expandable section.
+
 - Setup forms center within the screen; Guardian creation explains its purpose and offers a second PIN after the first, with no premature selector or interrupted profile draft.
 - Joined dropdown outlines, animated expansion carets, shared help icons, tighter checkbox click regions, and compact backup wording improve consistency across themes.
 - New encrypted profile exports require an 8-character Backup Passphrase with uppercase, lowercase, a number, and a symbol; live checks and inline Show/Hide assist entry while legacy archives remain restorable.
@@ -30,6 +34,9 @@
 - Dropdown highlights fill their last row and closing parent corners remain rounded.
 
 ## Fixed
+
+- Keyboard dropdown selections return focus to their originating control.
+- Settings help remains available to assistive technology when visual hints are disabled, and Configure buttons identify their setting.
 
 - Opening protected Settings in its saved Advanced view no longer causes repeated PIN prompts. Open menus retain approval for their saves while separate action restrictions remain enforced.
 - Restore file-picker feedback applies only to Choose File, without an extra tooltip.
