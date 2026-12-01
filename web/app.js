@@ -1821,7 +1821,7 @@ document.addEventListener('DOMContentLoaded', () => {
   });
   restoreApply.addEventListener('click', async () => {
     if (restoreApply.disabled || !restorePreview || !restoreFile.files?.[0]) return;
-    const backupKey=restoreChoices[4].checked?profileBackupKey('restore-profile-key'):'';if(restoreChoices[4].checked&&!backupKey)return;
+    const backupKey=restoreChoices[4].checked?profileBackupKey('restore-profile-key'):'';if(backupKey===null)return;
     restoreApply.disabled = true;
     restoreStatus.textContent = 'Restoring selected data…';
     const selected = new URLSearchParams({ apply: '1' });
@@ -2041,6 +2041,7 @@ document.addEventListener('DOMContentLoaded', () => {
   let logsRequestVersion = 0;
   document.getElementById('view-logs').addEventListener('click', async () => {
     const requestVersion = ++logsRequestVersion;
+    rawLogs = '';
     logsContent.textContent = '';
     logsStatus.textContent = 'Loading logs…';
     logsCopy.disabled = true;

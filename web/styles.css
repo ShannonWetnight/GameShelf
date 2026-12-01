@@ -1689,8 +1689,6 @@ html:has(#sort-menu:not(.hidden)), body:has(#sort-menu:not(.hidden)) { overflow:
 #export-dialog .gs-export-select-all { align-items: center; margin: 0 0 .75rem; }
 #export-dialog .gs-export-select-all > span { display: grid; gap: .2rem; }
 .gs-export-options { display: block; max-height: min(48vh, 420px); margin-top: 0; }
-#restore-file { height: auto; min-height: 46px; padding: .4rem .6rem; line-height: 32px; cursor: pointer; }
-#restore-file::file-selector-button { height: 32px; margin-right: .7rem; padding: 0 .7rem; border: 1px solid var(--border-subtle); border-radius: var(--radius-sm); background: var(--bg-elevated); color: var(--text); font: inherit; cursor: pointer; }
 .gs-logs-dialog { width: min(800px, calc(100vw - 32px)); }
 .gs-logs-actions { display: flex; align-items: center; gap: .4rem; }
 .gs-log-icon { display: grid; place-items: center; width: 36px; height: 36px; padding: 0; border: 1px solid var(--border-subtle); border-radius: var(--radius-sm); background: transparent; color: var(--text); cursor: pointer; }
@@ -2326,8 +2324,6 @@ body.gs-card-depth .gs-grid .gs-card { box-shadow:inset 0 1px 0 color-mix(in srg
 }
 
 /* Consistent file picker, disabled text, and secondary actions across themes. */
-#restore-file::file-selector-button{transition:color .16s ease,border-color .16s ease,background-color .16s ease;}
-#restore-file:hover::file-selector-button,#restore-file:focus-visible::file-selector-button{color:var(--accent);border-color:var(--accent);background:var(--input-background);}
 #restore-dialog .gs-export-actions{display:grid;grid-template-columns:repeat(2,96px);justify-content:end;}
 #restore-dialog .gs-export-actions>button{width:96px;height:40px;min-width:0;}
 #export-confirm{border:1px solid var(--border-subtle);min-height:38px;border-radius:var(--radius-sm);color:var(--text);}

@@ -223,6 +223,10 @@ as "Configure Library Manager", while their visible text can remain compact.
 Preserve normal label activation and the existing deliberately bounded checkbox
 click behavior; large empty form regions must not trigger unrelated actions.
 
+Hidden file inputs retain the shared screen-reader-only geometry instead of
+inheriting full-width form-field sizing. Give their visible picker a themed focus
+outline when the native input receives keyboard focus.
+
 Associate labels, help, validation, and current values with their inputs. Align
 range controls and outputs consistently. Changing a display preference should
 not silently change a server permission or discard another field's draft.
