@@ -5,6 +5,8 @@ For ongoing standards and repeatable passes, use the [UI polish guide](ui-polish
 Baseline: `b57786ce23bc316d0fa172feda4e8454d430c8b2`, 2026-11-30.
 Status: the first shared UI polish pass is implemented; wider live-server
 coverage remains open. The findings below describe the original audited baseline.
+The subsequent [library-flow review](ui-library-flow-review.md) records live
+details/files, cover editing, and Playlist coverage, plus shared focus and mobile fixes.
 Preserve GameShelf's existing identity, theme choices, library interactions, and
 permission model. This is refinement of an existing application.
 

@@ -159,6 +159,10 @@ coverage in tests and review records.
 
 ### Layout and type
 
+- On narrow layouts and primary touch devices, hide visible scrollbars and remove
+  reserved scrollbar gutters across the shared shell and scrollable panels. Keep
+  vertical touch scrolling available; long libraries and dialogs must remain reachable.
+  Mouse/keyboard desktop layouts retain their scrollbars and stable page gutter.
 - Align related labels, controls, values, and actions to the existing grid.
   Separate groups more clearly than items inside a group.
 - Use a single primary heading per surface and existing subsection legends for

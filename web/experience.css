@@ -205,3 +205,8 @@ body.gs-no-animations .gs-health-refresh.gs-control-feedback svg{animation:none;
 :root #role-rules>.gs-role-columns{position:sticky;top:0;z-index:2;flex:none;margin:0;padding:8px 13px;background:var(--bg-elevated);border-bottom:1px solid var(--border-subtle);}
 .gs-role-visible{accent-color:var(--accent);}
 :root #settings-dialog[data-settings-level="basic"] #settings-management:not(:has(>.gs-settings-backup:not([data-setting-level="advanced"]):not(.gs-access-hidden))){display:none;}
+/* Mobile uses touch scrolling without a reserved desktop scrollbar gutter. */
+@media (max-width: 680px), (pointer: coarse) {
+  :root, :root * { scrollbar-width: none; scrollbar-gutter: auto; }
+  :root ::-webkit-scrollbar { display: none; width: 0; height: 0; }
+}

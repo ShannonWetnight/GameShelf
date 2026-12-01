@@ -598,6 +598,7 @@ body {
 .gs-files-panel li:hover a, .gs-files-panel li:focus-within a { opacity: 1; }
 .gs-files-panel li a:hover, .gs-files-panel li a:focus-visible { border-color: var(--accent); }
 .gs-files-panel li a svg { width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width: 2; }
+.gs-cover-preview:has(#cover-editor-file:focus-visible) .gs-cover-preview-upload { outline: 2px solid var(--accent); outline-offset: 3px; }
 @media (hover: none) { .gs-files-panel li a { opacity: 1; } }
 
 .gs-settings-dialog {
@@ -2515,9 +2516,9 @@ body{min-height:calc(100dvh / var(--ui-scale));}
 
 /* Compact shared controls and bounded artwork tools. */
 #cover-editor-dialog{width:min(360px,calc((100vw - 24px)/var(--ui-scale)));padding:20px;}
-#cover-editor-dialog .gs-settings-header{position:relative;display:block;text-align:center;padding-inline:32px;max-width:280px;margin-inline:auto;}
+#cover-editor-dialog .gs-settings-header{position:relative;display:block;box-sizing:border-box;width:100%;text-align:center;padding-inline:44px;max-width:280px;margin-inline:auto;}
 #cover-editor-title{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;width:100%;font-size:1.1rem;}
-#cover-editor-close{position:absolute;right:-32px;top:-6px;}
+#cover-editor-close{position:absolute;right:0;top:-6px;}
 #cover-preview,.gs-cover-editor-controls{width:min(100%,280px);margin-inline:auto;}
 .gs-cover-sliders{width:100%;max-width:280px;gap:16px;}
 .gs-restore-file-picker{display:flex;align-items:center;gap:12px;border:1px solid var(--border-subtle);border-radius:var(--radius-sm);padding:8px;background:var(--input-background);font-size:.85rem;}
@@ -2704,6 +2705,9 @@ body.gs-needs-setup{height:calc(100dvh / var(--ui-scale));min-height:0;overflow:
   background: var(--bg-elevated);
 }
 @media (max-width: 680px), (pointer: coarse) {
+  .gs-files-panel li { grid-template-columns: minmax(0, 1fr) 44px max-content; }
+  .gs-files-panel li a { width: 44px; height: 44px; box-sizing: border-box; opacity: 1; }
+  .gs-settings-dialog .gs-icon-button { min-width: 44px; min-height: 44px; }
   .gs-settings-dialog :is(button, select, input[type="color"]):not(.gs-default-reset),
   .gs-settings-dialog .gs-default-reset.is-visible {
     min-width: 44px;

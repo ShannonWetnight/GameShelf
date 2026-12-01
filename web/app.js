@@ -105,10 +105,14 @@ function openModal(dialog) {
   if (!openDialogs.size) modalScrollPosition = { top: window.scrollY || 0, left: window.scrollX || 0 };
   if (!observedDialogs.has(dialog)) {
     dialog.addEventListener('close', () => {
+      if (dialog.open) return;
       openDialogs.delete(dialog);
       const parent = [...openDialogs].filter(item => item.open && !item.dataset.closing).at(-1);
-      if (parent) parent.focus?.({ preventScroll: true });
-      else document.activeElement?.blur?.();
+      const returnTarget = dialog._returnFocus;
+      dialog._returnFocus = null;
+      if (returnTarget?.isConnected && (!parent || parent.contains(returnTarget)) && returnTarget.getClientRects().length) {
+        returnTarget.focus?.({ preventScroll: true });
+      } else if (parent) parent.focus?.({ preventScroll: true });
       if (openDialogs.size === 0) {
         document.body.classList.remove('gs-modal-open');
         document.documentElement?.classList.remove('gs-modal-open');
@@ -135,7 +139,7 @@ function openModal(dialog) {
     observedDialogs.add(dialog);
   }
   dialog._cancelMotion?.();
-  if (!dialog.open) {dialog.style.removeProperty('top');dialog.style.removeProperty('margin-block');dialog.style.removeProperty('bottom');dialog.scrollTop=0;}
+  if (!dialog.open) {dialog._returnFocus=document.activeElement;dialog.style.removeProperty('top');dialog.style.removeProperty('margin-block');dialog.style.removeProperty('bottom');dialog.scrollTop=0;}
   dialog.tabIndex = -1;
   dialog.showModal();
   dialog.focus?.({ preventScroll: true });
@@ -760,12 +764,16 @@ function openGameDetails(game, trigger, card) {
   favorite.title = game.favorite ? 'Remove from favorites' : 'Add to favorites';
   document.getElementById('game-details-favorite-mobile').title = favorite.title;
   document.getElementById('game-details-cart').dataset.tooltip = cartGameIds.has(game.id) ? 'Remove from Playlist' : 'Add to Playlist';
+  document.getElementById('game-details-cart').setAttribute('aria-label', document.getElementById('game-details-cart').dataset.tooltip);
   openModal(dialog);
 
   dialog.addEventListener('close', () => {
     if (dialog.open) return;
-    trigger.blur();
     card.classList.remove('gs-hover-suppressed');
+    // Saving artwork or a title replaces the original card and its focus target.
+    if (!trigger.isConnected && ![...openDialogs].some(item => item.open)) {
+      cardMap.get(game.id)?.querySelector('.gs-card-info')?.focus({ preventScroll: true });
+    }
   }, { once: true });
 }
 
