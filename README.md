@@ -371,6 +371,8 @@ Restrict access through your network or proxy. Forward-auth integrations such as
 
 ## Development and releases
 
+UI contributors should follow the [UI polish guide](docs/ui-polish-guide.md) for shared components, themes, accessibility, responsive behavior, and verification. Use the [review template](docs/ui-polish-review-template.md) to record coverage and results; the [UI audit](docs/ui-polish-audit.md) retains baseline findings and remaining checks.
+
 GameShelf uses Go and static browser assets. Docker includes a restricted [rclone](https://rclone.org/) connector for SMB/SFTP/WebDAV/FTP/FTPS and a read-only [libnfs](https://github.com/sahlberg/libnfs) adapter. Versions and notices ship under `/usr/share/licenses/gameshelf-network`.
 
 Source builds need **Go 1.27.3 or later**, `connectors/rclone` built as `rclone`, and `native/network-nfs.c` compiled with libnfs as `/app/gameshelf-nfs`. Docker handles these steps automatically. Tests cover server behavior, browser flows, protocol fixtures, container restrictions, and dependency/image security.

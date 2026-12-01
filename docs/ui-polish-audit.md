@@ -1,5 +1,7 @@
 # Edge UI polish audit
 
+For ongoing standards and repeatable passes, use the [UI polish guide](ui-polish-guide.md) and [review template](ui-polish-review-template.md). This audit is a historical record, not the standing specification.
+
 Baseline: `b57786ce23bc316d0fa172feda4e8454d430c8b2`, 2026-11-30.
 Status: the first shared UI polish pass is implemented; wider live-server
 coverage remains open. The findings below describe the original audited baseline.
