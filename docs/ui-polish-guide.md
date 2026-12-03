@@ -246,6 +246,10 @@ through the owning control's accessible description, even when button hints are
 disabled. Retain hidden settings descriptions instead of deleting their meaning.
 Preserve preexisting description IDs when adding or removing a hint.
 
+Settings labels with explanatory hover help also display the shared question
+mark. Suppress a menu trigger's hint while its menu is open; dropdown option
+explanations belong to the options rather than the access selector itself.
+
 Dynamic hints must update their description, remove obsolete text/relationships,
 and clean up generated nodes when their controls disappear. Avoid unnecessary
 extra tab stops solely for decorative help marks. Essential requirements,
@@ -263,6 +267,9 @@ See the [W3C modal-dialog pattern](https://www.w3.org/WAI/ARIA/apg/patterns/dial
 
 - Use the existing viewport-safe maximum dimensions and UI-scale handling.
   Long content scrolls within the intended region, not sideways off the screen.
+- Resolve placement before the first visible frame. Opening motion must not
+  override the transform used to center a surface. Dropdown checklists use the
+  top layer when the parent dialog would clip their options.
 - Reuse shared sticky action treatments for long Network, Sources, Export, and
   Restore forms. Profile editors already have their own flex/scroll structure.
   Verify before introducing another scrolling container.

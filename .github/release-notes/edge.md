@@ -17,6 +17,9 @@
 
 ## Changes
 
+- Family Controls has an animated profile toggle and focused profile-management and PIN-requirement submenus.
+- Application log sources use a checkbox dropdown with Clear filters shown only after changes.
+
 - Shared settings and dialogs provide larger touch targets and keep long-form actions visible across themes.
 - Permission editors use readable mobile field labels and lighter category grouping without changing access rules.
 - Network setup keeps its required boundary confirmation while placing the detailed explanation in an expandable section.
@@ -38,6 +41,9 @@
 - Profile backups exported without a passphrase can be submitted for restore with the passphrase field left blank.
 - Health history and application logs no longer expose stale exports during reload or after a failed load; dismissed history requests cannot overwrite a newer result. Health recovery clears its error and labels cached status when unavailable.
 - The restore file input stays clipped at narrow widths, with visible keyboard focus on its file picker.
+- Library Health uses a recognizable refresh icon and accepts blank or zero intervals to disable automatic checks.
+- Health dialogs open centered, settings help consistently shows question icons, and Sort hints stay hidden while its menu is open.
+- The Game Over section keeps its rounded corner beside the legend.
 
 - Keyboard dropdown selections return focus to their originating control.
 - Settings help remains available to assistive technology when visual hints are disabled, and Configure buttons identify their setting.

@@ -2,8 +2,8 @@ const {test}=require('node:test'),assert=require('node:assert/strict'),fs=requir
 const {fullUI}=require('./browser-fixture.cjs');
 
 test('fresh setup configures profiles and creates a Guardian PIN without stacked Controls or another unlock',()=>{
- const r=fullUI(`$('setup-next').click();$('setup-family-profiles').click();for(let n=0;n<30&&!$('profiles-dialog').open;n++)await pause(20);result.manager=$('profiles-dialog').open;result.prompt=$('pin-dialog').open;$('profiles-enabled').click();await pause();result.creation=$('family-pin-dialog').open;result.controls=$('family-dialog').open;$('family-new-pin').value='7392';$('family-confirm-pin').value='7392';$('family-pin-save').click();await pause(240);result.staged=$('profiles-enabled').checked;result.pending=!$('profiles-save').disabled;result.enabled=profileState.enabled;result.noRepeat=!$('pin-dialog').open;result.unlocks=requests.filter(r=>r.url==='/api/access/unlock').length;`,{configured:false,setup:true,withProfiles:true,profilesEnabled:false,live:true});
- assert.equal(r.manager,true);assert.equal(r.prompt,false);assert.equal(r.creation,true);assert.equal(r.controls,false);assert.equal(r.enabled,false);assert.equal(r.staged,true);assert.equal(r.pending,true);assert.equal(r.noRepeat,true);assert.equal(r.unlocks,0);
+ const r=fullUI(`$('setup-next').click();$('setup-family-profiles').click();for(let n=0;n<30&&!$('family-controls-dialog').open;n++)await pause(20);result.manager=$('family-controls-dialog').open;result.prompt=$('pin-dialog').open;$('profiles-enabled').click();await pause();result.creation=$('family-pin-dialog').open;result.controls=$('family-dialog').open;$('family-new-pin').value='7392';$('family-confirm-pin').value='7392';$('family-pin-save').click();await pause(240);result.staged=$('profiles-enabled').checked;result.pending=$('profiles-enabled').disabled;result.enabled=profileState.enabled;result.noRepeat=!$('pin-dialog').open;result.unlocks=requests.filter(r=>r.url==='/api/access/unlock').length;`,{configured:false,setup:true,withProfiles:true,profilesEnabled:false,live:true});
+ assert.equal(r.manager,true);assert.equal(r.prompt,false);assert.equal(r.creation,true);assert.equal(r.controls,false);assert.equal(r.enabled,true);assert.equal(r.staged,true);assert.equal(r.pending,false);assert.equal(r.noRepeat,true);assert.equal(r.unlocks,0);
 });
 test('resumed setup still requires an existing Guardian PIN to manage profiles',()=>{
  const r=fullUI(`$('setup-next').click();$('setup-family-profiles').click();await pause();result.prompt=$('pin-dialog').open;result.manager=$('profiles-dialog').open;`,{configured:true,setup:true,withProfiles:true});
@@ -180,7 +180,7 @@ test('dropdown closing clears the highlight at completion, including rapid reope
  assert.equal(r.b,true);assert.equal(r.during,true);assert.equal(r.after,true);assert.equal(r.clean,true);assert.equal(r.second,true);
 });
 
-test('saving Family Profiles closes its manager after persistence',()=>{
- const r=fullUI(`await GameShelfProfiles.open();$('profiles-enabled').click();await pause();$('family-new-pin').value='7392';$('family-confirm-pin').value='7392';$('family-pin-save').click();await pause(250);if($('guardian-second-dialog').open)$('guardian-second-no').click();$('profiles-save').click();for(let n=0;n<30&&$('profiles-dialog').open;n++)await pause(25);result.closed=!$('profiles-dialog').open;result.enabled=profileState.enabled;`,{withProfiles:true,configured:false,profilesEnabled:false,live:true});
- assert.equal(r.closed,true);assert.equal(r.enabled,true);
+test('Family Profiles toggle persists immediately and keeps its hub open',()=>{
+ const r=fullUI(`await GameShelfAccess.openFamily();$('profiles-enabled').click();await pause();$('family-new-pin').value='7392';$('family-confirm-pin').value='7392';$('family-pin-save').click();await pause(300);result.hub=$('family-controls-dialog').open;result.enabled=profileState.enabled;result.saved=!$('profiles-enabled').disabled;`,{withProfiles:true,configured:false,profilesEnabled:false,live:true});
+ assert.equal(r.hub,true);assert.equal(r.enabled,true);assert.equal(r.saved,true);
 });

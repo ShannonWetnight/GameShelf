@@ -2023,6 +2023,20 @@ document.addEventListener('DOMContentLoaded', () => {
   const logsDownload = document.getElementById('logs-download');
   const logFilters = [...document.querySelectorAll('#logs-filters input')];
   const clearLogFilters = document.getElementById('logs-clear-filters');
+  const filterDropdown=document.getElementById('logs-filter-dropdown'),filterOptions=document.getElementById('logs-filter-options');
+  function closeLogFilters(){filterDropdown.open=false;if(filterOptions.matches(':popover-open'))filterOptions.hidePopover();}
+  filterDropdown.addEventListener('toggle',()=>{
+    if(!filterDropdown.open){closeLogFilters();return;}
+    const bounds=filterDropdown.querySelector('summary').getBoundingClientRect(),scale=typeof uiScale==='number'?uiScale:1;
+    filterOptions.style.width=bounds.width/scale+'px';filterOptions.style.boxSizing='border-box';
+    filterOptions.style.left=bounds.left/scale+'px';filterOptions.style.top=(bounds.bottom+4)/scale+'px';
+    filterOptions.style.maxHeight=Math.max(44,(innerHeight-bounds.bottom-16)/scale)+'px';
+    if(!filterOptions.matches(':popover-open'))filterOptions.showPopover();
+  });
+  addEventListener('resize',closeLogFilters);
+  document.addEventListener('click',event=>{if(!filterDropdown.contains(event.target))closeLogFilters();});
+  filterDropdown.addEventListener('keydown',event=>{if(event.key==='Escape'&&filterDropdown.open){event.preventDefault();event.stopPropagation();closeLogFilters();filterDropdown.querySelector('summary').focus();}});
+  logsDialog.addEventListener('close',closeLogFilters);
   let rawLogs = '';
   function showFilteredLogs() {
     const included = new Set(logFilters.filter(input => input.checked).map(input => input.value));
@@ -2031,7 +2045,8 @@ document.addEventListener('DOMContentLoaded', () => {
       return included.has(type);
     });
     logsContent.textContent = lines.join('\n');
-    clearLogFilters.hidden = logFilters.some(input => !input.checked) === false;
+    clearLogFilters.hidden = logFilters.every(input => input.checked);
+    document.getElementById('logs-filter-count').textContent=included.size===logFilters.length?'All':included.size+' of '+logFilters.length;
     logsContent.scrollTop = logsContent.scrollHeight;
     logsCopy.disabled = !logsContent.textContent;
     logsDownload.disabled = !logsContent.textContent;
@@ -2261,6 +2276,7 @@ document.addEventListener('DOMContentLoaded', () => {
 
     const isOpening = sortMenu.classList.toggle('hidden') === false;
     sortButton.classList.toggle('gs-control-active', isOpening);
+    sortButton.setAttribute('aria-expanded',String(isOpening));
     document.body.classList.toggle('gs-sort-open', isOpening);if(isOpening)followSortMenu();
   });
 
@@ -2280,6 +2296,7 @@ document.addEventListener('DOMContentLoaded', () => {
     if (!clickedSortButton && !clickedSortMenu && (sortPressOutside || e.detail===0)) {
       sortMenu.classList.add('hidden');
       sortButton.classList.remove('gs-control-active');
+      sortButton.setAttribute('aria-expanded','false');
       document.body.classList.remove('gs-sort-open');
     }
   });
@@ -2291,6 +2308,7 @@ document.addEventListener('DOMContentLoaded', () => {
       updateActiveSort();
       sortMenu.classList.add('hidden');
       sortButton.classList.remove('gs-control-active');
+      sortButton.setAttribute('aria-expanded','false');
       document.body.classList.remove('gs-sort-open');
       (suggestedGameId||isShuffling?change=>change():transitionLibrary)(() => {
         applySort();
@@ -2314,6 +2332,7 @@ document.addEventListener('DOMContentLoaded', () => {
     // Close sort menu if open
     sortMenu.classList.add('hidden');
     sortButton.classList.remove('gs-control-active');
+      sortButton.setAttribute('aria-expanded','false');
     document.body.classList.remove('gs-sort-open');
     });
   }
