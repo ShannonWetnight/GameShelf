@@ -68,8 +68,7 @@
 :root .gs-settings-dialog [hidden]{display:none!important;}
 :root .gs-server-field select{height:40px;padding:8px 30px 8px 12px;border:1px solid var(--border-subtle);border-radius:var(--radius-sm);color:var(--text);background-color:var(--input-background);font:inherit;cursor:pointer;}
 :root #family-guardian-field select{text-align:center;}
-:root #health-dialog{bottom:auto;}
-:root #health-dialog:not([style*="top"]){top:50%;transform:translateY(-50%);}
+:root #health-dialog{inset-block:0;margin-block:auto;}
 
 #family-pin-dialog .gs-auto-guardian{padding-inline:0!important;}
 
@@ -171,7 +170,7 @@ body.gs-no-animations summary::before{transition:none;}
 
 /* Shared profile controls use one text baseline and one help icon. */
 :root body .gs-settings-option:has(>#profiles-enabled){display:flex;align-items:center;gap:12px;}
-:root body #profiles-enabled{position:static;order:0;transform:none;margin:0!important;align-self:center;}
+:root body #profiles-enabled{position:relative;order:0;transform:none;margin:0!important;align-self:center;}
 :root body .gs-settings-option:has(>#profiles-enabled)>span{display:flex;align-items:center;line-height:1.4;}
 :root body #family-pin-dialog label:has(input[type="checkbox"]){display:inline-flex;align-items:center;gap:9px;line-height:1.4;padding:0!important;}
 :root body #family-pin-dialog label:has(input[type="checkbox"]) input{margin:0!important;align-self:center;}

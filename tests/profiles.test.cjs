@@ -33,7 +33,7 @@ test('compact settings retain helpful themed descriptions and align art tools to
  assert.equal(r.descriptors,0);assert.equal(r.accessibleHelp,true);assert.match(r.themeHint,/device/);assert.equal(r.bounded,true);assert.equal(r.title,'Family Game');assert.equal(r.ellipsis,'ellipsis');assert.equal(r.fileTooltip,'');assert.equal(r.fileCursor,'default');
 });
 test('Family Controls show a dedicated PIN submenu and prevent PIN policies without a PIN',()=>{
- const r=fullUI(`$('build-info').click();$('settings-advanced').click();$('open-family-controls').click();await pause();result.fieldsHidden=!$('family-dialog').contains($('family-new-pin'));result.admin=document.querySelector('[data-action="admin"] select').value;document.querySelector('[data-action="theme"] select').value='pin';$('family-save').click();await pause();result.banner=$('notification-text').textContent;result.inline=$('family-status').textContent;result.open=$('family-dialog').open;$('family-open-pin').click();await pause();result.submenu=$('family-pin-dialog').open;`,{configured:false});
+ const r=fullUI(`$('build-info').click();$('settings-advanced').click();$('open-family-controls').click();await pause();openModal($('family-dialog'));result.fieldsHidden=!$('family-dialog').contains($('family-new-pin'));result.admin=document.querySelector('[data-action="admin"] select').value;document.querySelector('[data-action="theme"] select').value='pin';$('family-save').click();await pause();result.banner=$('notification-text').textContent;result.inline=$('family-status').textContent;result.open=$('family-dialog').open;$('family-open-pin').click();await pause();result.submenu=$('family-pin-dialog').open;`,{configured:false});
  assert.equal(r.fieldsHidden,true);assert.equal(r.admin,'allow');assert.match(r.banner,/no PIN has been set/);assert.equal(r.inline,'');assert.equal(r.open,true);assert.equal(r.submenu,true);
 });
 test('required Settings and Advanced gates are authorized together for the open menu',()=>{
@@ -47,6 +47,6 @@ test('Family Controls column labels center over their corresponding controls',()
 });
 
 test('a fresh restore with locked menus offers PIN creation without opening those menus',()=>{
- const r=fullUI(`$('build-info').click();await pause(100);result.settings=$('settings-dialog').open;result.family=$('family-dialog').open;result.create=$('family-pin-dialog').open;`,{configured:false,rules:{settings:{mode:'pin'}}});
+ const r=fullUI(`$('build-info').click();await pause(100);result.settings=$('settings-dialog').open;result.family=$('family-controls-dialog').open;result.create=$('family-pin-dialog').open;`,{configured:false,rules:{settings:{mode:'pin'}}});
  assert.equal(r.settings,false);assert.equal(r.family,true);assert.equal(r.create,true);
 });

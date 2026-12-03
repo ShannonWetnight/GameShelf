@@ -2,10 +2,10 @@ const {test}=require('node:test'),assert=require('node:assert/strict');
 const {fullUI}=require('./browser-fixture.cjs');
 const wait=`const until=async(check,label)=>{const end=performance.now()+2500;while(!check()){if(performance.now()>end)throw Error('Timed out: '+label);await pause(20);}};`;
 
-test('Family Controls routes to profiles when enabled and retains legacy controls when disabled',()=>{
+test('Family Controls opens its hub and gates management by the saved enabled state',()=>{
  for(const enabled of [true,false]){
-  const r=fullUI(`${wait}$('build-info').click();await until(()=>$('settings-dialog').open,'Settings');$('settings-advanced').click();await until(()=>$('settings-dialog').dataset.settingsLevel==='advanced','Advanced settings');$('open-family-controls').click();await until(()=>$('${enabled?'profiles':'family'}-dialog').open,'management window');result.profiles=$('profiles-dialog').open;result.legacy=$('family-dialog').open;`,{configured:false,withProfiles:true,profilesEnabled:enabled,live:true});
-  assert.equal(r.profiles,enabled);assert.equal(r.legacy,!enabled);
+  const r=fullUI(`${wait}$('build-info').click();await until(()=>$('settings-dialog').open,'Settings');$('settings-advanced').click();await until(()=>$('settings-dialog').dataset.settingsLevel==='advanced','Advanced settings');$('open-family-controls').click();await until(()=>$('family-controls-dialog').open,'Family Controls hub');result.hub=$('family-controls-dialog').open;result.checked=$('profiles-enabled').checked;result.disabled=$('family-open-profiles').disabled&&$('family-configure').disabled;result.profiles=$('profiles-dialog').open;result.rules=$('family-dialog').open;if(${enabled}){$('family-open-profiles').click();await until(()=>$('profiles-dialog').open,'Manage Profiles');result.managed=true;}`,{configured:false,withProfiles:true,profilesEnabled:enabled,live:true});
+  assert.equal(r.hub,true);assert.equal(r.checked,enabled);assert.equal(r.disabled,!enabled);assert.equal(r.profiles,false);assert.equal(r.rules,false);if(enabled)assert.equal(r.managed,true);
  }
 });
 

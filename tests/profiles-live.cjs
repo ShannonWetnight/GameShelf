@@ -37,6 +37,9 @@ const assert=require('node:assert/strict'),{spawn}=require('node:child_process')
   await evaluate("document.querySelector('#profile-guardian').click()");await waitFor("document.querySelector('#pin-dialog').open");
   assert.equal(await evaluate("document.querySelector('#pin-title').textContent"),'PIN Required');
   await evaluate("document.querySelector('#pin-entry').value='7392';document.querySelector('#pin-form').requestSubmit()");
+  await waitFor("document.querySelector('#family-controls-dialog').open&&!document.querySelector('#pin-dialog').open");
+  assert.equal(await evaluate("document.querySelector('#profiles-enabled').checked&&!document.querySelector('#family-open-profiles').disabled"),true,'enabled profiles did not expose management');
+  await evaluate("document.querySelector('#family-open-profiles').click()");
   await waitFor("document.querySelector('#profiles-dialog').open&&!document.querySelector('#pin-dialog').open&&document.querySelector('#profiles-list').textContent.includes('Jamie Personal')");
   assert.equal(await evaluate("document.querySelector('#family-dialog').open"),false,'enabled profiles opened legacy Family Controls');
   assert.equal(await evaluate("document.querySelector('#pin-dialog').open"),false,'Guardian lease prompted twice');

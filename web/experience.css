@@ -12,6 +12,7 @@
 .gs-settings-dialog fieldset.gs-settings-section{padding:0 0 8px;margin:0;}
 .gs-settings-dialog fieldset.gs-export-section,.gs-settings-dialog fieldset.gs-log-config-group{padding:8px;}
 .gs-settings-dialog .gs-game-over{border-color:var(--danger);margin:12px;}
+.gs-settings-dialog .gs-game-over>legend{margin-left:8px;display:table;width:auto;}
 .gs-settings-dialog .gs-game-over>legend,.gs-game-over-dialog h2,.gs-game-over-dialog legend{color:var(--danger);}
 .gs-game-over-dialog fieldset{border-color:var(--danger);}
 .gs-options-disabled{opacity:.4;filter:saturate(.25);}
@@ -213,3 +214,25 @@ body.gs-no-animations .gs-health-refresh.gs-control-feedback svg{animation:none;
   :root, :root * { scrollbar-width: none; scrollbar-gutter: auto; }
   :root ::-webkit-scrollbar { display: none; width: 0; height: 0; }
 }
+
+/* Family Controls keeps the enable switch above its focused management actions. */
+.gs-family-toggle{flex-direction:row-reverse;justify-content:space-between;}
+.gs-family-toggle input[role="switch"]{appearance:none;position:relative;width:44px!important;height:26px!important;border:1px solid var(--border-subtle);border-radius:20px;background:var(--input-background);cursor:pointer;transition:background .18s ease,border-color .18s ease;}
+.gs-family-toggle input[role="switch"]::before{content:'';position:absolute;left:3px;top:3px;width:18px;height:18px;border-radius:50%;background:var(--text-muted);transition:transform .18s ease,background .18s ease;}
+.gs-family-toggle input[role="switch"]:checked{background:var(--accent);border-color:var(--accent);}
+.gs-family-toggle input[role="switch"]:checked::before{transform:translateX(18px);background:var(--bg);}
+.gs-family-toggle input:disabled{opacity:.5;cursor:wait;}
+#family-controls-dialog button:disabled{opacity:.45;cursor:not-allowed;}
+#family-controls-dialog .gs-settings-backup{margin-top:14px;}
+/* Native details provides a keyboard-operable checklist without a long filter row. */
+#logs-filters{align-items:flex-start;}
+#logs-filter-dropdown{position:relative;min-width:200px;}
+#logs-filter-dropdown>summary{display:flex;align-items:center;gap:12px;cursor:pointer;padding:10px 12px;border:1px solid var(--border-subtle);border-radius:var(--radius-sm);background:var(--input-background);color:var(--text);}
+#logs-filter-dropdown>summary::before{flex:none;}
+#logs-filter-count{color:var(--text-muted);font-size:.8rem;}
+.gs-log-filter-options{position:fixed;inset:auto;margin:0;display:none;gap:4px;padding:8px;max-height:min(340px,45dvh);overflow:auto;border:1px solid var(--border-subtle);border-radius:var(--radius-sm);background:var(--bg-elevated);box-shadow:var(--shadow-soft);}
+.gs-log-filter-options:popover-open{display:grid;}
+#logs-filters .gs-log-filter-options label{display:flex;gap:10px;padding:8px;cursor:pointer;}
+#logs-filter-dropdown>summary:focus-visible{outline:2px solid var(--accent);outline-offset:2px;}
+@media(prefers-reduced-motion:reduce){.gs-family-toggle input[role="switch"],.gs-family-toggle input[role="switch"]::before{transition:none;}}
+body.gs-no-animations .gs-family-toggle input[role="switch"],body.gs-no-animations .gs-family-toggle input[role="switch"]::before{transition:none;}

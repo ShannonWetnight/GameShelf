@@ -13,16 +13,16 @@ test('family policy greys actions, hides settings, and unlocks the intended cove
 });
 test('family settings create a PIN, save granular modes, and require PIN to reopen management',()=>{
  const r=fullUI(`
- const until=async(condition,label)=>{const deadline=performance.now()+2500;while(!condition()){if(performance.now()>deadline)throw Error('Timed out waiting for '+label+'; family='+$('family-dialog').open+', PIN='+$('pin-dialog').open);await pause(20);}};
- $('build-info').click();await until(()=>$('settings-dialog').open,'Settings to open');$('settings-advanced').click();$('open-family-controls').click();await until(()=>$('family-dialog').open,'Family Controls to open');result.open=$('family-dialog').open;result.removeHidden=getComputedStyle($('family-remove')).display==='none';
- const row=document.querySelector('[data-action="theme"]');row.querySelector('select').value='disable';row.querySelector('input').checked=false;$('family-open-pin').click();await until(()=>$('family-pin-dialog').open,'PIN settings to open');$('family-new-pin').value='7392';$('family-confirm-pin').value='7392';$('family-pin-save').click();
- await until(()=>accessState.configured&&!$('family-pin-dialog').open&&!$('family-pin-save').disabled,'PIN creation to finish');
- result.saved=accessState.configured;result.rule=accessState.policy.rules.theme;result.size=[$('family-save').offsetWidth,$('family-save').offsetHeight];result.disabled=$('theme-select').inert||$('theme-select').disabled;
- $('family-close').click();await until(()=>!$('family-dialog').open,'Family Controls to close');await until(()=>!mockLease?.gates.admin,'management approval to be released');accessState.grants={};await GameShelfAccess.refresh();
- // Reopening must still request a PIN when the approval request takes longer than a frame.
- const priorFetch=window.fetch;window.fetch=async(url,options)=>{if(url==='/api/access/enter')await pause(120);return priorFetch(url,options);};
- $('open-family-controls').click();await until(()=>$('pin-dialog').open,'Guardian approval prompt');result.asked=$('pin-dialog').open;$('pin-cancel').click();await until(()=>!$('pin-dialog').open,'cancelled approval to close');result.notReopened=!$('family-dialog').open;
- `,{configured:false,live:true});assert.equal(r.open,true);assert.equal(r.removeHidden,true);assert.equal(r.saved,true);assert.deepEqual(r.rule,{mode:'disable',hidden:true,level:'basic'});assert.equal(r.disabled,true);assert.equal(r.asked,true);assert.equal(r.notReopened,true);
+  await GameShelfAccess.openFamily();$('profiles-enabled').click();await pause(100);
+  $('family-new-pin').value='7392';$('family-confirm-pin').value='7392';$('family-pin-save').click();await pause(300);
+  $('family-configure').click();await pause(100);result.open=$('family-dialog').open;
+  const row=document.querySelector('[data-action="theme"]');row.querySelector('select').value='disable';row.querySelector('input').checked=false;$('family-save').click();await pause(250);
+  result.saved=accessState.configured;result.rule=accessState.policy.rules.theme;result.disabled=$('theme-select').inert||$('theme-select').disabled;
+  $('family-controls-close').click();await pause(220);accessState.grants={};await GameShelfAccess.refresh();
+  const priorFetch=window.fetch;window.fetch=async(url,options)=>{if(url==='/api/access/enter')await pause(120);return priorFetch(url,options);};
+  $('open-family-controls').click();await pause(180);result.asked=$('pin-dialog').open;$('pin-cancel').click();await pause(200);result.notReopened=!$('family-controls-dialog').open;
+ `,{configured:false,withProfiles:true,profilesEnabled:false,live:true});
+ assert.equal(r.open,true);assert.equal(r.saved,true);assert.deepEqual(r.rule,{mode:'disable',hidden:true,level:'basic'});assert.equal(r.disabled,true);assert.equal(r.asked,true);assert.equal(r.notReopened,true);
 });
 
 test('health shows themed statuses and saves monitoring separately from viewing status',()=>{
