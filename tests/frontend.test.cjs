@@ -83,6 +83,9 @@ class Element {
   contains(other) { return this === other || this.children.some(child => child.contains(other)); }
   focus() { this.focused = true; }
   getBoundingClientRect() { return { left: 100, top: 100, right: 500, bottom: 500 }; }
+  matches(selector) { return selector === ':popover-open' && !!this.popoverOpen; }
+  showPopover() { this.popoverOpen = true; }
+  hidePopover() { this.popoverOpen = false; }
   showModal() { this.open = true; }
   close() { this.open = false; this.emit('close'); }
 }
@@ -138,9 +141,11 @@ function app(
   const downloads = [];
   const revoked = [];
   const copied = [];
+  const window = new Element();
+  Object.assign(window, { scrollY: 0, scrollTo() {}, matchMedia: () => ({ matches: reducedMotion }) });
   const context = vm.createContext({
     innerWidth:1280,innerHeight:1000,
-    window: { scrollY: 0, scrollTo() {}, matchMedia: () => ({ matches: reducedMotion }) },
+    window, addEventListener: window.addEventListener.bind(window),
     URL: { createObjectURL: blob => { downloads.push(blob); return "blob:backup"; }, revokeObjectURL: url => revoked.push(url) }, URLSearchParams,
     document, Blob, navigator: { clipboard: { writeText: async value => copied.push(value) } },
     matchMedia: () => ({ matches: reducedMotion }), localStorage: {

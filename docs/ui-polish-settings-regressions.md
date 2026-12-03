@@ -26,6 +26,8 @@ Standing standard: [UI polish guide](ui-polish-guide.md).
 - Windows; Node v26.13.1; installed Chrome through the repository browser harness.
 - Actual frontend with deterministic mocked API responses, disposable browser
   contexts, one game, two health sources, default roles/groups, and Guardian states.
+- CI follow-up also runs the real Go profile integration server with Chromium in
+  a disposable Linux builder container; application data uses test directories.
 - New geometry checks: 390px and 1280px widths, UI scale 1, motion on; focused
   behavior checks also use motion off. Existing suites exercise additional scales.
 - Captures and command output: ignored `reports/settings-regressions/`.
@@ -49,7 +51,7 @@ Standing standard: [UI polish guide](ui-polish-guide.md).
 | Motion and positioning | Passed | Initial/final health center comparison with motion on; shared motion-off regressions; animated switch respects motion-off/reduced-motion CSS |
 | Empty/loading/offline/failed refresh | Partial | Existing health/status tests retained; complete new live offline flow not exercised |
 | Persistence/recovery | Passed (fixture) | Save payloads, snapshot refresh, denied-save rollback, first PIN, setup and profile persistence regressions |
-| Allowed/denied server paths | Open (live) | Existing API enforcement retained; fixture cancellation and 403 checked; no live server/container pass |
+| Allowed/denied server paths | Partial (live) | Real profile sign-in, Guardian management, restricted routes, library grants, and session revocation passed; monitoring/configure saves remain fixture-verified |
 | Artwork | Not Applicable | No artwork changes; root-relative asset warnings in file fixtures are harness limitations |
 | Cleanup/performance | Passed | Existing tooltip cleanup checks; checklist closes with parent and on viewport resize; no continuous position loop added |
 
@@ -74,6 +76,13 @@ Standing standard: [UI polish guide](ui-polish-guide.md).
   redesign or unrelated detector cleanup was applied.
 
 ## Handoff
+
+- CI follow-up corrected the lightweight frontend VM's missing window event and
+  popover APIs and updated the remaining management/live journeys to visit the
+  new Family Controls hub before Manage Profiles. Application code is unchanged.
+- Frontend VM suite: 71 passed (previously 70 failures from missing browser APIs).
+  Real-server `TestFamilyProfilesLiveBrowser`: passed in the Linux container.
+- Complete browser-pool suite after the CI corrections: 256 passed, 0 failed.
 
 - Existing tests were updated for intentional hub navigation and immediate switch
   persistence; obsolete expectations for the removed profile save button were
