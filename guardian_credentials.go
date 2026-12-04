@@ -60,13 +60,20 @@ func makeGuardianCredential(id, pin string) (guardianCredential, error) {
 }
 func matchGuardianPIN(record *pinRecord, pin, required string) string {
 	matched := ""
+	matches := 0
 	for _, c := range guardianCredentials(record) {
 		salt, _ := base64.StdEncoding.DecodeString(c.Salt)
 		expected, _ := base64.StdEncoding.DecodeString(c.Hash)
 		actual, err := pbkdf2.Key(sha256.New, pin, salt, pinIterations, 32)
 		if err == nil && subtle.ConstantTimeCompare(actual, expected) == 1 && (required == "" || required == c.ID) {
 			matched = c.ID
+			matches++
 		}
+	}
+	// A shared-shelf approval proves Guardian authority, but matching PIN values
+	// cannot establish which person approved. Never attribute it to a slot.
+	if matches > 1 {
+		return "guardian"
 	}
 	return matched
 }
@@ -106,11 +113,6 @@ func setGuardianCredential(record *pinRecord, id, pin string) error {
 	}
 	if id != "guardian-1" && id != "guardian-2" {
 		return errors.New("Choose Guardian 1 or Guardian 2")
-	}
-	for _, other := range guardianCredentials(record) {
-		if other.ID != id && matchGuardianPIN(record, pin, other.ID) != "" {
-			return errors.New("Each Guardian must use a different PIN")
-		}
 	}
 	c, err := makeGuardianCredential(id, pin)
 	if err != nil {

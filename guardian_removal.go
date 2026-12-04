@@ -21,6 +21,7 @@ func removeGuardianCredential(w http.ResponseWriter, r *http.Request, record *pi
 		return
 	}
 	roleID := r.URL.Query().Get("role")
+	deleteProfile := r.URL.Query().Get("deleteProfile") == "1"
 	if roleID == "" {
 		roleID = "adult"
 	}
@@ -54,6 +55,10 @@ func removeGuardianCredential(w http.ResponseWriter, r *http.Request, record *pi
 	}
 	for key, p := range copy.Profiles {
 		if p.UsesGuardianPIN && guardianID(p.GuardianID) == id {
+			if deleteProfile {
+				delete(copy.Profiles, key)
+				continue
+			}
 			p.UsesGuardianPIN = false
 			p.GuardianID = ""
 			p.Roles = []string{roleID}
@@ -95,6 +100,7 @@ func removeGuardianCredential(w http.ResponseWriter, r *http.Request, record *pi
 	if last {
 		previous := settings
 		settings.Access = nil
+		settings.Preferences = nil
 		if err := saveServerSettings(settings); err != nil {
 			saveProfileDBLocked(db, true)
 			http.Error(w, "Could not turn off Family Profiles.", 503)
@@ -115,6 +121,10 @@ func removeGuardianCredential(w http.ResponseWriter, r *http.Request, record *pi
 	if groupID != "" {
 		assignment = "group " + groupID
 	}
-	logEvent("profile", "%s removed; linked profiles moved to %s", id, assignment)
+	if deleteProfile {
+		logEvent("profile", "%s removed; linked Guardian profile deleted", id)
+	} else {
+		logEvent("profile", "%s removed; linked profiles moved to %s", id, assignment)
+	}
 	profileReply(w, map[string]any{"saved": true, "profilesDisabled": last})
 }

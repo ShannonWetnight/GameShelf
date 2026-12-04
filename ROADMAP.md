@@ -177,7 +177,7 @@ Security is an ongoing product requirement, including server-enforced access rul
 - [x] Built-in and uploaded profile photo zoom/tilt tools, theme preview, explicit library access choices, and one-time permission-aware profile tours.
 - [x] Game Over: complete application-state Wipe with Export Data in its backup reminder, typed Game Over confirmation, one fresh approval at entry when protected, and confined deletion that preserves original game files.
 
-- [x] Two distinct Guardian PINs with unique profile associations and approval restricted to the signed-in Guardian.
+- [x] Two independent Guardian credentials (PIN values may match), with unique profile associations and approval restricted to the signed-in Guardian.
 - [x] Personal profile information editor, hidden profiles, required PIN change at next sign-in, and Profile audit logs.
 - [x] Additive role permissions with an administrative-access warning; preserve global Family Controls.
 - [x] Optional backup passphrases with generation, copy/show controls and explicit acknowledgment for unencrypted profile exports.

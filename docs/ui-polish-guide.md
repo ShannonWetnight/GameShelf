@@ -299,6 +299,23 @@ Access/Category field labels and Show controls, readable options, and simpler
 group boundaries. Keep every rule, assignment, and administrative warning.
 Test group inheritance together with individual library/game restrictions.
 
+Roles are reusable permission presets. Groups inherit their selected roles unless
+custom permissions are enabled; those rules replace the group's inherited role
+bundle for explicitly configured actions; omitted actions inherit the selected
+roles. Separately assigned roles and groups still combine granted permissions.
+Both editors use the same Access/Category/Show controls. Shared Family Controls
+and individual library/game limits remain enforcing restrictions. Guardian role
+and group permissions stay fixed. Custom-color pickers use the shared square,
+borderless paint icon in the theme's normal/hover icon colors, not the chosen color.
+
+Guardian credentials may have matching PIN values. Profile-bound approval must
+retain its Guardian ID; ambiguous shared-shelf approvals must not name a slot.
+Changing an existing Guardian PIN requires that selected Guardian's current PIN.
+Removing the final Guardian requires separate confirmation before disabling
+Family Profiles and resetting shared home preferences/access rules. Preserve
+libraries and unrelated profiles. Disabled profiles must dismiss the required
+picker and restore usable shared-shelf navigation.
+
 Protect profile/theme drafts during cancellation, failed saves, and switching
 between editors. Preserve required PIN changes, last-Guardian rules, and the
 existing safe replacement/confirmation paths.

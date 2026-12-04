@@ -70,7 +70,7 @@ func TestGuardianPINRotationDeauthenticatesEveryBrowser(t *testing.T) {
 	setupFreshServer(t)
 	cookie := familyCreate(t, map[string]accessRule{"settings": {"pin", false, ""}})
 	familyUnlock(t, "7392", []string{"settings", "admin"}, cookie)
-	result := familyCall(t, handleAccess, "PUT", "/api/access", map[string]any{"newPin": "6248", "policy": accessPolicy{Rules: map[string]accessRule{"settings": {"pin", false, ""}}}}, cookie)
+	result := familyCall(t, handleAccess, "PUT", "/api/access", map[string]any{"newPin": "6248", "currentPin": "7392", "policy": accessPolicy{Rules: map[string]accessRule{"settings": {"pin", false, ""}}}}, cookie)
 	if result.Code != 200 {
 		t.Fatal(result.Code, result.Body.String())
 	}

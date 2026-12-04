@@ -76,8 +76,8 @@ func TestTwoGuardiansUniqueAssociationsAndProfileBoundApproval(t *testing.T) {
 	}
 
 	record, _ := readPINRecord()
-	if err := setGuardianCredential(record, "guardian-2", "7392"); err == nil {
-		t.Fatal("duplicate Guardian PIN accepted")
+	if err := setGuardianCredential(record, "guardian-2", "7392"); err != nil {
+		t.Fatal("matching Guardian PINs must be accepted", err)
 	}
 	if err := setGuardianCredential(record, "guardian-3", "1234"); err == nil {
 		t.Fatal("third credential accepted")
