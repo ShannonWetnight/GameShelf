@@ -8,7 +8,11 @@ test('keyboard dropdown choices restore focus to the originating control',()=>{
   for(const key of ['Enter',' ']){
    select.focus();select.dispatchEvent(new KeyboardEvent('keydown',{key:'ArrowDown',bubbles:true}));await pause();
    $('gs-select-menu').dispatchEvent(new KeyboardEvent('keydown',{key:'ArrowDown',bubbles:true}));
-   $('gs-select-menu').dispatchEvent(new KeyboardEvent('keydown',{key,bubbles:true}));await pause(350);
+   $('gs-select-menu').dispatchEvent(new KeyboardEvent('keydown',{key,bubbles:true}));
+   // A busy compositor can delay the closing animation past a wall-clock sleep.
+   if(key==='Enter'){const closing=$('gs-select-menu').getAnimations().find(a=>a.id==='gs-dropdown');closing.pause();setTimeout(()=>closing.play(),450);}
+   const deadline=performance.now()+2000;
+   while($('gs-select-menu').matches(':popover-open')&&performance.now()<deadline)await pause(20);
    result.choices.push({focus:document.activeElement.id,expanded:select.getAttribute('aria-expanded'),open:$('gs-select-menu').matches(':popover-open')});
   }
  `,{setup:true,live:true,motion:1});

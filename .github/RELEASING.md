@@ -24,6 +24,16 @@ Main keeps its maintainer guide in `.github/RELEASING.md` and stable helpers in 
 Install the main folder cleanup before this Edge path update. Promotion requires the repository setting that allows GitHub Actions to create pull requests. It explicitly dispatches a `check_only` run of main's release workflow on the draft branch to avoid relying on PR-event triggering or approval for an automation-created PR. That run validates files and skips publication. Promotion opens a draft; it never merges it or publishes a stable release.
 
 
+## Monitor integration through the Edge push
+
+Passing PR checks is the pre-merge gate. After merging or pushing to `edge`, also
+monitor the Actions runs whose head SHA equals that exact pushed commit and whose
+event is `push`. PR monitoring does not cover these separate runs. Keep the
+integration task open until both Edge verification and selective source regression
+finish successfully; inspect failed-job logs and address failures before handoff.
+Report PR checks and post-merge push verification separately. Publication remains
+a separate explicit action.
+
 ## Release-note format
 
 The generator adds the standard GameShelf cover image, a versioned Changes heading (the Edge Docker image tag for Edge), and blank-line spacing. Keep this header out of the maintained notes files; their sections become level-three headings in the published body.
