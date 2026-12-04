@@ -6,6 +6,7 @@ import (
 	"os"
 	"os/exec"
 	"testing"
+	"time"
 )
 
 // Opt-in live integration uses real handlers, cookies, JavaScript and Chrome.
@@ -66,7 +67,24 @@ func TestFamilyProfilesLiveBrowser(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	mux.Handle("/", http.FileServer(http.FS(sub)))
+	assets := http.FileServer(http.FS(sub))
+	mux.Handle("/", http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.URL.Path != "/" {
+			assets.ServeHTTP(w, r)
+			return
+		}
+		index, err := webFS.ReadFile("web/index.html")
+		if err != nil {
+			http.Error(w, err.Error(), 500)
+			return
+		}
+		// Exercise navigation while the new document has no dialog elements yet.
+		w.Header().Set("Content-Type", "text/html; charset=utf-8")
+		w.Write(index[:256])
+		w.(http.Flusher).Flush()
+		time.Sleep(200 * time.Millisecond)
+		w.Write(index[256:])
+	}))
 	server := httptest.NewServer(setupGate(profileGate(accessGate(mux))))
 	defer server.Close()
 	command := exec.Command("node", "tests/profiles-live.cjs", server.URL)
