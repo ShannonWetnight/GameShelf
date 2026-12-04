@@ -94,8 +94,9 @@ const assert=require('node:assert/strict'),{spawn}=require('node:child_process')
   await waitFor("document.querySelector('#guardian-unlink-dialog').open");
   await evaluate("document.querySelector('#guardian-replacement-role').value='delete';document.querySelector('#guardian-replacement-role').dispatchEvent(new Event('change'));document.querySelector('#guardian-unlink-ack').click();localStorage.setItem('gameshelf:theme','neon');document.querySelector('#guardian-unlink-confirm').click()");
   await waitFor("document.querySelector('#guardian-last-dialog').open");
+  const beforeRemovalNavigation=await evaluate('performance.timeOrigin');
   await evaluate("document.querySelector('#guardian-last-confirm').click()");
-  await waitFor("!document.querySelector('#guardian-unlink-dialog').open&&!document.querySelector('#guardian-last-dialog').open&&document.querySelectorAll('.gs-card').length===2");
+  await waitFor("performance.timeOrigin!=="+beforeRemovalNavigation+"&&document.readyState==='complete'&&document.querySelector('#guardian-unlink-dialog')?.open===false&&document.querySelector('#guardian-last-dialog')?.open===false&&document.querySelectorAll('.gs-card').length===2");
   assert.equal(await evaluate("fetch('/api/access').then(r=>r.json()).then(r=>r.configured)"),false);
   assert.equal(await evaluate("fetch('/api/profiles').then(r=>r.json()).then(r=>r.profiles.some(p=>p.nickname==='Pat Guardian'))"),false);
   assert.equal(await evaluate("fetch('/api/profiles').then(r=>r.json()).then(r=>r.profiles.some(p=>p.nickname==='Jamie Updated'))"),true);
