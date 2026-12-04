@@ -244,7 +244,7 @@ func TestFamilyInitialCreationRaceAndPINChangeInvalidateOtherSessions(t *testing
 	second := familyCall(t, handleAccess, "GET", "/api/access", nil, nil).Result().Cookies()[0]
 	familyUnlock(t, "7392", []string{"downloads"}, second)
 	familyUnlock(t, "7392", []string{"admin"}, cookie)
-	if r := familyCall(t, handleAccess, "PUT", "/api/access", map[string]any{"newPin": "6248", "policy": accessPolicy{Rules: map[string]accessRule{"downloads": {"pin", false, ""}}}}, cookie); r.Code != 200 {
+	if r := familyCall(t, handleAccess, "PUT", "/api/access", map[string]any{"newPin": "6248", "currentPin": "7392", "policy": accessPolicy{Rules: map[string]accessRule{"downloads": {"pin", false, ""}}}}, cookie); r.Code != 200 {
 		t.Fatal(r.Code, r.Body.String())
 	}
 	if r := familyGate(t, "/download/game", "GET", nil, second); r.Code != 423 {

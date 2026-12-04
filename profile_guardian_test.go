@@ -89,7 +89,7 @@ func TestAssociatedGuardianUsesCurrentPrivatePINWithoutCopyingVerifier(t *testin
 	if result.ShowTour {
 		t.Fatal("one-time tour repeated")
 	}
-	rotation := familyCall(t, handleAccess, "PUT", "/api/access", map[string]any{"newPin": "8642", "policy": accessPolicy{}}, cookie)
+	rotation := familyCall(t, handleAccess, "PUT", "/api/access", map[string]any{"newPin": "8642", "currentPin": "7392", "policy": accessPolicy{}}, cookie)
 	// Profile sign-in clears only the caller's Guardian session; the management
 	// browser above retains its own scoped approval until this rotation.
 	if rotation.Code != 200 {

@@ -864,6 +864,7 @@ func handleAccess(w http.ResponseWriter, r *http.Request) {
 	}
 	var request struct {
 		NewPIN       string       `json:"newPin"`
+		CurrentPIN   string       `json:"currentPin"`
 		GuardianID   string       `json:"guardianID"`
 		GuardianName string       `json:"guardianName"`
 		AutoProfile  bool         `json:"autoProfile"`
@@ -900,6 +901,17 @@ func handleAccess(w http.ResponseWriter, r *http.Request) {
 	if oldRecord != nil && request.NewPIN != "" {
 		_, exists := guardianCredentialByID(oldRecord, request.GuardianID)
 		addingGuardian = !exists
+		if exists {
+			if !allowPINAttempt(r) {
+				w.Header().Set("Retry-After", "60")
+				writeAccessError(w, 429, "pin_rate_limited", nil, "Too many PIN attempts. Wait one minute and try again.")
+				return
+			}
+			if !validPIN(request.CurrentPIN) || matchGuardianPIN(oldRecord, request.CurrentPIN, guardianID(request.GuardianID)) == "" {
+				writeAccessError(w, 403, "current_pin_required", nil, "Enter the selected Guardian's current PIN.")
+				return
+			}
+		}
 	}
 	if oldRecord != nil && request.NewPIN == "" && request.GuardianID != "" {
 		if _, ok := guardianCredentialByID(oldRecord, request.GuardianID); !ok {

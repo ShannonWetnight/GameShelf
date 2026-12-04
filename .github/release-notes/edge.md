@@ -17,6 +17,11 @@
 
 ## Changes
 
+- Guardian PIN values may match. Changing a Guardian PIN requires that selected Guardian's current PIN; shared approvals with matching values do not impersonate either Guardian.
+- Groups can customize the same permissions as roles while retaining existing role inheritance by default. Shared Family Controls and individual content limits still apply.
+- Guardian removal can delete its named linked profile. Removing the last Guardian confirms deactivation, restores home defaults, and preserves libraries and other profiles. Disabling Family Profiles restores shared-shelf access.
+- Profile navigation uses themed icon actions and active-profile photos, with a default-icon fallback. Color pickers use borderless themed paint icons; assignment cards and scrolling permission headers have corrected geometry.
+
 - Family Controls has an animated profile toggle and focused profile-management and PIN-requirement submenus.
 - Application log sources use a checkbox dropdown with Clear filters shown only after changes.
 

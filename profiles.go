@@ -36,6 +36,9 @@ type familyGroup struct {
 	Roles         []string `json:"roles"`
 	LibraryPolicy string   `json:"libraryPolicy,omitempty"`
 	Libraries     []string `json:"libraries,omitempty"`
+	// Custom rules replace the group's inherited rule for each configured action.
+	// Omitted actions inherit its roles; separate assignments combine as grants.
+	Rules map[string]accessRule `json:"rules,omitempty"`
 }
 type familyProfile struct {
 	ID                 string            `json:"id"`
@@ -248,6 +251,14 @@ func validateProfileDB(value *profileDatabase) error {
 		}
 	}
 	for id, group := range value.Groups {
+		for action, rule := range group.Rules {
+			if _, ok := accessActions[action]; !ok || (rule.Mode != "allow" && rule.Mode != "pin" && rule.Mode != "guardian" && rule.Mode != "disable") || (rule.Level != "" && rule.Level != "basic" && rule.Level != "advanced") {
+				return errors.New("Invalid group permission")
+			}
+		}
+		if group.ID == "g-guardians" && len(group.Rules) != 0 {
+			return errors.New("Guardian permissions are managed through Manage Guardians")
+		}
 		if !validProfileColor(group.Color) {
 			return errors.New("Choose a valid group color")
 		}
@@ -363,12 +374,32 @@ func roleRank(mode string) int {
 	}
 }
 func mergedProfileRules(db *profileDatabase, p familyProfile) map[string]accessRule {
+	bundles := []map[string]accessRule{}
+	for _, id := range p.Roles {
+		bundles = append(bundles, db.Roles[id].Rules)
+	}
+	for _, id := range p.Groups {
+		group := db.Groups[id]
+		if len(group.Rules) != 0 {
+			// Partial/older documents inherit omitted actions instead of granting
+			// them implicitly. Explicit custom rules replace only that action.
+			rules := mergedProfileRules(db, familyProfile{Roles: group.Roles})
+			for action, rule := range group.Rules {
+				rules[action] = rule
+			}
+			bundles = append(bundles, rules)
+		} else {
+			for _, role := range group.Roles {
+				bundles = append(bundles, db.Roles[role].Rules)
+			}
+		}
+	}
 	result := map[string]accessRule{}
 	for action := range accessActions {
 		first := true
 		var picked accessRule
-		for _, id := range effectiveProfileRoles(db, p) {
-			candidate := db.Roles[id].Rules[action]
+		for _, rules := range bundles {
+			candidate := rules[action]
 			if candidate.Mode == "" {
 				candidate.Mode = "allow"
 			}
@@ -648,7 +679,7 @@ func handleProfiles(w http.ResponseWriter, r *http.Request) {
 		sort.Slice(profiles, func(i, j int) bool { return profiles[i]["nickname"].(string) < profiles[j]["nickname"].(string) })
 		p, active := currentProfileLocked(r, db)
 		var current any
-		if active {
+		if active && db.Enabled {
 			current = publicProfile(p, db)
 		}
 		profileReply(w, map[string]any{"enabled": db.Enabled, "needsProfile": db.Enabled && !setupRequired.Load() && !active, "profiles": profiles, "roleNames": roleNames, "roleColors": func() map[string]string {
@@ -883,6 +914,7 @@ func handleProfiles(w http.ResponseWriter, r *http.Request) {
 			// Membership and permissions belong to the Guardian linking workflow.
 			group.Roles = []string{"administrator"}
 			group.Color = ""
+			group.Rules = nil
 			if !validProfileName(group.Name) {
 				http.Error(w, "Choose a group name.", 400)
 				return
@@ -894,7 +926,10 @@ func handleProfiles(w http.ResponseWriter, r *http.Request) {
 			http.Error(w, "Use Manage Guardians to assign Guardian membership.", 400)
 			return
 		}
-		if profileHasAdministrativeActions(copy, familyProfile{Roles: group.Roles}) && !body.AcknowledgeAdmin {
+		// Evaluate the exact effective group permissions, including custom rules.
+		probe := cloneProfileDB(copy)
+		probe.Groups["group-preview"] = group
+		if profileHasAdministrativeActions(probe, familyProfile{Groups: []string{"group-preview"}}) && !body.AcknowledgeAdmin {
 			http.Error(w, "Acknowledge the group's administrative permissions before saving.", 400)
 			return
 		}
@@ -905,6 +940,11 @@ func handleProfiles(w http.ResponseWriter, r *http.Request) {
 				return
 			}
 			group.ID = "g-" + key[:24]
+		}
+		if len(group.Rules) != 0 {
+			wipe := group.Rules["wipe"]
+			wipe.Mode = "guardian"
+			group.Rules["wipe"] = wipe
 		}
 		copy.Groups[group.ID] = group
 		for _, id := range body.Members {
@@ -1250,6 +1290,14 @@ func profileVisibleMounts(r *http.Request) []string {
 func migrateFamilyRoles(db *profileDatabase) {
 	if db.Groups == nil {
 		db.Groups = map[string]familyGroup{}
+	}
+	for id, group := range db.Groups {
+		if len(group.Rules) != 0 {
+			wipe := group.Rules["wipe"]
+			wipe.Mode = "guardian"
+			group.Rules["wipe"] = wipe
+			db.Groups[id] = group
+		}
 	}
 	if db.GroupDefaultsVersion == 0 {
 		for id, group := range defaultProfileGroups() {

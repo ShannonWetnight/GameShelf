@@ -77,6 +77,29 @@ const assert=require('node:assert/strict'),{spawn}=require('node:child_process')
   assert.equal(await evaluate(signIn),200);
   assert.deepEqual(await evaluate("fetch('/api/games').then(r=>r.json()).then(games=>games.map(g=>g.name))"),['Allowed']);
   assert.equal(await evaluate("fetch('/download/hidden').then(r=>r.status)"),404);
-  process.stdout.write('Live profile login, shared library edits, restricted routes, Guardian recovery, and session revocation passed.\n');
+  // Turning profiles off must immediately restore a usable shared shelf.
+  assert.equal(await evaluate("fetch('/api/access/unlock',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({pin:'7392',actions:['admin'],remember:true})}).then(r=>r.status)"),200);
+  await evaluate("GameShelfAccess.refresh().then(()=>GameShelfAccess.enter('admin'))");
+  await evaluate("document.querySelector('#profiles-enabled').click()");
+  await waitFor("document.querySelector('#pin-dialog').open");
+  await evaluate("document.querySelector('#pin-entry').value='7392';document.querySelector('#pin-form').requestSubmit()");
+  await waitFor("!document.querySelector('#profiles-enabled').checked&&!document.querySelector('#profiles-enabled').disabled");
+  assert.equal(await evaluate("fetch('/api/profiles').then(r=>r.json()).then(r=>r.enabled||r.needsProfile||!!r.active)"),false);
+  await waitFor("!document.querySelector('#profile-picker').open&&!document.body.classList.contains('gs-profile-required')");
+  await waitFor("document.querySelectorAll('.gs-card').length===2");
+  // Delete the last Guardian through the actual form, then verify the reloaded home.
+  assert.equal(await evaluate("fetch('/api/access/unlock',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({pin:'7392',actions:['admin'],remember:true})}).then(r=>r.status)"),200);
+  assert.equal(await evaluate("fetch('/api/profiles',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({operation:'linkGuardian',profile:{nickname:'Pat Guardian',usesGuardianPIN:true,guardianID:'guardian-1',allLibraries:true,allGames:true},acknowledgeAdmin:true})}).then(r=>r.status)"),200);
+  await evaluate("GameShelfAccess.refresh().then(()=>GameShelfProfiles.open()).then(()=>GameShelfProfiles.removeGuardian('guardian-1'))");
+  await waitFor("document.querySelector('#guardian-unlink-dialog').open");
+  await evaluate("document.querySelector('#guardian-replacement-role').value='delete';document.querySelector('#guardian-replacement-role').dispatchEvent(new Event('change'));document.querySelector('#guardian-unlink-ack').click();localStorage.setItem('gameshelf:theme','neon');document.querySelector('#guardian-unlink-confirm').click()");
+  await waitFor("document.querySelector('#guardian-last-dialog').open");
+  await evaluate("document.querySelector('#guardian-last-confirm').click()");
+  await waitFor("!document.querySelector('#guardian-unlink-dialog').open&&!document.querySelector('#guardian-last-dialog').open&&document.querySelectorAll('.gs-card').length===2");
+  assert.equal(await evaluate("fetch('/api/access').then(r=>r.json()).then(r=>r.configured)"),false);
+  assert.equal(await evaluate("fetch('/api/profiles').then(r=>r.json()).then(r=>r.profiles.some(p=>p.nickname==='Pat Guardian'))"),false);
+  assert.equal(await evaluate("fetch('/api/profiles').then(r=>r.json()).then(r=>r.profiles.some(p=>p.nickname==='Jamie Updated'))"),true);
+  assert.equal(await evaluate("localStorage.getItem('gameshelf:theme')"),null);
+  process.stdout.write('Live profile login, group library edits, restricted routes, session revocation, disable recovery, and last-Guardian deletion/reset passed.\n');
  }finally{clearTimeout(deadline);command('Browser.close').catch(()=>{});await pause(100);browser.kill();await pause(150);const resolved=path.resolve(profile);if(resolved.startsWith(path.resolve(os.tmpdir())+path.sep)&&path.basename(resolved).startsWith('gs-profile-live-')){try{fs.rmSync(resolved,{recursive:true,force:true});}catch{}}}
 })().catch(error=>{process.stderr.write(error.stack);process.exitCode=1;});
