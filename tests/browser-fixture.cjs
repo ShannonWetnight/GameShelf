@@ -1,5 +1,36 @@
 const {test}=require('node:test'),assert=require('node:assert/strict'),fs=require('node:fs'),os=require('node:os'),path=require('node:path'),{spawnSync}=require('node:child_process'),{pathToFileURL}=require('node:url');
 const root=path.resolve(__dirname,'..'),chrome=process.env.CHROME_BIN||(process.platform==='win32'?'C:\\Program Files\\Google\\Chrome\\Application\\chrome.exe':'google-chrome');
+const assetCache=new Map(),templateCache=new Map();
+const scriptNames=['motion','app','library-view','setup','tour','health','settings-ui','tooltips','selects','sections'];
+function readAsset(rel){
+ if(!assetCache.has(rel))assetCache.set(rel,fs.readFileSync(path.join(root,rel),'utf8'));
+ return assetCache.get(rel);
+}
+function replaceLiteral(source,needle,replacement){
+ return source.replace(needle,()=>replacement);
+}
+function getTemplateParts(withProfiles){
+ const key=Boolean(withProfiles);
+ if(templateCache.has(key))return templateCache.get(key);
+ let html=replaceLiteral(
+  readAsset('web/index.html'),
+  '<link rel="stylesheet" href="/styles.css">',
+  '<style>'+readAsset('web/styles.css')+readAsset('web/themes.css')+readAsset('web/experience.css')+readAsset('web/guardian.css')+'</style>'
+ );
+ html=replaceLiteral(html,'<script src="/access.js"></script>','<script>'+readAsset('web/access.js')+'</script>');
+ if(key){
+  const avatarBase=pathToFileURL(path.join(root,'web/profile-avatars')).href+'/';
+  html=replaceLiteral(html,'<script src="/avatars.js"></script>','<script>'+readAsset('web/avatars.js').replaceAll('/profile-avatars/',()=>avatarBase)+'</script>');
+  html=replaceLiteral(html,'<script src="/profiles.js"></script>','<script>'+readAsset('web/profiles.js')+'</script>');
+ }
+ for(const name of scriptNames)html=replaceLiteral(html,'<script src="/'+name+'.js"></script>','<script>'+readAsset('web/'+name+'.js')+'</script>');
+ const marker='<script src="/http.js"></script>';
+ const index=html.indexOf(marker);
+ assert.notEqual(index,-1,'Missing http.js script tag in web/index.html');
+ const parts=Object.freeze([html.slice(0,index),'<script>'+readAsset('web/http.js')+'</script>'+html.slice(index+marker.length)]);
+ templateCache.set(key,parts);
+ return parts;
+}
 function fullUI(probe,{rules={},configured=true,setup=false,width=1280,height=1000,motion=0,darkSystem=false,live=false,withProfiles=false,profileNeeded=false,profilesEnabled=true,screenSize=null,screenshot=null}={}){
  const dir=fs.mkdtempSync(path.join(os.tmpdir(),'gs-family-health-'));
  try{
@@ -31,13 +62,8 @@ function fullUI(probe,{rules={},configured=true,setup=false,width=1280,height=10
  if(effectiveUrl==='/api/settings-events')return response({saved:true});
  if(effectiveUrl.startsWith('/api/cover-fit/')){const checked=guard(['covers']);if(checked&&checked.status!==204)return checked;const result=response({coverStretch:JSON.parse(options.body).stretch});if(checked?.status===204)result.headers.set('X-GameShelf-PIN-Consumed','true');return result;}
  return response([{id:'game',name:'Family Game',hasCover:false,favorite:false,path:'/library/Family Game',fileCount:2,sizeBytes:1024}]);};`;
- let html=fs.readFileSync(path.join(root,'web/index.html'),'utf8').replace('<link rel="stylesheet" href="/styles.css">','<style>'+fs.readFileSync(path.join(root,'web/styles.css'),'utf8')+fs.readFileSync(path.join(root,'web/themes.css'),'utf8')+fs.readFileSync(path.join(root,'web/experience.css'),'utf8')+fs.readFileSync(path.join(root,'web/guardian.css'),'utf8')+'</style>');
- html=html.replace('<script src="/http.js"></script>','<script>'+stub+'</script><script>'+fs.readFileSync(path.join(root,'web/http.js'),'utf8')+'</script>');
- html=html.replace('<script src="/access.js"></script>','<script>'+fs.readFileSync(path.join(root,'web/access.js'),'utf8')+'</script>');
- if(withProfiles)html=html.replace('<script src="/avatars.js"></script>','<script>'+fs.readFileSync(path.join(root,'web/avatars.js'),'utf8').replaceAll('/profile-avatars/',pathToFileURL(path.join(root,'web/profile-avatars')).href+'/')+'</script>');
- if(withProfiles)html=html.replace('<script src="/profiles.js"></script>','<script>'+fs.readFileSync(path.join(root,'web/profiles.js'),'utf8')+'</script>');
- for(const name of ['motion','app','library-view','setup','tour','health','settings-ui','tooltips','selects','sections'])html=html.replace('<script src="/'+name+'.js"></script>','<script>'+fs.readFileSync(path.join(root,'web/'+name+'.js'),'utf8')+'</script>');
- html+=`<script>addEventListener('load',()=>setTimeout(async()=>{const $=id=>document.getElementById(id),pause=(ms=45)=>new Promise(resolve=>setTimeout(resolve,ms)),result={};try{GameShelfAccess.refreshUI();${probe}}catch(error){result.error=error.stack;}const report=document.createElement('pre');report.id='family-report';report.textContent=JSON.stringify(result);document.body.append(report);},80));</script>`;
+ const [beforeHttp,afterHttp]=getTemplateParts(withProfiles);
+ const html=beforeHttp+'<script>'+stub+'</script>'+afterHttp+`<script>addEventListener('load',()=>setTimeout(async()=>{const $=id=>document.getElementById(id),pause=(ms=45)=>new Promise(resolve=>setTimeout(resolve,ms)),result={};try{GameShelfAccess.refreshUI();${probe}}catch(error){result.error=error.stack;}const report=document.createElement('pre');report.id='family-report';report.textContent=JSON.stringify(result);document.body.append(report);},80));</script>`;
  const file=path.join(dir,'test.html');fs.writeFileSync(file,html);
  const run=live?spawnSync(process.execPath,[path.join(__dirname,'live-browser.cjs'),pathToFileURL(file).href,chrome,screenshot||'',String(width),String(height)],{encoding:'utf8',timeout:16000,maxBuffer:16*1024*1024}):spawnSync(chrome,['--headless','--disable-gpu','--no-sandbox','--disable-dev-shm-usage','--window-size='+width+','+height,'--virtual-time-budget=4000','--dump-dom',pathToFileURL(file).href],{encoding:'utf8',timeout:20000,maxBuffer:16*1024*1024});
  assert.equal(run.status,0,run.stderr);const found=run.stdout.match(/<pre id="family-report">([^<]+)<\/pre>/);assert.ok(found,'Browser did not report family/health UI');const value=JSON.parse(found[1].replaceAll('&amp;','&').replaceAll('&lt;','<').replaceAll('&gt;','>'));assert.equal(value.error,undefined,value.error);return value;

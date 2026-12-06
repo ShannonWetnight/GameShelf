@@ -32,14 +32,6 @@ test('nested library dialogs return focus to their invoking controls',()=>{
  assert.equal(r.nested,'game-details-download-summary');assert.equal(r.outer,true);
 });
 
-test('opening details synchronizes the Playlist accessible action',()=>{
- const r=fullUI(`
-  document.querySelector('.gs-card-cart').click();document.querySelector('.gs-card-info').click();await pause();
-  result.label=$('game-details-cart').getAttribute('aria-label');
- `);
- assert.equal(r.label,'Remove from Playlist');
-});
-
 test('closing details after a saved cover focuses the replacement card',()=>{
  const r=fullUI(`
   const info=document.querySelector('.gs-card-info');info.focus();info.click();await pause();

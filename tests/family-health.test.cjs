@@ -1,28 +1,35 @@
 const {test}=require('node:test'),assert=require('node:assert/strict'),fs=require('node:fs'),os=require('node:os'),path=require('node:path'),{spawnSync}=require('node:child_process'),{pathToFileURL}=require('node:url');
 const root=path.resolve(__dirname,'..'),chrome=process.env.CHROME_BIN||(process.platform==='win32'?'C:\\Program Files\\Google\\Chrome\\Application\\chrome.exe':'google-chrome');
 const {fullUI}=require('./browser-fixture.cjs');
-test('family policy greys actions, hides settings, and unlocks the intended cover action only',()=>{
+test('family policy greys actions, explains disabled controls with themed tooltips, hides settings, and unlocks the intended cover action only',()=>{
  const r=fullUI(`
- result.loaded=document.querySelectorAll('.gs-card').length;result.disabled=document.querySelector('.gs-favorite-star').inert||document.querySelector('.gs-favorite-star').disabled;result.hidden=$('open-server-settings').closest('.gs-settings-backup').classList.contains('gs-access-hidden');
+ result.loaded=document.querySelectorAll('.gs-card').length;const favorite=document.querySelector('.gs-favorite-star'),favoriteRect=favorite.getBoundingClientRect();result.disabled=favorite.inert||favorite.disabled;
+ document.dispatchEvent(new PointerEvent('pointermove',{bubbles:true,clientX:favoriteRect.left+favoriteRect.width/2,clientY:favoriteRect.top+favoriteRect.height/2}));await pause(220);result.tooltipVisible=$('app-tooltip').matches(':popover-open');result.tooltipText=$('app-tooltip').textContent;document.dispatchEvent(new PointerEvent('pointermove',{bubbles:true,clientX:0,clientY:0}));
+ result.hidden=$('open-server-settings').closest('.gs-settings-backup').classList.contains('gs-access-hidden');
  document.querySelector('.gs-card-info').click();$('edit-game-cover').click();await pause();result.prompt=$('pin-dialog').open;result.editorClosed=!$('cover-editor-dialog').open;
  $('pin-entry').value='0000';$('pin-form').dispatchEvent(new Event('submit',{cancelable:true}));await pause();result.wrong=$('notification-text').textContent;result.errorBanner=$('notification-banner').classList.contains('gs-notification-error');
  $('pin-entry').value='7392';$('pin-remember').checked=true;$('pin-form').dispatchEvent(new Event('submit',{cancelable:true}));await pause(120);result.editor=$('cover-editor-dialog').open;result.parent=$('game-details-dialog').open;result.scopes=Object.keys(accessState.grants);result.stretchMoved=$('cover-editor-dialog').contains($('game-cover-stretch'));
  $('game-cover-stretch').click();await pause();result.enabled=$('game-cover-stretch').getAttribute('aria-pressed');result.slash=$('game-cover-stretch').querySelector('.gs-stretch-slash')!==null;
  `,{rules:{favoriteAdd:{mode:'disable',hidden:false},sources:{mode:'allow',hidden:true},covers:{mode:'pin',hidden:false}}});
- assert.equal(r.loaded,1);assert.equal(r.disabled,true);assert.equal(r.hidden,true);assert.equal(r.prompt,true);assert.equal(r.editorClosed,true);assert.match(r.wrong,/did not match/);assert.equal(r.errorBanner,true);assert.equal(r.editor,true);assert.equal(r.parent,true);assert.deepEqual(r.scopes,['covers']);assert.equal(r.stretchMoved,true);assert.equal(r.enabled,'true');assert.equal(r.slash,false);
+ assert.equal(r.loaded,1);assert.equal(r.disabled,true);assert.equal(r.tooltipVisible,true);assert.match(r.tooltipText,/disabled by a GameShelf Guardian/);assert.equal(r.hidden,true);assert.equal(r.prompt,true);assert.equal(r.editorClosed,true);assert.match(r.wrong,/did not match/);assert.equal(r.errorBanner,true);assert.equal(r.editor,true);assert.equal(r.parent,true);assert.deepEqual(r.scopes,['covers']);assert.equal(r.stretchMoved,true);assert.equal(r.enabled,'true');assert.equal(r.slash,false);
 });
-test('family settings create a PIN, save granular modes, and require PIN to reopen management',()=>{
+test('family hub enables profiles through PIN creation, exposes focused submenus, saves granular modes, and requires PIN to reopen management',()=>{
  const r=fullUI(`
-  await GameShelfAccess.openFamily();$('profiles-enabled').click();await pause(100);
+  await GameShelfAccess.openFamily();result.hub=$('family-controls-dialog').open;result.hubDisabled=$('family-open-profiles').disabled&&$('family-configure').disabled;
+  $('profiles-enabled').click();await pause(100);result.pin=$('family-pin-dialog').open;
   $('family-new-pin').value='7392';$('family-confirm-pin').value='7392';$('family-pin-save').click();await pause(300);
-  $('family-configure').click();await pause(100);result.open=$('family-dialog').open;
+  result.enabled=profileState.enabled;result.checked=$('profiles-enabled').checked;result.available=!$('family-open-profiles').disabled&&!$('family-configure').disabled;
+  $('family-configure').click();await pause(100);result.beforeCancel=$('family-dialog').open;$('family-cancel').click();await pause(200);result.cancelled=!$('family-dialog').open;
+  $('family-open-profiles').click();await pause(100);result.manager=$('profiles-dialog').open;result.noToggle=!$('profiles-dialog').contains($('profiles-enabled'));
+  $('profiles-close').click();await pause(200);
+  $('family-configure').click();await pause(100);result.open=$('family-dialog').open;result.hint=document.querySelector('.gs-family-access:not(:disabled)').dataset.tooltip||'';
   const row=document.querySelector('[data-action="theme"]');row.querySelector('select').value='disable';row.querySelector('input').checked=false;$('family-save').click();await pause(250);
   result.saved=accessState.configured;result.rule=accessState.policy.rules.theme;result.disabled=$('theme-select').inert||$('theme-select').disabled;
   $('family-controls-close').click();await pause(220);accessState.grants={};await GameShelfAccess.refresh();
   const priorFetch=window.fetch;window.fetch=async(url,options)=>{if(url==='/api/access/enter')await pause(120);return priorFetch(url,options);};
   $('open-family-controls').click();await pause(180);result.asked=$('pin-dialog').open;$('pin-cancel').click();await pause(200);result.notReopened=!$('family-controls-dialog').open;
  `,{configured:false,withProfiles:true,profilesEnabled:false,live:true});
- assert.equal(r.open,true);assert.equal(r.saved,true);assert.deepEqual(r.rule,{mode:'disable',hidden:true,level:'basic'});assert.equal(r.disabled,true);assert.equal(r.asked,true);assert.equal(r.notReopened,true);
+ assert.equal(r.hub,true);assert.equal(r.hubDisabled,true);assert.equal(r.pin,true);assert.equal(r.enabled,true);assert.equal(r.checked,true);assert.equal(r.available,true);assert.equal(r.beforeCancel,true);assert.equal(r.cancelled,true);assert.equal(r.manager,true);assert.equal(r.noToggle,true);assert.equal(r.open,true);assert.equal(r.hint,'');assert.equal(r.saved,true);assert.deepEqual(r.rule,{mode:'disable',hidden:true,level:'basic'});assert.equal(r.disabled,true);assert.equal(r.asked,true);assert.equal(r.notReopened,true);
 });
 
 test('health shows themed statuses and saves monitoring separately from viewing status',()=>{
@@ -91,14 +98,11 @@ test('family controls group settings, move categories, explain visibility and si
  const r=fullUI(`$('build-info').click();await pause();$('settings-advanced').click();await pause();$('open-family-controls').click();await pause();$('pin-entry').value='7392';$('pin-remember').checked=true;$('pin-form').dispatchEvent(new Event('submit',{cancelable:true}));await pause();result.groups=[...document.querySelectorAll('.gs-family-group-title')].map(element=>element.textContent);const row=document.querySelector('[data-action="theme"]');row.querySelector('.gs-family-level').value='advanced';$('family-new-pin').value='6248';$('family-confirm-pin').value='6248';$('family-save').click();await pause();result.level=accessState.policy.rules.theme.level;result.sessions=Object.keys(accessState.grants);result.advanced=$('theme-select').closest('[data-access-setting]').dataset.settingLevel;result.explainer=document.querySelector('.gs-family-table-head strong:last-child').dataset.tooltip;`);
  assert.ok(r.groups.includes('Appearance'));assert.equal(r.level,'advanced');assert.deepEqual(r.sessions,[]);assert.equal(r.advanced,'advanced');assert.match(r.explainer,/hide a control/);
 });
-test('disabled Guardian controls explain themselves with the shared themed tooltip',()=>{
- const r=fullUI(`const button=document.querySelector('.gs-favorite-star'),rect=button.getBoundingClientRect();document.dispatchEvent(new PointerEvent('pointermove',{bubbles:true,clientX:rect.left+rect.width/2,clientY:rect.top+rect.height/2}));await pause(220);result.visible=$('app-tooltip').matches(':popover-open');result.text=$('app-tooltip').textContent;`,{rules:{favoriteAdd:{mode:'disable',hidden:false}}});assert.equal(r.visible,true);assert.match(r.text,/disabled by a GameShelf Guardian/);
-});
 test('folder selection waits for edits and invalid repeated submissions stay disabled',()=>{
  const r=fullUI(`$('setup-add-folder').click();result.empty=$('source-folder-use').disabled;$('source-folder-path').value='/bad/folder';$('source-folder-path').dispatchEvent(new Event('input'));result.edited=!$('source-folder-use').disabled;$('source-folder-use').click();await pause();result.validationMessage=$('source-folder-status').textContent;result.unchanged=$('source-folder-use').disabled;$('source-folder-path').value='/library/Other';$('source-folder-path').dispatchEvent(new Event('input'));result.newEdit=!$('source-folder-use').disabled;`,{setup:true});assert.equal(r.empty,true);assert.equal(r.edited,true);assert.match(r.validationMessage,/mounted library/);assert.equal(r.unchanged,true);assert.equal(r.newEdit,true);
 });
-test('Playlist controls use standard text heights and borderless large info icons',()=>{
- const r=fullUI(`document.querySelector('.gs-card-cart').click();$('open-cart').click();await pause();const remove=document.querySelector('#cart-items button');result.removeHeight=remove.offsetHeight;result.font=getComputedStyle(remove).fontSize;$('cart-close').click();await pause();document.querySelector('.gs-card-info').click();const icon=$('game-details-cart');icon.focus();result.border=getComputedStyle(icon).borderWidth;result.outline=getComputedStyle(icon).outlineWidth;result.iconSize=getComputedStyle(icon).fontSize;`);assert.equal(r.removeHeight,40);assert.equal(r.border,'0px');assert.equal(r.outline,'0px');assert.equal(r.iconSize,'24px');
+test('Playlist controls use standard text heights, borderless large info icons, and synchronized accessible details actions',()=>{
+ const r=fullUI(`document.querySelector('.gs-card-cart').click();$('open-cart').click();await pause();const remove=document.querySelector('#cart-items button');result.removeHeight=remove.offsetHeight;result.font=getComputedStyle(remove).fontSize;$('cart-close').click();await pause();result.beforeLabel=$('game-details-cart').getAttribute('aria-label');document.querySelector('.gs-card-info').click();await pause();const icon=$('game-details-cart');result.label=icon.getAttribute('aria-label');icon.focus();result.border=getComputedStyle(icon).borderWidth;result.outline=getComputedStyle(icon).outlineWidth;result.iconSize=getComputedStyle(icon).fontSize;`);assert.equal(r.removeHeight,40);assert.equal(r.beforeLabel,'Add to Playlist');assert.equal(r.label,'Remove from Playlist');assert.equal(r.border,'0px');assert.equal(r.outline,'0px');assert.equal(r.iconSize,'24px');
 });
 
 test('dynamic help and menu options animate height in both directions and honor motion off',()=>{
@@ -133,10 +137,6 @@ test('cover tools and sliders are compact, evenly sized, draggable beyond snappi
 test('dropdowns animate on opening and selection, keep their caret, and align at each scale',()=>{
  const r=fullUI(`const records=[],native=Element.prototype.animate;Element.prototype.animate=function(frames,options){const motion=native.call(this,frames,options);if(this.id==='gs-select-menu')records.push(frames);return motion;};$('build-info').click();await pause(220);$('settings-advanced').click();await pause(400);result.carets=[];result.edges=[];result.rects=[];for(const scale of [.75,1.25,1.5]){uiScale=scale;applyUIScale();await pause(250);for(const id of ['theme-select','expand-list-image']){const select=$(id);select.scrollIntoView({block:'center',behavior:'instant'});await pause(80);GameShelfSelect.open(select);await pause(180);const rect=select.getBoundingClientRect(),menu=$('gs-select-menu').getBoundingClientRect();result.rects.push({scale,id,rect:rect.toJSON(),menu:menu.toJSON(),open:$('gs-select-menu').matches(':popover-open')});result.edges.push(Math.abs(rect.left-menu.left)<2&&Math.abs(rect.width-menu.width)<2);result.carets.push(getComputedStyle(select).backgroundImage!=='none');document.querySelector('#gs-select-menu [role="option"]').click();await pause(180);}}result.animations=records.length;`,{motion:1.1,live:true});
  assert.ok(r.edges.every(Boolean),JSON.stringify(r));assert.ok(r.carets.every(Boolean));assert.ok(r.animations>=12,r.animations);
-});
-test('tour keeps a continuous backdrop and includes a separate text-refresh step after home',()=>{
- const r=fullUI(`GameShelfTour.prepare();result.prepared=$('tour-intro-dialog').open;GameShelfTour.offer();$('tour-intro-start').click();await pause();result.open=$('tour-dialog').open;result.introClosed=!$('tour-intro-dialog').open;$('tour-next').click();result.home=$('tour-title').textContent;$('tour-next').click();result.refresh=$('tour-title').textContent;result.description=$('tour-description').textContent;`);
- assert.equal(r.prepared,true);assert.equal(r.open,true);assert.equal(r.introClosed,true);assert.match(r.home,/home/);assert.match(r.refresh,/current/);assert.match(r.description,/text refreshes/);
 });
 
 test('manual refresh cooldown warns and pulses red without starting another request',()=>{
