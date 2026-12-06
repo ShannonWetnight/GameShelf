@@ -346,6 +346,10 @@ body.gs-no-animations .gs-default-reset{transition:none;}
 #profile-wizard-dialog .gs-family-pin-fields{margin-top:8px;gap:10px;}
 
 @media(max-width:480px){
+ .gs-wizard-steps{gap:4px;}
+ .gs-wizard-steps .gs-wizard-sep{min-width:4px;}
+ .gs-wizard-steps li[aria-current="step"]{min-width:0;flex-shrink:1;}
+ .gs-wizard-steps li[aria-current="step"]>b{min-width:0;white-space:normal;overflow-wrap:anywhere;}
  .gs-wizard-steps li[data-wizard-step]:not([aria-current="step"])>b{display:none;}
  .gs-wizard-identity{grid-template-columns:96px minmax(0,1fr);gap:12px;}
  .gs-wizard-photo{width:96px;height:96px;}

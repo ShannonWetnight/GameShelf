@@ -526,6 +526,9 @@ test('Profile Manager edit/delete controls stay readable, hit-testable against s
 
 test('Add Profile walkthrough preserves drafts across Back/Next and failed saves, prevents duplicate submits, suppresses late responses, and restores theme on cancel',()=>{
  const r=fullUI(`
+  // Selection may resolve after the modal's close animation or image decode.
+  const choose=GameShelfAvatars.choose;
+  GameShelfAvatars.choose=async(...args)=>{const value=await choose(...args);await pause(160);return value;};
   await GameShelfProfiles.open();
   $('profile-add').click();await pause(60);
   // Empty nickname validation blocks Next and stays on step 0.
@@ -536,7 +539,8 @@ test('Add Profile walkthrough preserves drafts across Back/Next and failed saves
   $('wizard-photo').click();await pause(60);
   $('avatar-options').querySelector('[data-avatar="builtin:star-pilot"]').click();
   for(let n=0;n<60&&$('avatar-select').disabled;n++)await pause(20);
-  $('avatar-select').click();await pause(80);
+  $('avatar-select').click();
+  await waitForUI(()=>!$('avatar-dialog').open&&$('wizard-photo-image').getAttribute('src')?.includes('star-pilot'),'selected photo to reach the walkthrough');
   $('wizard-nickname').value='Riley';
   $('wizard-nickname').dispatchEvent(new Event('input',{bubbles:true}));
   $('wizard-nickname').dispatchEvent(new KeyboardEvent('keydown',{key:'Enter',bubbles:true}));
@@ -650,12 +654,13 @@ test('Add Profile walkthrough and standalone Guardian panel stay bounded and >=4
    $('profile-add').click();await pause(60);
    const dlg=$('profile-wizard-dialog'),themes=[...$('theme-select').options].map(o=>o.value).filter(t=>!['system','random'].includes(t));
    result.palettes=[];
-   for(const theme of themes){
+   for(const family of ['system-ui','Verdana,sans-serif'])for(const theme of themes){
+    document.documentElement.style.setProperty('--font-sans',family);
     document.documentElement.dataset.theme=theme;
     const rect=dlg.getBoundingClientRect(),stepsRect=$('profile-wizard-steps').getBoundingClientRect();
     const cancelBtn=$('wizard-cancel').getBoundingClientRect(),nextBtn=$('wizard-next').getBoundingClientRect();
     result.palettes.push({
-     theme,
+     theme,family,
      overflowX:dlg.scrollWidth-dlg.clientWidth,
      stepsOverflow:$('profile-wizard-steps').scrollWidth-$('profile-wizard-steps').clientWidth,
      inside:rect.left>=0&&rect.right<=innerWidth+1&&rect.bottom<=innerHeight+1,
@@ -667,7 +672,7 @@ test('Add Profile walkthrough and standalone Guardian panel stay bounded and >=4
   assert.equal(r.unlinkedVisible,true);
   assert.ok(r.unlinkedOverflow<=1,JSON.stringify({width,r}));
   if(width<=680)assert.ok(r.unlinkedMinH>=44,JSON.stringify({width,r}));
-  assert.equal(r.palettes.length,14);
+  assert.equal(r.palettes.length,28);
   for(const item of r.palettes){
    assert.ok(item.overflowX<=1&&item.stepsOverflow<=1,JSON.stringify({width,item}));
    assert.equal(item.inside,true,JSON.stringify({width,item}));
