@@ -1,6 +1,7 @@
 /* Family controls: browser affordances plus scoped, short-lived server grants. */
 (() => {
- const nativeFetch=window.fetch.bind(window),$=id=>document.getElementById(id);
+ const http = window.GameShelfHTTP;
+ const $ = id => document.getElementById(id);
  let guardianProfiles=[];let permit=null,menuLease=null,pinHandler=null,pinSettingsResolve=null,pinSettingsSaved=false;
  let state={configured:false,policy:{rules:{}},actions:{},grants:{}},promptPromise=null,promptResolve=null,promptActions=[],loaded=false;
  const replaying=new WeakSet();const controls=new WeakMap();let scheduled=false;
@@ -19,7 +20,7 @@
  }
  function disabled(action){return actionsFor(action).some(item=>mode(item)==='disable');}
  function locked(actions){return actions.filter(action=>['pin','guardian'].includes(mode(action))&&!unlocked(action));}
- async function read(response){try{return await (response.clone?response.clone():response).json();}catch{return null;}}
+ const read = response => http.readJSON(response);
  function closePrompt(approved){const resolve=promptResolve;promptResolve=null;promptPromise=null;pinHandler=null;$('pin-dialog').close();$('pin-entry').value='';resolve?.(approved);}
  async function ask(actions,force=false){
   actions=[...new Set(actions)];if(promptPromise){const prior=await promptPromise;return prior?ask(actions,force):false;}
@@ -28,30 +29,56 @@
   pinHandler=null;promptActions=required;$('pin-entry').setAttribute('aria-label',state.personalPIN&&!required.some(a=>mode(a)==='guardian')?'4-digit profile PIN':'4-digit Guardian PIN');const remembrance=state.policy.remember||{enabled:true,minutes:5};$('pin-remember-option').hidden=force||!remembrance.enabled;$('pin-remember').checked=false;$('pin-remember').disabled=!remembrance.enabled;$('pin-remember-label').textContent='Remember me for '+remembrance.minutes+' minute'+(remembrance.minutes===1?'':'s')+'.';$('pin-action-label').textContent=required.map(action=>action==='admin'?'Family Controls':labels()[action]||action).join(', ');$('pin-status').textContent='';$('pin-entry').value='';
   promptPromise=new Promise(resolve=>promptResolve=resolve);openModal($('pin-dialog'));setTimeout(()=>$('pin-entry').focus({preventScroll:true}),100);return promptPromise;
  }
- async function authorizedFetch(input,options){
- const path=typeof input==='string'?input:input?.url||'';
- const url=new URL(path,location.href);
- let requestOptions=options;
- if(url.origin===location.origin&&(path.startsWith('/api/')||path.startsWith('/download')||url.pathname.startsWith('/api/')||url.pathname.startsWith('/download'))){
-  const headers=new Headers(options?.headers||input?.headers);
-  if(permit&&Date.parse(permit.until)>Date.now())headers.set('X-GameShelf-PIN',permit.token);
-  if(menuLease&&Date.parse(menuLease.expiresAt)>Date.now())headers.set('X-GameShelf-Menu',menuLease.lease);
-  requestOptions={...options,headers};
+ function isProtectedPath(ctx) {
+   return ctx.sameOrigin && (
+     ctx.rawUrl.startsWith('/api/') ||
+     ctx.rawUrl.startsWith('/download') ||
+     ctx.pathname.startsWith('/api/') ||
+     ctx.pathname.startsWith('/download')
+   );
  }
- const response=await nativeFetch(input,requestOptions);
- if(response.headers?.get('X-GameShelf-PIN-Consumed')==='true')permit=null;
- return response;
-}
- async function refresh(manage=false){const response=await authorizedFetch('/api/access'+(manage?'?manage=1':''),{cache:'no-store'});if(!response.ok)throw new Error('Family controls could not be loaded.');state=await response.json();state.policy||={rules:{}};state.grants||={};loaded=true;refreshUI();return state;}
- window.fetch=async(input,options)=>{
-  let response=await authorizedFetch(input,options);const path=typeof input==='string'?input:input?.url||'';
-  if(path==='/api/access/unlock')return response;
-  if(response.status===423){const detail=await read(response);if(detail?.code==='pin_required'){
-   permit=null;await refresh();if(await ask(detail.actions||[],(detail.actions||[]).includes('wipe')))response=await authorizedFetch(input,options);else return new Response('Action cancelled.',{status:403});
-  }}
-  if(response.status===403||response.status===428){const detail=await read(response);if(detail?.message){showNotification(detail.message,'error');await refresh().catch(()=>{});return new Response(detail.message,{status:response.status});}}
-  return response;
- };
+
+ async function refresh(manage = false) {
+   const response = await http.fetch('/api/access' + (manage ? '?manage=1' : ''), { cache: 'no-store' }, { intercept: false });
+   if (!response.ok) throw new Error('Family controls could not be loaded.');
+   state = await response.json();
+   state.policy ||= { rules: {} };
+   state.grants ||= {};
+   loaded = true;
+   refreshUI();
+   return state;
+ }
+
+ http.use({
+   name: 'access',
+   prepare(ctx) {
+     if (!isProtectedPath(ctx)) return;
+     if (permit && Date.parse(permit.until) > Date.now()) ctx.setHeader('X-GameShelf-PIN', permit.token);
+     if (menuLease && Date.parse(menuLease.expiresAt) > Date.now()) ctx.setHeader('X-GameShelf-Menu', menuLease.lease);
+   },
+   async after(ctx, response) {
+     if (response.headers?.get('X-GameShelf-PIN-Consumed') === 'true') permit = null;
+     if (!ctx.intercept || ctx.pathname === '/api/access/unlock' || ctx.rawUrl === '/api/access/unlock') return;
+     if (response.status === 423 && ctx.canRetry) {
+       const detail = await ctx.readJSON(response);
+       if (detail?.code === 'pin_required') {
+         permit = null;
+         await refresh();
+         const actions = detail.actions || [];
+         if (await ask(actions, actions.includes('wipe'))) return { retry: true };
+         return new Response('Action cancelled.', { status: 403 });
+       }
+     }
+     if (response.status === 403 || response.status === 428) {
+       const detail = await ctx.readJSON(response);
+       if (detail?.message) {
+         showNotification(detail.message, 'error');
+         await refresh().catch(() => {});
+         return new Response(detail.message, { status: response.status });
+       }
+     }
+   }
+ });
  function setAction(element,action){if(element&&element.dataset.accessAction!==action)element.dataset.accessAction=action;}
  function bindUI(){
   const rows={'export-library-data':'export','open-library-restore':'restore','open-library-manager':'libraryManager','open-server-settings':'sources','open-refresh-settings':'refresh','configure-logs':'logging','view-logs':'logs','open-reset-settings':'wipe','resume-setup':'setup','open-library-health':'healthView','open-family-controls':'admin'};
@@ -85,9 +112,11 @@
    }
   }
   for(const element of document.querySelectorAll('[data-access-setting],[data-access-level-setting]')){if(!element.closest('#settings-dialog'))continue;const action=element.dataset.accessSetting||element.dataset.accessLevelSetting;const level=settingCategory(action);if(level==='advanced')element.dataset.settingLevel='advanced';else if(level==='basic')delete element.dataset.settingLevel;}
+  accessObserver?.takeRecords();
  }
- function schedule(){if(scheduled)return;scheduled=true;requestAnimationFrame(()=>{scheduled=false;refreshUI();});}
- new MutationObserver(schedule).observe(document.body,{childList:true,subtree:true,attributes:true,attributeFilter:['data-access-action','data-access-setting','data-favorite']});
+ function schedule(){if(!loaded||scheduled)return;scheduled=true;requestAnimationFrame(()=>{scheduled=false;refreshUI();});}
+ const accessObserver=new MutationObserver(schedule);
+ accessObserver.observe(document.body,{childList:true,subtree:true,attributes:true,attributeFilter:['data-access-action','data-access-setting','data-favorite']});
  async function intercept(event){
   const element=event.target.closest?.('[data-access-action],[data-access-setting]');if(!element)return;
   if(event.target.closest('#build-info,#settings-advanced,#open-library-manager,#open-family-controls,#open-family-controls-setup,#open-reset-settings,#reset-settings-confirm,#wipe-export-data'))return;
@@ -109,7 +138,7 @@
  document.addEventListener('click',intercept,true);document.addEventListener('pointerdown',intercept,true);document.addEventListener('keydown',intercept,true);
  $('pin-form').addEventListener('submit',async event=>{
   event.preventDefault();const button=$('pin-submit');if(button.disabled)return;button.disabled=true;if(!/^\d{4}$/.test($('pin-entry').value)){button.disabled=false;showNotification('Enter a 4-digit PIN.','error');return;}
-  try{if(pinHandler){const handler=pinHandler;await handler($('pin-entry').value);closePrompt(true);return;}const response=await nativeFetch('/api/access/unlock',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({pin:$('pin-entry').value,actions:promptActions,remember:$('pin-remember').checked&&!$('pin-remember-option').hidden})});const result=await read(response);if(!response.ok)throw new Error(result?.message||'Could not unlock. Try again.');if(result.token)permit={token:result.token,actions:result.unlocked,until:result.expiresAt};else for(const action of result.unlocked)state.grants[action]=result.expiresAt;refreshUI();closePrompt(true);}
+  try{if(pinHandler){const handler=pinHandler;await handler($('pin-entry').value);closePrompt(true);return;}const response=await http.raw('/api/access/unlock',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({pin:$('pin-entry').value,actions:promptActions,remember:$('pin-remember').checked&&!$('pin-remember-option').hidden})});const result=await read(response);if(!response.ok)throw new Error(result?.message||'Could not unlock. Try again.');if(result.token)permit={token:result.token,actions:result.unlocked,until:result.expiresAt};else for(const action of result.unlocked)state.grants[action]=result.expiresAt;refreshUI();closePrompt(true);}
   catch(error){showNotification(error.message,'error');$('pin-entry').value='';$('pin-entry').focus();}finally{button.disabled=false;}
  });
  for(const id of ['pin-close','pin-cancel'])$(id).addEventListener('click',()=>closePrompt(false));$('pin-dialog').addEventListener('cancel',event=>{event.preventDefault();closePrompt(false);});$('pin-dialog').addEventListener('close',()=>{if(!$('pin-dialog').open&&promptResolve){const resolve=promptResolve;promptResolve=null;promptPromise=null;resolve(false);}});
@@ -119,17 +148,158 @@
  const help={settings:'Open the Settings menu.',advanced:'Open the Advanced tab in Settings.',admin:'Manage the Guardian PIN and all permissions. Always protected by the PIN.',libraryManager:'Manage game locations, refresh timing, and library health.',sources:'Add, edit, or remove local folders and network locations.',storage:'Change where GameShelf saves its own data.',refresh:'Change automatic library scanning intervals.',health:'Enable reachability monitoring and choose its interval.',healthView:'View library reachability and connection history.',theme:'Choose this browser’s theme.',uiScale:'Adjust the interface size from 75% to 150%.',motion:'Adjust the speed of animations, or turn motion off.',tileAnimation:'Animate game tiles as the library loads.',buttonHints:'Show GameShelf hints when hovering over controls.',staticTitles:'Keep game names visible below covers.',placeholderArt:'Show GameShelf artwork for games without covers.',cardDepth:'Add soft shadows and depth to game tiles.',stretchDefault:'Set the default cover fit; individual games can override it.',playlistFeature:'Show Playlist tools for collecting downloads.',listImages:'Display cover previews in list view.',favoritesFirst:'Place favorite games ahead of other games.',pinnedStars:'Keep active favorite stars visible on cards.',hoverNames:'Reveal the game name on hover.',listOpacity:'Choose the background opacity of list tiles.',recentRange:'Choose how many days count as Recently Added.',imageExpand:'Open a larger list image with one click, two clicks, or never.',export:'Download a backup of selected GameShelf data.',restore:'Replace selected saved data using a backup ZIP.',logging:'Choose the log sources and retention limits.',logs:'View, copy, or download application logs.',setup:'Resume unfinished first-time setup.',wipe:'Permanently remove all GameShelf data. Original game files stay untouched.',covers:'Edit artwork and its fit without changing original game files.',titles:'Change the title displayed by GameShelf.',favoriteAdd:'Mark a game as a favorite.',favoriteRemove:'Remove a game from favorites.',metadata:'Reset a game’s saved metadata.',playlistAdd:'Add games to the download Playlist.',playlistRemove:'Remove games from or clear the Playlist.',downloads:'Download games and individual files.'};
  return help[action]||labels()[action]+' controls.';
  }
- function policyRows(){
-  const list=$('family-rules');list.replaceChildren();const groupOrder=['Settings access','Appearance','Library View','Data and Diagnostics','Game actions','Library Manager'];
-  const entries=Object.entries(labels()).sort((a,b)=>{const ga=state.groups?.[a[0]]||'Game actions',gb=state.groups?.[b[0]]||'Game actions';return groupOrder.indexOf(ga)-groupOrder.indexOf(gb)||(a[0]==='libraryManager'?-1:b[0]==='libraryManager'?1:a[1].localeCompare(b[1]));});let previousGroup='',section=null;
-  for(const [action,label]of entries){
-   const group=state.groups?.[action]||'Game actions';if(group!==previousGroup){const heading=document.createElement('h3');heading.className='gs-family-group-title';heading.textContent=group;section=document.createElement('section');section.className='gs-family-group';section.append(heading);list.append(section);previousGroup=group;}
-   const row=document.createElement('div');row.className='gs-family-rule';row.dataset.action=action;const name=document.createElement('span');name.textContent=label;name.tabIndex=0;name.dataset.tooltip=controlHelp(action);
-   const select=document.createElement('select');select.className='gs-family-access';select.setAttribute('aria-label',label+' access');const gate=action==='settings'||action==='advanced',admin=action==='admin';
-   for(const [value,text]of [['allow','Allow'],['pin','Require PIN'],['guardian','Guardian PIN'],['disable','Disable']]){if((gate||admin)&&value==='disable')continue;const option=document.createElement('option');option.value=value;option.textContent=text;if(value==='guardian')option.dataset.tooltip='Administrative lock: only a Guardian PIN can approve this action.';if(value==='pin')option.dataset.tooltip='Ask for the current user’s profile PIN. Guardian approval can also help.';select.append(option);}select.value=action==='wipe'?'guardian':admin?(state.configured?'guardian':'allow'):rule(action).mode||'allow';select.disabled=action==='wipe'||admin&&state.configured;if(action==='wipe')select.dataset.tooltip='Wipe always needs the Guardian PIN when one is configured.';
-   let category;const defaultLevel=state.levels?.[action];if(defaultLevel){category=document.createElement('select');category.className='gs-family-level';category.setAttribute('aria-label',label+' category');for(const value of ['basic','advanced']){const option=document.createElement('option');option.value=value;option.textContent=value==='basic'?'Basic':'Advanced';category.append(option);}category.value=rule(action).level||defaultLevel;}else{category=document.createElement('span');category.className='gs-family-category-note';category.dataset.kind=managerTools.has(action)?'manager':'none';category.textContent='—';}
-   const visible=document.createElement('input');visible.type='checkbox';visible.checked=!rule(action).hidden;visible.disabled=gate||admin;visible.setAttribute('aria-label','Show '+label+' controls');row.append(name,select,category,visible);section.appendChild(row);
-  }
+ const ruleGroupOrder = ['Settings access', 'Appearance', 'Library View', 'Data and Diagnostics', 'Game actions', 'Library Manager'];
+ const accessModeOptions = [
+   ['allow', 'Allow', ''],
+   ['pin', 'Require PIN', 'Ask for the current user’s profile PIN. Guardian approval can also help.'],
+   ['guardian', 'Guardian PIN', 'Administrative lock: only a Guardian PIN can approve this action.'],
+   ['disable', 'Disable', '']
+ ];
+
+ function renderRules(container, {
+   actions = {},
+   groups = {},
+   levels = {},
+   rules = {},
+   variant = 'role',
+   configured = false
+ } = {}) {
+   const root = typeof container === 'string' ? $(container) : container;
+   const isFamily = variant === 'family';
+   const columns = root.querySelector('.gs-role-columns');
+   root.replaceChildren();
+   if (columns) root.append(columns);
+
+   const entries = Object.entries(actions).sort((a, b) => {
+     const ga = groups?.[a[0]] || 'Game actions';
+     const gb = groups?.[b[0]] || 'Game actions';
+     return ruleGroupOrder.indexOf(ga) - ruleGroupOrder.indexOf(gb) ||
+       (a[0] === 'libraryManager' ? -1 : b[0] === 'libraryManager' ? 1 : a[1].localeCompare(b[1]));
+   });
+
+   let previousGroup = '';
+   let section = null;
+   for (const [action, label] of entries) {
+     const group = groups?.[action] || 'Game actions';
+     if (group !== previousGroup) {
+       section = document.createElement('fieldset');
+       section.className = 'gs-family-group';
+       const heading = document.createElement('legend');
+       heading.className = 'gs-family-group-title';
+       heading.textContent = group;
+       section.append(heading);
+       root.append(section);
+       previousGroup = group;
+     }
+
+     const currentRule = rules?.[action] || {};
+     const row = document.createElement('div');
+     row.className = isFamily ? 'gs-family-rule' : 'gs-role-rule';
+     row.dataset.action = action;
+
+     const name = document.createElement('span');
+     name.textContent = label;
+     name.tabIndex = 0;
+     name.dataset.tooltip = controlHelp(action);
+
+     const gate = action === 'settings' || action === 'advanced';
+     const admin = action === 'admin';
+     const select = document.createElement('select');
+     select.className = isFamily ? 'gs-family-access' : 'gs-role-mode';
+     select.setAttribute('aria-label', label + ' access');
+     for (const [value, text, tooltip] of accessModeOptions) {
+       if (isFamily && (gate || admin) && value === 'disable') continue;
+       const option = document.createElement('option');
+       option.value = value;
+       option.textContent = text;
+       if (tooltip) option.dataset.tooltip = tooltip;
+       select.append(option);
+     }
+     select.value = action === 'wipe'
+       ? 'guardian'
+       : isFamily && admin
+         ? (configured ? 'guardian' : 'allow')
+         : currentRule.mode || 'allow';
+     select.disabled = action === 'wipe' || (isFamily && admin && configured);
+     if (action === 'wipe') select.dataset.tooltip = 'Wipe always requires the Guardian PIN when one is configured.';
+
+     let category;
+     const defaultLevel = levels?.[action];
+     if (defaultLevel) {
+       category = document.createElement('select');
+       category.className = isFamily ? 'gs-family-level' : 'gs-role-level';
+       category.setAttribute('aria-label', label + ' category');
+       for (const value of ['basic', 'advanced']) {
+         const option = document.createElement('option');
+         option.value = value;
+         option.textContent = value === 'basic' ? 'Basic' : 'Advanced';
+         category.append(option);
+       }
+       category.value = currentRule.level || defaultLevel;
+     } else {
+       category = document.createElement('span');
+       category.className = isFamily ? 'gs-family-category-note' : 'gs-role-category-note';
+       if (isFamily) category.dataset.kind = managerTools.has(action) ? 'manager' : 'none';
+       category.textContent = '—';
+     }
+
+     const visible = document.createElement('input');
+     visible.type = 'checkbox';
+     if (!isFamily) visible.className = 'gs-role-visible';
+     visible.checked = !currentRule.hidden;
+     visible.disabled = isFamily && (gate || admin);
+     visible.setAttribute('aria-label', 'Show ' + label + ' controls');
+
+     if (isFamily) {
+       row.append(name, select, category, visible);
+     } else {
+       const field = (caption, control) => {
+         const wrapper = document.createElement('label');
+         const text = document.createElement('span');
+         wrapper.className = 'gs-role-field';
+         text.textContent = caption;
+         if (control.matches('span')) wrapper.classList.add('gs-role-field-unavailable');
+         wrapper.append(text, control);
+         return wrapper;
+       };
+       const visibility = document.createElement('label');
+       visibility.className = 'gs-role-visibility';
+       const show = document.createElement('span');
+       show.textContent = 'Show';
+       visibility.append(show, visible);
+       row.append(name, field('Access', select), field('Category', category), visibility);
+     }
+     section.append(row);
+   }
+ }
+
+ function readRules(container, baseRules = null) {
+   const root = typeof container === 'string' ? $(container) : container;
+   const rules = {};
+   for (const row of root.querySelectorAll('[data-action]')) {
+     const action = row.dataset.action;
+     const modeControl = row.querySelector('.gs-family-access, .gs-role-mode');
+     const visibleControl = row.querySelector('.gs-role-visible, input[type="checkbox"]');
+     const categoryControl = row.querySelector('.gs-family-level, .gs-role-level');
+     rules[action] = {
+       ...(baseRules?.[action] || {}),
+       mode: modeControl.value,
+       hidden: !visibleControl.checked,
+       ...(categoryControl ? { level: categoryControl.value } : {})
+     };
+   }
+   return rules;
+ }
+
+ function policyRows() {
+   renderRules($('family-rules'), {
+     actions: labels(),
+     groups: state.groups,
+     levels: state.levels,
+     rules: state.policy?.rules || {},
+     variant: 'family',
+     configured: state.configured
+   });
  }
  async function prepareFamily(){if(state.configured&&!await enter('admin'))return false;await refresh(true);const remember=state.policy.remember||{enabled:true,minutes:5};$('family-remember-enabled').checked=remember.enabled;$('family-remember-minutes').value=remember.minutes;$('family-remember-minutes').disabled=!remember.enabled;$('family-new-pin').value='';$('family-confirm-pin').value='';$('family-pin-label').textContent=state.configured?'New PIN':'PIN';$('family-status').textContent='';$('family-remove').hidden=!state.configured;$('family-open-pin').textContent='PIN Settings';$('family-open-pin').hidden=!state.configured;policyRows();return true;}
  async function openFamily(){if(await prepareFamily()){await window.GameShelfProfiles?.refreshControls?.();openModal($('family-controls-dialog'));}}
@@ -138,14 +308,56 @@
  $('family-controls-close').addEventListener('click',()=>$('family-controls-dialog').close());
  $('family-configure').addEventListener('click',async()=>{try{if(await prepareFamily())openModal($('family-dialog'));}catch(error){showNotification(error.message,'error');}});
  for(const id of ['family-close','family-cancel'])$(id).addEventListener('click',()=>$('family-dialog').close());
- async function savePolicy(pin,remember,button){
-  const rules={};for(const row of $('family-rules').querySelectorAll('.gs-family-rule')){const category=row.querySelector('.gs-family-level');rules[row.dataset.action]={mode:row.querySelector('.gs-family-access').value,hidden:!row.querySelector('input').checked,...(category?{level:category.value}:{})};}
-  if(!state.configured&&!pin&&Object.entries(rules).some(([action,rule])=>['pin','guardian'].includes(rule.mode)&&action!=='wipe')){showNotification('An item requiring a PIN has been selected, but no PIN has been set.','error');return false;}
-  const creating=!state.configured;button.disabled=true;try{
-   const response=await window.fetch('/api/access',{method:'PUT',headers:{'Content-Type':'application/json'},body:JSON.stringify({newPin:pin,currentPin:button.id==='family-pin-save'?$('family-current-pin').value:undefined,guardianID:$('family-guardian-select').value||'guardian-1',guardianName:button.id==='family-pin-save'?$('family-guardian-name').value.trim():undefined,autoProfile:$('family-auto-profile').checked&&!$('family-auto-profile').disabled,policy:{rules,remember}})});
-   const saved=await read(response);if(!response.ok){throw new Error(saved?.message||await response.text());}
-   permit=null;menuLease=null;await refresh();if(saved?.lease){menuLease=saved;}else if(saved?.created&&pin){const unlocked=await nativeFetch('/api/access/unlock',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({pin,actions:['admin'],remember:false})});const grant=await read(unlocked);if(unlocked.ok&&grant?.token){permit={token:grant.token,actions:grant.unlocked,until:grant.expiresAt};await enter('admin');}}await loadServerSettings();showSaveFeedback(button);showNotification(creating&&pin?'Guardian PIN created.':pin?'Guardian PIN saved.':'Family controls saved.');return true;
-  }catch(error){showNotification(error.message||'Could not save family controls.','error');return false;}finally{button.disabled=false;}
+ async function savePolicy(pin, remember, button) {
+   const rules = readRules('family-rules');
+   if (!state.configured && !pin && Object.entries(rules).some(([action, item]) => ['pin', 'guardian'].includes(item.mode) && action !== 'wipe')) {
+     showNotification('An item requiring a PIN has been selected, but no PIN has been set.', 'error');
+     return false;
+   }
+   const creating = !state.configured;
+   button.disabled = true;
+   try {
+     const response = await window.fetch('/api/access', {
+       method: 'PUT',
+       headers: { 'Content-Type': 'application/json' },
+       body: JSON.stringify({
+         newPin: pin,
+         currentPin: button.id === 'family-pin-save' ? $('family-current-pin').value : undefined,
+         guardianID: $('family-guardian-select').value || 'guardian-1',
+         guardianName: button.id === 'family-pin-save' ? $('family-guardian-name').value.trim() : undefined,
+         autoProfile: $('family-auto-profile').checked && !$('family-auto-profile').disabled,
+         policy: { rules, remember }
+       })
+     });
+     const saved = await read(response);
+     if (!response.ok) throw new Error(saved?.message || await response.text());
+     permit = null;
+     menuLease = null;
+     await refresh();
+     if (saved?.lease) {
+       menuLease = saved;
+     } else if (saved?.created && pin) {
+       const unlocked = await http.raw('/api/access/unlock', {
+         method: 'POST',
+         headers: { 'Content-Type': 'application/json' },
+         body: JSON.stringify({ pin, actions: ['admin'], remember: false })
+       });
+       const grant = await read(unlocked);
+       if (unlocked.ok && grant?.token) {
+         permit = { token: grant.token, actions: grant.unlocked, until: grant.expiresAt };
+         await enter('admin');
+       }
+     }
+     await loadServerSettings();
+     showSaveFeedback(button);
+     showNotification(creating && pin ? 'Guardian PIN created.' : pin ? 'Guardian PIN saved.' : 'Family controls saved.');
+     return true;
+   } catch (error) {
+     showNotification(error.message || 'Could not save family controls.', 'error');
+     return false;
+   } finally {
+     button.disabled = false;
+   }
  }
  $('family-save').addEventListener('click',async()=>{if(await savePolicy('',state.policy.remember||{enabled:true,minutes:5},$('family-save')))$('family-dialog').close();});
  function syncGuardianName(){$('family-current-pin').value='';const id=$('family-guardian-select').value||'guardian-1',linked=guardianProfiles.some(p=>p.usesGuardianPIN&&(p.guardianID||'guardian-1')===id);$('family-current-pin-field').hidden=!state.guardians?.some(g=>g.id===id);$('family-auto-profile').checked=linked;$('family-auto-profile').disabled=linked;$('family-auto-profile-option').dataset.tooltip=linked?'A Guardian profile is already associated with the selected PIN. Manage its link in Manage Guardians.':'Create a GameShelf Guardian profile linked to this PIN. Leave unchecked to link a profile later in Manage Guardians.';$('family-guardian-name').value=state.guardians?.find(g=>g.id===id)?.name||'';$('family-guardian-remove').hidden=!state.guardians?.some(g=>g.id===id);$('family-guardian-name').placeholder=id==='guardian-2'?'Guardian 2':'Guardian 1';for(const option of $('family-guardian-select').options){const g=state.guardians?.find(g=>g.id===option.value);option.textContent=g?.name||'Add Another Guardian PIN';}}
@@ -178,12 +390,38 @@
   if(response.status===428&&!state.configured&&['settings','advanced'].includes(action)){await openFamily();$('family-open-pin').click();return false;}
   if(response.ok&&response.status!==204){const result=await read(response);if(result?.lease)menuLease=result;refreshUI();}if(response.ok&&['libraryManager','sources','storage','refresh','logging','health'].includes(action)&&!await loadServerSettings()){showNotification('Could not load settings. Please try again.','error');return false;}return response.ok;
  }
- async function leave(scope){if(!menuLease)return;const headers={'Content-Type':'application/json','X-GameShelf-Menu':menuLease.lease};if(scope==='settings')menuLease=null;else delete menuLease.gates[scope];await nativeFetch('/api/access/leave',{method:'POST',headers,body:JSON.stringify({scope})});refreshUI();}
+ async function leave(scope) {
+   if (!menuLease) return;
+   const headers = { 'Content-Type': 'application/json', 'X-GameShelf-Menu': menuLease.lease };
+   if (scope === 'settings') menuLease = null;
+   else delete menuLease.gates[scope];
+   await http.raw('/api/access/leave', { method: 'POST', headers, body: JSON.stringify({ scope }) });
+   refreshUI();
+ }
  for(const [id,scope]of [['settings-dialog','settings'],['family-dialog','admin'],['family-controls-dialog','admin'],['library-manager-dialog','libraryManager']])$(id).addEventListener('close',()=>{if(scope==='admin'&&($('profiles-dialog').open||$('family-controls-dialog').open))return;leave(scope).catch(()=>{});});
 
  for(const [id,scope,dialog]of [['open-reset-settings','wipe','reset-settings-dialog'],['open-server-settings','sources','server-settings-dialog'],['open-refresh-settings','refresh','refresh-settings-dialog'],['configure-logs','logging','logs-settings-dialog'],['view-logs','logs','logs-dialog'],['open-library-health','healthView','health-dialog'],['health-configure','health','health-config-dialog'],['export-library-data','export','export-dialog'],['open-library-restore','restore','restore-dialog'],['edit-game-cover','covers','cover-editor-dialog'],['open-recent-settings','recentRange','recent-settings-dialog']]){if($(id))$(id).dataset.menuScope=scope;if($(dialog)&&scope!=='wipe')$(dialog).addEventListener('close',()=>leave(scope).catch(()=>{}));}
  for(const id of ['reset-settings-dialog','wipe-final-dialog'])$(id).addEventListener('close',()=>setTimeout(()=>{if(!$('reset-settings-dialog').open&&!$('wipe-final-dialog').open)leave('wipe').catch(()=>{});},0));
  $('family-dialog').addEventListener('close',()=>refresh().catch(()=>{}));
  async function promptPIN(label,handler){if(promptPromise)await promptPromise;pinHandler=handler;promptActions=[];$('pin-title').textContent='PIN Required';$('pin-action-label').textContent=label;$('pin-entry').setAttribute('aria-label','PIN for '+label);$('pin-remember-option').hidden=true;$('pin-entry').value='';promptPromise=new Promise(resolve=>promptResolve=resolve);openModal($('pin-dialog'));setTimeout(()=>$('pin-entry').focus({preventScroll:true}),100);return promptPromise;}
- window.GameShelfAccess={fresh:async actions=>{await refresh();return ask([...new Set(actions)],true);},actionsFor,available:action=>!rule(action).hidden&&mode(action)!=='disable',configured:()=>state.configured,help:controlHelp,openPIN,promptPIN,initialize:refresh,refresh,refreshUI,mode,ask,enter,openFamily,leave,canUse:action=>mode(action)==='allow'||unlocked(action)};
+ window.GameShelfAccess = {
+   fresh: async actions => { await refresh(); return ask([...new Set(actions)], true); },
+   actionsFor,
+   available: action => !rule(action).hidden && mode(action) !== 'disable',
+   configured: () => state.configured,
+   help: controlHelp,
+   renderRules,
+   readRules,
+   openPIN,
+   promptPIN,
+   initialize: refresh,
+   refresh,
+   refreshUI,
+   mode,
+   ask,
+   enter,
+   openFamily,
+   leave,
+   canUse: action => mode(action) === 'allow' || unlocked(action)
+ };
 })();

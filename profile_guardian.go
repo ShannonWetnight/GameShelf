@@ -3,7 +3,6 @@ package main
 import (
 	"encoding/base64"
 	"os"
-	"strings"
 )
 
 // A Guardian can use the shared PIN without creating a persistent profile.
@@ -20,12 +19,6 @@ func sessionProfile(db *profileDatabase, session profileSession) (familyProfile,
 	return p, ok
 }
 func guardianAvailable() bool { record, err := readPINRecord(); return err == nil && record != nil }
-func guardianProfilePicker(db *profileDatabase) bool {
-	if !db.Enabled || !guardianAvailable() {
-		return false
-	}
-	return false
-}
 
 func profilePINVerifier(p familyProfile) ([]byte, []byte, int, error) {
 	if p.UsesGuardianPIN {
@@ -60,26 +53,4 @@ func revokeGuardianProfiles() {
 			delete(profileSessions, token)
 		}
 	}
-}
-
-func autoGuardianProfile(id string) error {
-	profileMu.Lock()
-	defer profileMu.Unlock()
-	db, err := readProfileDBLocked()
-	if err != nil {
-		return err
-	}
-	for _, p := range db.Profiles {
-		if p.UsesGuardianPIN && guardianID(p.GuardianID) == id {
-			return nil
-		}
-	}
-	copy := cloneProfileDB(db)
-	p := standaloneGuardian()
-	p.ID = "p-" + id
-	p.GuardianID = id
-	p.Groups = []string{"g-guardians"}
-	p.Nickname = "GameShelf " + strings.Replace(id, "guardian-", "Guardian ", 1)
-	copy.Profiles[p.ID] = p
-	return saveProfileDBLocked(copy, true)
 }

@@ -5,12 +5,12 @@ case "$1" in
     common=(--rm --user 10002:10003 --env HOME=/tmp --env GOCACHE=/cache/build --env GOMODCACHE=/cache/mod
       --mount "type=bind,src=$CI_CACHE_ROOT/go,dst=/cache"
       --mount "type=bind,src=$PWD,dst=/src,readonly" --workdir /src --entrypoint sh)
-    docker run "${common[@]}" gameshelf:builder -ec 'go vet ./...; go test -v ./...'
+    docker run "${common[@]}" gameshelf:builder -ec 'sh scripts/go-test.sh vet ./...; sh scripts/go-test.sh test -v ./...'
     docker run "${common[@]}" gameshelf:builder -ec 'cd connectors/rclone; go vet ./...; go test -v ./...'
     # Reuse the same compiler cache for the host's live browser integration binary.
     chmod a+rwx reports
     docker run "${common[@]}" --env CGO_ENABLED=0 --mount "type=bind,src=$PWD/reports,dst=/src/reports" \
-      gameshelf:builder -ec 'go test -c -o reports/gameshelf-tests'
+      gameshelf:builder -ec 'sh scripts/go-test.sh test -c -o reports/gameshelf-tests .'
     GAMESHELF_LIVE_PROFILES=1 ./reports/gameshelf-tests -test.run '^TestFamilyProfilesLiveBrowser$' -test.v
     rm reports/gameshelf-tests
     bash "$GITHUB_WORKSPACE/tooling/tests/test-publish-edge.sh"

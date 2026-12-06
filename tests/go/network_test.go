@@ -439,7 +439,7 @@ func TestNetworkSettingsBackupOmitsPasswordsAndEncryptionKey(t *testing.T) {
 	}
 	cipher := configuredSettings.Sources[0].PasswordCipher
 	var output bytes.Buffer
-	if err := writeLibraryBackupSelectionExtra(&output, false, false, true, map[string]bool{}); err != nil {
+	if err := writeLibraryBackup(&output, backupOptions{IncludeSettings: true, SelectedCovers: map[string]bool{}}); err != nil {
 		t.Fatal(err)
 	}
 	archive, err := zip.NewReader(bytes.NewReader(output.Bytes()), int64(output.Len()))

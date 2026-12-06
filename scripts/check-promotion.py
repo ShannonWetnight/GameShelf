@@ -21,7 +21,7 @@ def materialize(public, output):
     guard = load('public_guard', public / '.github/scripts/release.py')
     # Include working-tree changes for local regression checks. CI checks out exact commits.
     def files(root):
-        paths = subprocess.check_output(['git', '-C', str(root), 'ls-files'], text=True).splitlines()
+        paths = subprocess.check_output(['git', '-C', str(root), 'ls-files', '--cached', '--others', '--exclude-standard'], text=True).splitlines()
         return {p: {'path': p, 'type': 'blob', 'mode': '100644',
                     'sha': subprocess.check_output(['git', 'hash-object', str(root / p)], text=True).strip()}
                 for p in paths if (root / p).is_file()}

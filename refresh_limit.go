@@ -46,3 +46,9 @@ func finishManualRefresh() {
 	manualRefreshActive = false
 	manualRefreshMu.Unlock()
 }
+
+func resetManualRefreshState(home string) {
+	manualRefreshMu.Lock()
+	manualRefreshHome, manualRefreshLast, manualRefreshActive = home, time.Time{}, false
+	manualRefreshMu.Unlock()
+}

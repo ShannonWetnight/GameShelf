@@ -4,8 +4,31 @@ import (
 	"encoding/base64"
 	"encoding/json"
 	"net/http"
+	"strings"
 	"testing"
 )
+
+func autoGuardianProfile(id string) error {
+	profileMu.Lock()
+	defer profileMu.Unlock()
+	db, err := readProfileDBLocked()
+	if err != nil {
+		return err
+	}
+	for _, p := range db.Profiles {
+		if p.UsesGuardianPIN && guardianID(p.GuardianID) == id {
+			return nil
+		}
+	}
+	copyDB := cloneProfileDB(db)
+	p := standaloneGuardian()
+	p.ID = "p-" + id
+	p.GuardianID = id
+	p.Groups = []string{"g-guardians"}
+	p.Nickname = "GameShelf " + strings.Replace(id, "guardian-", "Guardian ", 1)
+	copyDB.Profiles[p.ID] = p
+	return saveProfileDBLocked(copyDB, true)
+}
 
 func TestStandaloneGuardianCanSignInWithoutAProfile(t *testing.T) {
 	setupFreshServer(t)

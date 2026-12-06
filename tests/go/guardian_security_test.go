@@ -32,7 +32,7 @@ func TestGuardianPINChangeRequiresSelectedCurrentPIN(t *testing.T) {
 	if err := setGuardianCredential(r, "guardian-2", "8642"); err != nil {
 		t.Fatal(err)
 	}
-	if err := savePrivateJSON(pinPath(), r); err != nil {
+	if err := saveJSONFile(pinPath(), r, 0600); err != nil {
 		t.Fatal(err)
 	}
 	for _, current := range []string{"", "7392", "8642"} {

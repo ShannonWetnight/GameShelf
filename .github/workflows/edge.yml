@@ -121,12 +121,11 @@ jobs:
           GITHUB_SHA="$SOURCE_SHA" GITHUB_REF="$SOURCE_REF" python3 "$GITHUB_WORKSPACE/tooling/scripts/release.py" prepare
       - name: Overlay Edge tests into a temporary verification copy
         run: |
-          mkdir -p "$VERIFY_WORKSPACE"
-          git -C candidate archive "$SOURCE_SHA" | tar -x -C "$VERIFY_WORKSPACE"
-          cp tooling/main_test.go "$VERIFY_WORKSPACE/main_test.go"
-          mkdir -p "$VERIFY_WORKSPACE/tests" "$VERIFY_WORKSPACE/scripts"
-          cp tooling/tests/*.test.cjs tooling/tests/browser-fixture.cjs tooling/tests/browser-pool.cjs tooling/tests/live-browser.cjs "$VERIFY_WORKSPACE/tests/"
-          cp tooling/scripts/docker-smoke.py tooling/scripts/scan.sh tooling/scripts/verify.py tooling/scripts/verify-lane.sh "$VERIFY_WORKSPACE/scripts/"
+          python3 tooling/scripts/stage-verification.py \
+            --tooling tooling \
+            --candidate candidate \
+            --sha "$SOURCE_SHA" \
+            --output "$VERIFY_WORKSPACE"
       - uses: ./tooling/.github/actions/verify
       - name: Package the verified image and pristine source
         working-directory: candidate

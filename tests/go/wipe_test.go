@@ -56,6 +56,13 @@ func TestGameOverClearsOwnedDataAndSessionsButPreservesOriginals(t *testing.T) {
 		os.WriteFile(filepath.Join(home, name, "edited.png"), []byte("edited"), 0600)
 	}
 	applicationLogs.Write([]byte("old activity\n"))
+	gamesMu.Lock()
+	gamesMap["stale"] = &gameEntry{Game: Game{ID: "stale", Name: "Stale"}}
+	gamesMu.Unlock()
+	setActiveSources([]networkSource{{ID: "0123456789abcdef0123456789abcdef", URL: "smb://nas/games"}})
+	manualRefreshMu.Lock()
+	manualRefreshActive = true
+	manualRefreshMu.Unlock()
 	if r := wipeWithPIN(t, cookie, map[string]any{"confirm": "Game Over", "acknowledgeBackup": true}); r.Code != 200 {
 		t.Fatal(r.Code, r.Body.String())
 	}
@@ -70,7 +77,7 @@ func TestGameOverClearsOwnedDataAndSessionsButPreservesOriginals(t *testing.T) {
 	if _, err := os.Stat(filepath.Join(home, "unrelated.txt")); err != nil {
 		t.Fatal("unowned file removed", err)
 	}
-	if !setupRequired.Load() || configuredSettings.SetupStatus != "pending" || configuredSettings.Access != nil || len(profileSessions) != 0 || len(accessSessions) != 0 {
+	if !setupRequired.Load() || configuredSettings.SetupStatus != "pending" || configuredSettings.Access != nil || len(profileSessions) != 0 || len(accessSessions) != 0 || len(gamesMap) != 0 || len(snapshotSources()) != 0 || manualRefreshActive || len(healthSnapshot().Sources) != 0 {
 		t.Fatal("state was not reset")
 	}
 	if bytes.Contains(applicationLogs.Snapshot(), []byte("old activity")) {

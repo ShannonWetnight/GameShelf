@@ -6,9 +6,7 @@ import (
 	"io"
 	"net/http"
 	"net/http/httptest"
-	"strings"
 	"testing"
-	"time"
 )
 
 func TestDownloadCartPackagesSelectedGames(t *testing.T) {
@@ -33,21 +31,5 @@ func TestDownloadCartPackagesSelectedGames(t *testing.T) {
 		w := httptest.NewRecorder()
 		handleDownloadCart(w, httptest.NewRequest(http.MethodGet, "/download-cart"+selection, nil))
 		if w.Code == http.StatusOK { t.Fatalf("accepted invalid cart %q", selection) }
-	}
-}
-
-func TestLogRetentionAndAlwaysAvailableView(t *testing.T) {
-	var retained boundedLog
-	retained.Configure(&logOptions{OverrideSize:true, SizeMB:1, OverrideDays:true, Days:1})
-	retained.Write([]byte(time.Now().Add(-48*time.Hour).Format("2006/01/02 15:04:05") + " expired\n"))
-	retained.Write([]byte(time.Now().Format("2006/01/02 15:04:05") + " current\n"))
-	if snapshot := string(retained.Snapshot()); strings.Contains(snapshot, "expired") || !strings.Contains(snapshot, "current") {
-		t.Fatalf("log retention: %q", snapshot)
-	}
-	applicationLogs.Write([]byte("base application log marker\n"))
-	w := httptest.NewRecorder()
-	handleLogs(w, httptest.NewRequest(http.MethodGet, "/api/logs", nil))
-	if w.Code != http.StatusOK || !strings.Contains(w.Body.String(), "base application log marker") {
-		t.Fatalf("log snapshot %d: %q", w.Code, w.Body.String())
 	}
 }

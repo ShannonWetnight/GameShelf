@@ -99,5 +99,46 @@ func TestLibraryRestoreRejectsSymlinkedCoverStorage(t *testing.T) {
 	request.Header.Set("X-Preview-SHA256", hex.EncodeToString(digest[:]))
 	handleLibraryRestore(w, request)
 	if w.Code != http.StatusServiceUnavailable { t.Fatalf("symlink storage: status %d", w.Code) }
-	if _, err := os.Stat(filepath.Join(outside, "Alpha", "cover.png")); !os.IsNotExist(err) { t.Fatalf("wrote outside storage: %v", err) }
+	if _, err := os.Stat(filepath.Join(outside, "Alpha", "cover.png")); !os.IsNotExist(err) {
+		t.Fatalf("wrote outside storage: %v", err)
+	}
+}
+
+func TestAtomicFileWriteCleansTempFilesAndPreservesDataOnError(t *testing.T) {
+	dir := t.TempDir()
+	target := filepath.Join(dir, "state.json")
+	if err := saveJSONFile(target, map[string]string{"ok": "yes"}, 0600); err != nil {
+		t.Fatal(err)
+	}
+	info, err := os.Stat(target)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if info.Mode().Perm() != 0600 {
+		t.Fatalf("mode = %o, want 0600", info.Mode().Perm())
+	}
+	before, err := os.ReadFile(target)
+	if err != nil || !bytes.HasSuffix(before, []byte("\n")) {
+		t.Fatalf("unexpected written JSON: %q (%v)", string(before), err)
+	}
+	// Marshal error must leave existing file intact and create no temp files.
+	if err := saveJSONFile(target, map[string]any{"bad": func() {}}, 0600); err == nil {
+		t.Fatal("expected marshal error")
+	}
+	after, err := os.ReadFile(target)
+	if err != nil || !bytes.Equal(before, after) {
+		t.Fatalf("failed marshal altered target: %q (%v)", string(after), err)
+	}
+	// Rename failure (destination is a directory) must remove the temp file.
+	dirTarget := filepath.Join(dir, "occupied")
+	if err := os.Mkdir(dirTarget, 0700); err != nil {
+		t.Fatal(err)
+	}
+	if err := atomicWriteFile(dirTarget, []byte("data"), 0600); err == nil {
+		t.Fatal("expected rename error over directory")
+	}
+	leftovers, err := filepath.Glob(filepath.Join(dir, ".*.tmp"))
+	if err != nil || len(leftovers) != 0 {
+		t.Fatalf("leaked temp files after error: %v (%v)", leftovers, err)
+	}
 }

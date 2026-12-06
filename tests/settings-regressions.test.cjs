@@ -63,21 +63,23 @@ test('all settings descriptions have a help mark',()=>{
  assert.deepEqual(r.missing,[]);
 });
 
-for(const width of [390,1280])test(`changed dialogs and log dropdown fit every palette at ${width}px`,()=>{
- const r=fullUI(`
-  await GameShelfAccess.openFamily();result.checks=[];
-  for(const theme of ['classic','light','dark','retro','neon','cartridge','cosmos','ion','rose','midnight','lattice','rain','storm','autumn']){
-   document.documentElement.dataset.theme=theme;await pause(10);
-   const hub=$('family-controls-dialog'),box=hub.getBoundingClientRect();result.checks.push({theme,surface:'family',inside:box.top>=0&&box.bottom<=innerHeight+1&&box.left>=0&&box.right<=innerWidth+1,overflow:hub.scrollWidth>hub.clientWidth+1});
-  }
-  $('family-controls-close').click();await pause(220);$('open-library-health').click();await pause(350);
-  const health=$('health-dialog');result.positions=[];health.close();await pause(200);
-  openModal(health);const first=health.getBoundingClientRect();result.positions.push(first.top+first.height/2);await pause(220);const last=health.getBoundingClientRect();result.positions.push(last.top+last.height/2);health.close();await pause(200);
-  $('view-logs').click();await pause();$('logs-filter-dropdown').querySelector('summary').click();await pause();
-  for(const theme of ['classic','light','dark','retro','neon','cartridge','cosmos','ion','rose','midnight','lattice','rain','storm','autumn']){
-   document.documentElement.dataset.theme=theme;const menu=document.querySelector('.gs-log-filter-options').getBoundingClientRect();result.checks.push({theme,surface:'logs',inside:menu.top>=0&&menu.bottom<=innerHeight+1&&menu.left>=0&&menu.right<=innerWidth+1,overflow:$('logs-dialog').scrollWidth>$('logs-dialog').clientWidth+1});
-  }
- `,{width,withProfiles:true,configured:false,profilesEnabled:false,motion:1,live:true});
- for(const x of r.checks){assert.equal(x.inside,true,JSON.stringify(x));assert.equal(x.overflow,false,JSON.stringify(x));}
- assert.ok(Math.abs(r.positions[0]-r.positions[1])<12,JSON.stringify(r.positions));
+test('changed dialogs and log dropdown fit every palette on mobile and desktop',()=>{
+ for(const width of [390,1280]){
+  const r=fullUI(`
+   await GameShelfAccess.openFamily();result.checks=[];
+   for(const theme of ['classic','light','dark','retro','neon','cartridge','cosmos','ion','rose','midnight','lattice','rain','storm','autumn']){
+    document.documentElement.dataset.theme=theme;await pause(10);
+    const hub=$('family-controls-dialog'),box=hub.getBoundingClientRect();result.checks.push({theme,surface:'family',inside:box.top>=0&&box.bottom<=innerHeight+1&&box.left>=0&&box.right<=innerWidth+1,overflow:hub.scrollWidth>hub.clientWidth+1});
+   }
+   $('family-controls-close').click();await pause(220);$('open-library-health').click();await pause(350);
+   const health=$('health-dialog');result.positions=[];health.close();await pause(200);
+   openModal(health);const first=health.getBoundingClientRect();result.positions.push(first.top+first.height/2);await pause(220);const last=health.getBoundingClientRect();result.positions.push(last.top+last.height/2);health.close();await pause(200);
+   $('view-logs').click();await pause();$('logs-filter-dropdown').querySelector('summary').click();await pause();
+   for(const theme of ['classic','light','dark','retro','neon','cartridge','cosmos','ion','rose','midnight','lattice','rain','storm','autumn']){
+    document.documentElement.dataset.theme=theme;const menu=document.querySelector('.gs-log-filter-options').getBoundingClientRect();result.checks.push({theme,surface:'logs',inside:menu.top>=0&&menu.bottom<=innerHeight+1&&menu.left>=0&&menu.right<=innerWidth+1,overflow:$('logs-dialog').scrollWidth>$('logs-dialog').clientWidth+1});
+   }
+  `,{width,withProfiles:true,configured:false,profilesEnabled:false,motion:1,live:true});
+  for(const x of r.checks){assert.equal(x.inside,true,JSON.stringify({width,x}));assert.equal(x.overflow,false,JSON.stringify({width,x}));}
+  assert.ok(Math.abs(r.positions[0]-r.positions[1])<12,JSON.stringify({width,positions:r.positions}));
+ }
 });

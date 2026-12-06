@@ -11,10 +11,12 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"maps"
 	"net"
 	"net/http"
 	"os"
 	"path/filepath"
+	"slices"
 	"sort"
 	"strings"
 	"sync"
@@ -100,7 +102,7 @@ var profileCacheSize int64
 
 const maxProfileData = 32 << 20
 
-func profilePath() string { return filepath.Join(settingsHome, ".family-profiles.json") }
+func profilePath() string { return filepath.Join(settingsHome, familyProfilesFilename) }
 func defaultProfileDB() *profileDatabase {
 	roles := map[string]familyRole{}
 	for _, item := range []struct{ ID, Name string }{{"child", "Child"}, {"adult", "Adult"}, {"administrator", "Guardian"}} {
@@ -108,31 +110,18 @@ func defaultProfileDB() *profileDatabase {
 		for action := range accessActions {
 			rules[action] = accessRule{Mode: "allow"}
 		}
-		if item.ID != "administrator" {
-			for _, action := range []string{"admin", "wipe", "restore", "storage"} {
-				rules[action] = accessRule{Mode: "pin"}
-			}
-		}
-		if item.ID == "child" {
-			for _, action := range []string{"settings", "advanced", "libraryManager", "sources", "storage", "refresh", "logging", "logs", "health", "healthView", "export", "restore", "wipe", "setup", "covers", "titles", "metadata", "admin"} {
+		switch item.ID {
+		case "child":
+			for _, action := range []string{"settings", "advanced", "libraryManager", "sources", "storage", "refresh", "logging", "logs", "health", "healthView", "export", "restore", "setup", "covers", "titles", "metadata", "admin"} {
 				rules[action] = accessRule{Mode: "disable", Hidden: true}
 			}
-		}
-		if item.ID == "adult" {
-			for _, action := range []string{"advanced", "libraryManager", "sources", "storage", "refresh", "logging", "health", "wipe", "restore", "setup", "covers", "metadata"} {
-				rules[action] = accessRule{Mode: "pin"}
-			}
-		}
-		roles[item.ID] = familyRole{ID: item.ID, Name: item.Name, Rules: rules}
-		role := roles[item.ID]
-		role.Template = item.ID
-		role.Rules["wipe"] = accessRule{Mode: "guardian"}
-		if item.ID == "adult" {
+		case "adult":
 			for _, action := range []string{"admin", "advanced", "libraryManager", "sources", "storage", "refresh", "logging", "logs", "health", "healthView", "export", "restore", "setup", "covers", "titles", "metadata"} {
-				role.Rules[action] = accessRule{Mode: "guardian"}
+				rules[action] = accessRule{Mode: "guardian"}
 			}
 		}
-		roles[item.ID] = role
+		rules["wipe"] = accessRule{Mode: "guardian"}
+		roles[item.ID] = familyRole{ID: item.ID, Name: item.Name, Template: item.ID, Rules: rules}
 	}
 	return &profileDatabase{Version: 1, SelectionVersion: 1, GroupDefaultsVersion: 1, Epoch: 1, Groups: defaultProfileGroups(), Roles: roles, Profiles: map[string]familyProfile{}}
 }
@@ -144,14 +133,54 @@ func defaultProfileGroups() map[string]familyGroup {
 		"g-children":  {ID: "g-children", Name: "Children", Roles: []string{"child"}, LibraryPolicy: "all"},
 	}
 }
+
 func cloneProfileDB(value *profileDatabase) *profileDatabase {
-	data, _ := json.Marshal(value)
-	var copy profileDatabase
-	json.Unmarshal(data, &copy)
-	if copy.Groups == nil {
-		copy.Groups = map[string]familyGroup{}
+	if value == nil {
+		return &profileDatabase{Groups: map[string]familyGroup{}}
 	}
-	return &copy
+	copyDB := *value
+	if value.Roles != nil {
+		copyDB.Roles = make(map[string]familyRole, len(value.Roles))
+		for id, role := range value.Roles {
+			role.Rules = maps.Clone(role.Rules)
+			copyDB.Roles[id] = role
+		}
+	}
+	copyDB.Groups = make(map[string]familyGroup, len(value.Groups))
+	for id, group := range value.Groups {
+		group.Roles = slices.Clone(group.Roles)
+		group.Libraries = slices.Clone(group.Libraries)
+		group.Rules = maps.Clone(group.Rules)
+		copyDB.Groups[id] = group
+	}
+	copyDB.GuardianNames = maps.Clone(value.GuardianNames)
+	if value.Profiles != nil {
+		copyDB.Profiles = make(map[string]familyProfile, len(value.Profiles))
+		for id, p := range value.Profiles {
+			if p.PINRequired != nil {
+				req := *p.PINRequired
+				p.PINRequired = &req
+			}
+			p.Roles = slices.Clone(p.Roles)
+			p.EffectiveRoles = slices.Clone(p.EffectiveRoles)
+			p.Groups = slices.Clone(p.Groups)
+			p.Libraries = slices.Clone(p.Libraries)
+			p.Games = slices.Clone(p.Games)
+			p.Preferences = maps.Clone(p.Preferences)
+			p.Favorites = maps.Clone(p.Favorites)
+			copyDB.Profiles[id] = p
+		}
+	}
+	return &copyDB
+}
+
+// Caller must hold profileMu.
+func resetProfileStateLocked() {
+	profileCache = nil
+	profileCacheHome = ""
+	profileSessions = map[string]profileSession{}
+	profileEdits = map[string]profileEditSession{}
+	profileAttempts = map[string]pinBudget{}
 }
 func readProfileDBLocked() (*profileDatabase, error) {
 	info, err := os.Stat(profilePath())
@@ -197,7 +226,7 @@ func saveProfileDBLocked(value *profileDatabase, invalidate bool) error {
 	if err != nil || len(data) > maxProfileData {
 		return errors.New("Family profiles exceed available document capacity")
 	}
-	if err := savePrivateJSON(profilePath(), value); err != nil {
+	if err := saveJSONFile(profilePath(), value, 0600); err != nil {
 		return errors.New("Could not save family profiles")
 	}
 	profileCache = nil
@@ -671,10 +700,6 @@ func handleProfiles(w http.ResponseWriter, r *http.Request) {
 				continue
 			}
 			profiles = append(profiles, map[string]any{"id": p.ID, "nickname": p.Nickname, "avatar": p.Avatar, "pinRequired": profileRequiresPIN(p), "roles": effectiveProfileRoles(db, p), "groups": p.Groups, "usesGuardianPIN": p.UsesGuardianPIN, "guardianID": p.GuardianID})
-		}
-		if guardianProfilePicker(db) {
-			p := standaloneGuardian()
-			profiles = append(profiles, map[string]any{"id": p.ID, "nickname": p.Nickname, "avatar": p.Avatar, "pinRequired": true, "roles": p.Roles, "standaloneGuardian": true})
 		}
 		sort.Slice(profiles, func(i, j int) bool { return profiles[i]["nickname"].(string) < profiles[j]["nickname"].(string) })
 		p, active := currentProfileLocked(r, db)

@@ -8,7 +8,6 @@ import (
 	"os"
 	"path/filepath"
 	"strconv"
-	"time"
 )
 
 // Destructive confirmations use a new, single-use PIN permit. Remembered
@@ -55,7 +54,6 @@ func wipeOwnedState(defaults serverSettings) error {
 		}
 		home.RemoveAll(stage)
 	}
-	names := []string{"server-settings.json", ".family-pin.json", ".family-profiles.json", ".network-key", "library-state.json", "network-index.json", "library-health.json", "covers", "network-covers"}
 	settingsMu.RLock()
 	pending := configuredSettings.DataDir
 	settingsMu.RUnlock()
@@ -69,7 +67,7 @@ func wipeOwnedState(defaults serverSettings) error {
 			rollback()
 			return errors.New("saved data must remain inside the GameShelf data home")
 		}
-		for _, name := range names {
+		for _, name := range ownedStateNames {
 			source := filepath.Join(relative, name)
 			if seen[source] {
 				continue
@@ -139,42 +137,13 @@ func performGameOver(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, err.Error(), 503)
 		return
 	}
-	profileCache = nil
-	profileCacheHome = ""
-	profileSessions = map[string]profileSession{}
-	profileEdits = map[string]profileEditSession{}
-	profileAttempts = map[string]pinBudget{}
-	accessMu.Lock()
-	accessSessions = map[string]*pinSession{}
-	accessBudgets = map[string]pinBudget{}
-	accessMu.Unlock()
-	rootDir = ""
-	rootDirs = nil
-	dataDir = settingsHome
-	setActiveSources(nil)
-	scanProgressMu.Lock()
-	connectionStates = make(map[string]connectionState)
-	scanBusy, scanMessage = false, ""
-	scanProgressMu.Unlock()
-	nfsVersions.Clear()
-	manualRefreshMu.Lock()
-	manualRefreshHome, manualRefreshLast, manualRefreshActive = settingsHome, time.Time{}, false
-	manualRefreshMu.Unlock()
-	cachedIDs = nil
-	cachedIDRoot = ""
-	cachedIDData = ""
-	gamesMu.Lock()
-	gamesMap = map[string]*gameEntry{}
-	lastIndexedAt = time.Time{}
-	gamesMu.Unlock()
-	healthMu.Lock()
-	healthData = healthArchive{Version: 1}
-	healthHome = ""
-	healthGeneration++
-	healthMu.Unlock()
-	applicationLogs.mu.Lock()
-	applicationLogs.data = nil
-	applicationLogs.mu.Unlock()
+	resetProfileStateLocked()
+	resetAccessRuntimeState()
+	resetLibraryRuntimeLocked(settingsHome)
+	resetNetworkRuntimeState()
+	resetManualRefreshState(settingsHome)
+	resetHealthState()
+	applicationLogs.Clear()
 	setupRequired.Store(true)
 	notifyRefreshSchedule()
 	notifyHealthSchedule()

@@ -104,7 +104,7 @@ func loadHealthLocked() {
 	}
 	healthHome = dataDir
 	healthData = healthArchive{Version: 1}
-	if file, err := os.Open(filepath.Join(dataDir, "library-health.json")); err == nil {
+	if file, err := os.Open(filepath.Join(dataDir, libraryHealthFilename)); err == nil {
 		contents, readErr := io.ReadAll(io.LimitReader(file, (2<<20)+1))
 		file.Close()
 		if readErr == nil {
@@ -125,6 +125,13 @@ func healthSnapshot() healthArchive {
 }
 func healthArchiveBytes() ([]byte, error) { return json.MarshalIndent(healthSnapshot(), "", "  ") }
 func resetHealthCache()                   { healthMu.Lock(); healthHome = ""; healthMu.Unlock(); notifyHealthSchedule() }
+func resetHealthState() {
+	healthMu.Lock()
+	healthData = healthArchive{Version: 1}
+	healthHome = ""
+	healthGeneration++
+	healthMu.Unlock()
+}
 func activeHealthSources() []libraryHealth {
 	roots := append([]string(nil), rootDirs...)
 	if len(roots) == 0 && rootDir != "" {
@@ -303,7 +310,7 @@ func runHealthCheck() {
 	}
 	saved := healthData
 	healthMu.Unlock()
-	if err := savePrivateJSON(filepath.Join(dataDir, "library-health.json"), saved); err != nil {
+	if err := saveJSONFile(filepath.Join(dataDir, libraryHealthFilename), saved, 0600); err != nil {
 		logEvent("errors", "Library health history could not be saved")
 	}
 	degraded, critical := 0, 0

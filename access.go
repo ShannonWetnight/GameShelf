@@ -163,7 +163,7 @@ var accessConfigMu sync.Mutex
 var accessSessions = map[string]*pinSession{}
 var accessBudgets = map[string]pinBudget{}
 
-func pinPath() string { return filepath.Join(settingsHome, ".family-pin.json") }
+func pinPath() string { return filepath.Join(settingsHome, familyPINFilename) }
 func validPIN(pin string) bool {
 	if len(pin) != 4 {
 		return false
@@ -234,29 +234,11 @@ func readPINRecord() (*pinRecord, error) {
 	}
 	return &record, nil
 }
-func savePrivateJSON(path string, value any) error {
-	data, err := json.MarshalIndent(value, "", "  ")
-	if err != nil {
-		return err
-	}
-	file, err := os.CreateTemp(filepath.Dir(path), ".private-*.tmp")
-	if err != nil {
-		return err
-	}
-	defer os.Remove(file.Name())
-	if err = file.Chmod(0600); err == nil {
-		_, err = file.Write(append(data, '\n'))
-	}
-	if err == nil {
-		err = file.Sync()
-	}
-	if closeErr := file.Close(); err == nil {
-		err = closeErr
-	}
-	if err != nil {
-		return err
-	}
-	return os.Rename(file.Name(), path)
+func resetAccessRuntimeState() {
+	accessMu.Lock()
+	accessSessions = map[string]*pinSession{}
+	accessBudgets = map[string]pinBudget{}
+	accessMu.Unlock()
 }
 func currentAccessPolicy() (*accessPolicy, bool, error) {
 	record, err := readPINRecord()
@@ -426,7 +408,7 @@ func checkAccess(w http.ResponseWriter, r *http.Request, actions []string) bool 
 	}
 	return true
 }
-func accessRequestActions(r *http.Request) []string {
+func accessRequestActions(r *http.Request, body []byte) []string {
 	path := r.URL.Path
 	switch {
 	case strings.HasPrefix(path, "/api/access"):
@@ -436,14 +418,11 @@ func accessRequestActions(r *http.Request) []string {
 	case path == "/api/server-settings/reset":
 		return resetAccessActions()
 	case path == "/api/server-settings" && r.Method == "PUT":
-		contents, err := io.ReadAll(io.LimitReader(r.Body, 524289))
-		r.Body.Close()
-		r.Body = io.NopCloser(bytes.NewReader(contents))
-		if err != nil || len(contents) > 524288 {
+		if len(body) == 0 || len(body) > 524288 {
 			return []string{"sources", "storage", "refresh", "logging", "health"}
 		}
 		var value serverSettings
-		if json.Unmarshal(contents, &value) != nil {
+		if json.Unmarshal(body, &value) != nil {
 			return nil
 		}
 		settingsMu.RLock()
@@ -527,23 +506,21 @@ func accessRequestActions(r *http.Request) []string {
 	case strings.HasPrefix(path, "/api/game-title/"):
 		return []string{"titles"}
 	case strings.HasPrefix(path, "/api/favorite/"):
-		contents, _ := io.ReadAll(io.LimitReader(r.Body, 4097))
-		r.Body.Close()
-		r.Body = io.NopCloser(bytes.NewReader(contents))
 		var value struct {
 			Favorite bool `json:"favorite"`
 		}
-		json.Unmarshal(contents, &value)
+		if len(body) <= 4096 {
+			json.Unmarshal(body, &value)
+		}
 		if value.Favorite {
 			return []string{"favoriteAdd"}
 		}
 		return []string{"favoriteRemove"}
 	case strings.HasPrefix(path, "/api/metadata-reset/"):
-		contents, _ := io.ReadAll(io.LimitReader(r.Body, 4097))
-		r.Body.Close()
-		r.Body = io.NopCloser(bytes.NewReader(contents))
 		var value metadataResetRequest
-		json.Unmarshal(contents, &value)
+		if len(body) <= 4096 {
+			json.Unmarshal(body, &value)
+		}
 		actions := []string{"metadata"}
 		if value.Title {
 			actions = append(actions, "titles")
@@ -558,11 +535,10 @@ func accessRequestActions(r *http.Request) []string {
 	case strings.HasPrefix(path, "/download") || strings.HasPrefix(path, "/api/game-file/"):
 		return []string{"downloads"}
 	case path == "/api/settings-events":
-		contents, _ := io.ReadAll(io.LimitReader(r.Body, 8193))
-		r.Body.Close()
-		r.Body = io.NopCloser(bytes.NewReader(contents))
 		var values map[string]string
-		json.Unmarshal(contents, &values)
+		if len(body) <= 8192 {
+			json.Unmarshal(body, &values)
+		}
 		actions := []string{}
 		for key := range values {
 			if action := preferenceActions[key]; action != "" {
@@ -579,8 +555,9 @@ func accessGate(next http.Handler) http.Handler {
 		// In particular, a valid first object followed by junk must never skip
 		// classification and then be accepted by a streaming decoder downstream.
 		path := r.URL.Path
-		jsonBody := r.Method != "GET" && r.Method != "HEAD" && (path == "/api/server-settings" || path == "/api/settings-events" || path == "/api/access" || path == "/api/access/unlock" || path == "/api/access/enter" || path == "/api/access/leave" || strings.HasPrefix(path, "/api/favorite/") || strings.HasPrefix(path, "/api/metadata-reset/"))
-		if jsonBody && r.Method != "DELETE" {
+		route, matched := lookupRoute(path)
+		var body []byte
+		if matched && route.jsonBody && r.Method != http.MethodGet && r.Method != http.MethodHead && r.Method != http.MethodDelete {
 			contents, err := io.ReadAll(io.LimitReader(r.Body, 524289))
 			r.Body.Close()
 			if err != nil || len(contents) > 524288 {
@@ -591,10 +568,11 @@ func accessGate(next http.Handler) http.Handler {
 				http.Error(w, "send one valid JSON document", 400)
 				return
 			}
+			body = contents
 			r.Body = io.NopCloser(bytes.NewReader(contents))
 		}
-		actions := accessRequestActions(r)
-		settingsOperation := r.URL.Path == "/api/server-settings" && r.Method == "PUT" || r.URL.Path == "/api/settings-events" && len(actions) > 0 || r.URL.Path == "/api/server-settings/reset" || r.URL.Path == "/api/library-backup" || r.URL.Path == "/api/library-restore" || r.URL.Path == "/api/logs" || strings.HasPrefix(r.URL.Path, "/api/health") || r.URL.Path == "/api/network-test" || r.URL.Path == "/api/library-folders" || r.URL.Path == "/api/setup/restart"
+		actions := accessRequestActions(r, body)
+		settingsOperation := matched && route.isSettingsOp(r, len(actions))
 		if len(actions) > 0 || settingsOperation {
 			policy, _, _ := currentAccessPolicy()
 			actions = accessDependencies(combinedAccessPolicy(r, policy), actions, settingsOperation)
@@ -971,14 +949,14 @@ func handleAccess(w http.ResponseWriter, r *http.Request) {
 	request.Policy.Rules["admin"] = admin
 	record.Rules = request.Policy.Rules
 	record.Remember = request.Policy.Remember
-	if err := savePrivateJSON(pinPath(), record); err != nil {
+	if err := saveJSONFile(pinPath(), record, 0600); err != nil {
 		http.Error(w, "Could not save family controls.", 503)
 		return
 	}
 	value.Access = &request.Policy
 	if err := saveServerSettings(value); err != nil {
 		if oldRecord != nil {
-			savePrivateJSON(pinPath(), oldRecord)
+			saveJSONFile(pinPath(), oldRecord, 0600)
 		} else {
 			os.Remove(pinPath())
 		}
