@@ -25,14 +25,16 @@ def overlay_harness(tooling, output, promote=None):
         promote = load_promote(tooling)
     copied = []
 
-    def copy_file(rel_posix):
-        if promote.is_promoted_path(rel_posix):
-            raise ValueError(f'Verification overlay must never overwrite promoted path: {rel_posix}')
-        src = tooling / rel_posix
-        dst = output / rel_posix
+    def copy_path(src, dst_rel):
+        if promote.is_promoted_path(dst_rel) or promote.is_retired_main_path(dst_rel):
+            raise ValueError(f'Verification overlay must never overwrite promoted path: {dst_rel}')
+        dst = output / dst_rel
         dst.parent.mkdir(parents=True, exist_ok=True)
         shutil.copy2(src, dst)
-        copied.append(rel_posix)
+        copied.append(dst_rel)
+
+    def copy_file(rel_posix):
+        copy_path(tooling / rel_posix, rel_posix)
 
     for dirname in OVERLAY_DIRS:
         base = tooling / dirname
@@ -48,8 +50,35 @@ def overlay_harness(tooling, output, promote=None):
 
     for rel_posix in OVERLAY_FILES:
         src = tooling / rel_posix
-        if src.is_file() and (output / Path(rel_posix).parent).is_dir():
+        if (output / Path(rel_posix).parent).is_dir():
+            if not src.is_file():
+                raise ValueError(f'Edge harness is missing required test file: {rel_posix}')
             copy_file(rel_posix)
+
+    backend_tests = sorted(p for p in (tooling / 'cmd/gameshelf').glob('*_test.go') if p.is_file())
+    if not backend_tests:
+        raise ValueError('Edge harness is missing backend Go tests in cmd/gameshelf.')
+
+    has_cmd_main = (output / 'cmd/gameshelf/main.go').is_file()
+    has_root_main = (output / 'main.go').is_file()
+    if has_cmd_main and has_root_main:
+        raise ValueError('Candidate has ambiguous package main layout: both cmd/gameshelf/main.go and main.go exist.')
+    if has_cmd_main:
+        if not (output / 'web/embed.go').is_file():
+            raise ValueError('Candidate cmd/gameshelf layout is missing web/embed.go.')
+        for src in backend_tests:
+            copy_path(src, f'cmd/gameshelf/{src.name}')
+        web_tests = sorted(p for p in (tooling / 'web').glob('*_test.go') if p.is_file())
+        if not web_tests:
+            raise ValueError('Edge harness is missing web embed tests in web/.')
+        for src in web_tests:
+            copy_path(src, f'web/{src.name}')
+    elif has_root_main:
+        # Preserve verification of older main commits that still keep package main at root.
+        for src in backend_tests:
+            copy_path(src, src.name)
+    else:
+        raise ValueError('Candidate is missing package main (expected cmd/gameshelf/main.go or main.go).')
 
     return copied
 

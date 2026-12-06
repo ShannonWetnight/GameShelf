@@ -1,0 +1,9 @@
+.git
+dist
+reports
+docs
+images
+scripts
+**/__pycache__
+**/*.pyc
+**/*_test.go

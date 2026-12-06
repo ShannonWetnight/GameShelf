@@ -21,22 +21,30 @@ class VerifyRunnerTests(unittest.TestCase):
         env.start()
         self.addCleanup(env.stop)
 
-    @unittest.skipUnless(os.name == 'posix', 'Go runner uses the CI POSIX shell')
-    def test_go_runner_rejects_missing_or_empty_backend_suite(self):
-        runner = Path(__file__).parents[1] / 'scripts/go-test.sh'
+    def test_verify_lane_uses_native_go_packages_and_guards_empty_suites(self):
+        lane_script = (Path(__file__).parents[1] / 'scripts/verify-lane.sh').read_text()
+        self.assertNotIn('scripts/go-test.sh', lane_script)
+        self.assertNotIn('tests/go', lane_script)
+        self.assertIn('cmd/gameshelf/main.go', lane_script)
+        self.assertIn('go list -f "{{len .TestGoFiles}}" "$APP_PKG"', lane_script)
+        self.assertIn('go list -f "{{len .TestGoFiles}}" ./web', lane_script)
+        self.assertIn('go vet ./...', lane_script)
+        self.assertIn('go test -v ./...', lane_script)
+
+    @unittest.skipUnless(os.name == 'posix', 'Verification lane uses the CI POSIX shell')
+    def test_unit_lane_rejects_missing_and_ambiguous_layouts_before_docker(self):
+        script = Path(__file__).parents[1] / 'scripts/verify-lane.sh'
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory)
-            scripts = root / 'scripts'
-            scripts.mkdir()
-            script = scripts / 'go-test.sh'
-            script.write_text(runner.read_text())
-            for state in ('missing', 'empty'):
-                if state == 'empty':
-                    (root / 'tests/go').mkdir(parents=True)
-                result = subprocess.run(['sh', str(script), 'test', './...'],
-                                        cwd=root, capture_output=True, text=True)
+            for state, message in [('missing', 'entrypoint is missing'), ('ambiguous', 'Ambiguous package main')]:
+                if state == 'ambiguous':
+                    (root / 'cmd/gameshelf').mkdir(parents=True)
+                    (root / 'cmd/gameshelf/main.go').write_text('package main\n')
+                    (root / 'main.go').write_text('package main\n')
+                result = subprocess.run(['bash', str(script), 'unit'], cwd=root, capture_output=True, text=True)
                 self.assertNotEqual(result.returncode, 0, state)
-                self.assertIn('Backend Go tests are ' + state, result.stderr)
+                self.assertIn(message, result.stderr)
+                self.assertNotIn('docker', result.stderr)
 
     def test_failed_lane_does_not_skip_other_gates_and_every_result_is_recorded(self):
         with tempfile.TemporaryDirectory() as directory:

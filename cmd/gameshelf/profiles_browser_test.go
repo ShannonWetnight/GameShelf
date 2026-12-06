@@ -6,6 +6,7 @@ import (
 	"net/http/httptest"
 	"os"
 	"os/exec"
+	"path/filepath"
 	"testing"
 	"time"
 )
@@ -64,17 +65,14 @@ func TestFamilyProfilesLiveBrowser(t *testing.T) {
 	mux.HandleFunc("/api/favorite/", handleFavorite)
 	mux.HandleFunc("/covers/", handleCover)
 	mux.HandleFunc("/download/", handleDownload)
-	sub, err := fs.Sub(webFS, "web")
-	if err != nil {
-		t.Fatal(err)
-	}
-	assets := http.FileServer(http.FS(sub))
+	webAssets := testWebFS(t)
+	assets := http.FileServer(http.FS(webAssets))
 	mux.Handle("/", http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		if r.URL.Path != "/" {
 			assets.ServeHTTP(w, r)
 			return
 		}
-		index, err := webFS.ReadFile("web/index.html")
+		index, err := fs.ReadFile(webAssets, "index.html")
 		if err != nil {
 			http.Error(w, err.Error(), 500)
 			return
@@ -88,10 +86,35 @@ func TestFamilyProfilesLiveBrowser(t *testing.T) {
 	}))
 	server := httptest.NewServer(setupGate(profileGate(accessGate(mux))))
 	defer server.Close()
-	command := exec.Command("node", "tests/profiles-live.cjs", server.URL)
+	script := resolveRepoFile(t, filepath.Join("tests", "profiles-live.cjs"))
+	command := exec.Command("node", script, server.URL)
 	output, err := command.CombinedOutput()
 	if err != nil {
 		t.Fatalf("live profiles: %v\n%s", err, output)
 	}
 	t.Log(string(output))
+}
+
+// resolveRepoFile finds a repository-relative helper whether tests run from the
+// module root (compiled test binary) or from a package subdirectory (`go test`).
+func resolveRepoFile(t *testing.T, rel string) string {
+	t.Helper()
+	if _, err := os.Stat(rel); err == nil {
+		return rel
+	}
+	dir, err := os.Getwd()
+	if err != nil {
+		t.Fatalf("getwd: %v", err)
+	}
+	for {
+		candidate := filepath.Join(dir, rel)
+		if _, err := os.Stat(candidate); err == nil {
+			return candidate
+		}
+		parent := filepath.Dir(dir)
+		if parent == dir {
+			t.Fatalf("unable to locate %s from working directory", rel)
+		}
+		dir = parent
+	}
 }

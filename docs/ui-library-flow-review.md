@@ -126,7 +126,7 @@ overflow rule was introduced to hide the mobile scrollbar.
 The broad UI polish roadmap item remains open. Next: live Library Manager/Health,
 history, logs, export/restore, and destructive confirmations; then profiles/PINs,
 photos and tour; finally accessibility, zoom/motion/contrast, and performance
-acceptance. The [roadmap](../ROADMAP.md) records that order.
+acceptance. The [roadmap](ROADMAP.md) records that order.
 
 This change targets Edge. Main promotion, stable release, public demo publication,
 and online-provider features are outside this pass. A source push does not itself

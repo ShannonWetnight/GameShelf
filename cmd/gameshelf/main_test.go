@@ -12,6 +12,7 @@ import (
 	"image/color"
 	"image/png"
 	"io"
+	"io/fs"
 	"net/http"
 	"net/http/httptest"
 	"net/url"
@@ -328,10 +329,7 @@ func TestUploadedCoverOverridesFolderArtAndIsBackedUp(t *testing.T) {
 	if err := refreshGames(); err != nil {
 		t.Fatal(err)
 	}
-	image, err := os.ReadFile("web/placeholder.png")
-	if err != nil {
-		t.Fatal(err)
-	}
+	image := readTestPlaceholder(t)
 	request := httptest.NewRequest(http.MethodPut, "/api/covers/alpha", bytes.NewReader(image))
 	request.Header.Set("Content-Type", "image/png")
 	w := httptest.NewRecorder()
@@ -575,10 +573,7 @@ func TestLibraryBackupRestoresMetadataAndArtwork(t *testing.T) {
 	for _, name := range []string{"Alpha", "Legacy Game"} {
 		writeGame(t, name)
 	}
-	image, err := os.ReadFile("web/placeholder.png")
-	if err != nil {
-		t.Fatal(err)
-	}
+	image := readTestPlaceholder(t)
 	if err := os.MkdirAll(filepath.Join(dataDir, "covers"), 0700); err != nil {
 		t.Fatal(err)
 	}
@@ -1428,12 +1423,51 @@ func TestMissingCoverUsesPlaceholder(t *testing.T) {
 	}
 	w := httptest.NewRecorder()
 	handleCover(w, httptest.NewRequest(http.MethodGet, "/covers/alpha", nil))
-	image, err := webFS.ReadFile("web/placeholder.png")
+	image := readTestPlaceholder(t)
+	if w.Code != http.StatusOK || !bytes.Equal(image, w.Body.Bytes()) {
+		t.Fatalf("placeholder = %d", w.Code)
+	}
+}
+
+func testWebFS(t *testing.T) fs.FS {
+	t.Helper()
+	if _, err := fs.Stat(webFS, "index.html"); err == nil {
+		return webFS
+	}
+	sub, err := fs.Sub(webFS, "web")
 	if err != nil {
 		t.Fatal(err)
 	}
-	if w.Code != http.StatusOK || !bytes.Equal(image, w.Body.Bytes()) {
-		t.Fatalf("placeholder = %d", w.Code)
+	return sub
+}
+
+func readTestPlaceholder(t *testing.T) []byte {
+	t.Helper()
+	image, err := fs.ReadFile(testWebFS(t), "placeholder.png")
+	if err != nil {
+		t.Fatal(err)
+	}
+	return image
+}
+
+func TestFrontendAssetsServeStaticFilesAndNeverExposeGoSources(t *testing.T) {
+	handler := frontendAssets(http.FileServer(http.FS(testWebFS(t))))
+	for _, tc := range []struct {
+		path string
+		want int
+	}{
+		{"/", http.StatusOK},
+		{"/app.js", http.StatusOK},
+		{"/placeholder.png", http.StatusOK},
+		{"/profile-avatars/cosmic-fox.webp", http.StatusOK},
+		{"/embed.go", http.StatusNotFound},
+		{"/embed_test.go", http.StatusNotFound},
+	} {
+		w := httptest.NewRecorder()
+		handler.ServeHTTP(w, httptest.NewRequest(http.MethodGet, tc.path, nil))
+		if w.Code != tc.want {
+			t.Errorf("GET %s: got %d, want %d", tc.path, w.Code, tc.want)
+		}
 	}
 }
 

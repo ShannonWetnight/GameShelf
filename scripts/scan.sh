@@ -27,7 +27,7 @@ blocked = False
 with open(os.environ['GITHUB_STEP_SUMMARY'], 'a') as summary:
     for target in os.environ['SCAN_TARGETS'].split():
         data = json.loads(pathlib.Path(f'reports/{target}.json').read_text())
-        if pathlib.Path('network.go').exists():
+        if any(pathlib.Path(p).exists() for p in ('cmd/gameshelf/network.go', 'network.go', 'connectors/rclone/go.mod')):
             assert any(result.get('Type') == 'gobinary' and result.get('Target', '').endswith('/rclone')
                        for result in data.get('Results', [])), 'rclone embedded dependencies were not scanned'
         counts = collections.Counter(v['Severity'] for result in data.get('Results', [])
