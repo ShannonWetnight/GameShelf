@@ -26,11 +26,33 @@ const assert=require('node:assert/strict'),{spawn}=require('node:child_process')
   await evaluate("document.querySelector('.gs-favorite-star').click()");await waitFor("gamesCache[0].favorite===true&&document.querySelector('#favorite-order-dialog').open");
   await evaluate("document.querySelector('#favorite-order-keep').click()");await waitFor("!document.querySelector('#favorite-order-dialog').open");
   assert.equal(await evaluate("favoritesFirst"),false,'first favorite changed ordering without consent');
-  await evaluate("document.querySelector('#profile-switcher').click()");await waitFor("document.querySelector('#profile-picker').open");
+  await evaluate("document.querySelector('#profile-switcher').click()");await waitFor("document.querySelector('#profile-self-dialog').open&&!document.querySelector('#profile-picker').open");
+  assert.equal(await evaluate("document.querySelector('#profile-self-title').textContent"),'Personal Preferences');
+  assert.equal(await evaluate("document.querySelector('#profile-self-identity').hidden"),false,'personal preferences identity hidden');
+  assert.equal(await evaluate("document.querySelector('#profile-self-pin-section').hidden"),false,'configured PIN section hidden');
+  assert.equal(await evaluate("document.querySelector('#profile-self-dialog').querySelectorAll('select').length"),1,'unexpected extra selects in personal preferences');
+  // Update name, photo, and theme atomically via active session without PIN prompt.
+  await evaluate("document.querySelector('#profile-self-photo').click()");await waitFor("document.querySelector('#avatar-dialog').open");
+  await waitFor("document.querySelector('[data-avatar=\"builtin:star-pilot\"] img').naturalWidth===256");
+  await evaluate("document.querySelector('[data-avatar=\"builtin:star-pilot\"]').click()");
+  await waitFor("!document.querySelector('#avatar-select').disabled");
+  await evaluate("document.querySelector('#avatar-select').click()");
+  await waitFor("!document.querySelector('#avatar-dialog').open&&document.querySelector('#profile-self-image').src.includes('star-pilot')");
+  await evaluate("document.querySelector('#profile-self-name').value='Jamie Personal';document.querySelector('#profile-self-theme').value='rose';document.querySelector('#profile-self-theme').dispatchEvent(new Event('change'));document.querySelector('#profile-self-save').click()");
+  await waitFor("!document.querySelector('#profile-self-dialog').open&&document.documentElement.dataset.theme==='rose'");
+  assert.equal(await evaluate("fetch('/api/profiles').then(r=>r.json()).then(r=>r.active.nickname+'|'+r.active.avatar+'|'+(r.active.preferences?.theme||''))"),'Jamie Personal|builtin:star-pilot|rose');
+  assert.equal(await evaluate("document.querySelector('#profile-switcher img')?.src.includes('star-pilot')"),true,'header avatar did not update');
+  // Wrong current PIN on PIN change is rejected (401) and preserves drafts.
+  await evaluate("document.querySelector('#profile-switcher').click()");await waitFor("document.querySelector('#profile-self-dialog').open");
+  await evaluate("document.querySelector('#profile-self-name').value='Jamie Draft';document.querySelector('#profile-self-current-pin').value='0000';document.querySelector('#profile-self-pin').value='1357';document.querySelector('#profile-self-confirm').value='1357';document.querySelector('#profile-self-save').click()");
+  await waitFor("document.querySelector('#notification-banner').classList.contains('gs-notification-error')&&!document.querySelector('#profile-self-save').disabled");
+  assert.equal(await evaluate("document.querySelector('#profile-self-dialog').open&&document.querySelector('#profile-self-name').value==='Jamie Draft'"),true,'failed PIN reauth lost personal preferences draft');
+  assert.equal(await evaluate("fetch('/api/profiles').then(r=>r.json()).then(r=>r.active.nickname)"),'Jamie Personal','failed PIN reauth leaked nickname write');
+  assert.equal(await evaluate("fetch('/api/profiles/self',{method:'PUT',headers:{'Content-Type':'application/json'},body:JSON.stringify({nickname:'Jamie Personal',newPIN:'1357',confirmPIN:'1357'})}).then(r=>r.status)"),401,'PIN change without current PIN was allowed');
+  // Explicit Switch Profile button opens Whose shelf? without edit controls.
+  await evaluate("document.querySelector('#profile-self-switch').click()");await waitFor("document.querySelector('#profile-picker').open&&!document.querySelector('#profile-self-dialog').open");
   assert.equal(await evaluate("document.querySelectorAll('#profile-picker .gs-profile-edit-dots, #profile-picker [aria-label*=\"Edit\"]').length"),0,'selector exposed profile edit controls');
   assert.equal(await evaluate("fetch('/api/profiles/self/open',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({id:'other-profile',pin:''})}).then(r=>r.status)"),403,'cross-profile self edit open was allowed');
-  assert.equal(await evaluate("fetch('/api/profiles').then(r=>r.json()).then(async s=>{const open=await fetch('/api/profiles/self/open',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({id:s.active.id,pin:'2468'})});if(open.status!==200)return open.status;const put=await fetch('/api/profiles/self',{method:'PUT',headers:{'Content-Type':'application/json'},body:JSON.stringify({nickname:'Jamie Personal',avatar:s.active.avatar||'',clearAvatar:false,newPIN:'',confirmPIN:''})});return put.status;})"),200,'active profile self edit failed');
-  assert.equal(await evaluate("fetch('/api/profiles').then(r=>r.json()).then(r=>r.active.nickname)"),'Jamie Personal');
   assert.equal(await evaluate("document.querySelector('#family-dialog').open"),false,'personal editor opened shared controls');
   await evaluate("document.querySelector('#profile-guardian').click()");await waitFor("document.querySelector('#pin-dialog').open");
   assert.equal(await evaluate("document.querySelector('#pin-title').textContent"),'PIN Required');

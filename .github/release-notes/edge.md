@@ -17,6 +17,7 @@
 
 ## Changes
 
+- Clicking the active profile avatar opens brief Personal Preferences (nickname, photo, theme, and current-PIN-verified PIN change when configured) with a separate Switch Profile action.
 - Guardian PIN values may match. Changing a Guardian PIN requires that selected Guardian's current PIN; shared approvals with matching values do not impersonate either Guardian.
 - Groups can customize the same permissions as roles while retaining existing role inheritance by default. Shared Family Controls and individual content limits still apply.
 - Guardian removal can delete its named linked profile. Removing the last Guardian confirms deactivation, restores home defaults, and preserves libraries and other profiles. Disabling Family Profiles restores shared-shelf access.
@@ -43,6 +44,7 @@
 
 ## Fixed
 
+- Profile Manager edit and delete controls now keep high contrast over bright, dark, and detailed photos on desktop, clear squircle corner clipping, and provide unobstructed 44x44 footer actions on narrow/touch screens.
 - Active profile photos replace the generic icon cleanly, recover to one fallback on failure, and share consistent squircle corners across profile screens.
 - Guardian removal uses the correct close icon, and group resets identify the correct operation.
 - Protected browser requests retain their headers and body when retried after PIN approval.

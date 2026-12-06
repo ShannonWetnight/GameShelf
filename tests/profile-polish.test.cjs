@@ -207,11 +207,11 @@ test('header profile switcher hides the fallback SVG when a photo is shown, reco
   tile.querySelector('img').dispatchEvent(new Event('error'));
   result.pickerFallback={imgs:tile.querySelectorAll('img').length,placeholders:tile.querySelectorAll('.gs-profile-placeholder').length};
  `,{withProfiles:true,configured:false,live:true});
- assert.equal(r.builtin.imgs,1);assert.match(r.builtin.imgSrc,/pixel-robot\.webp/);assert.equal(r.builtin.svgDisplay,'none');assert.equal(r.builtin.svgHiddenAttr,true);assert.equal(r.builtin.svgWidth,0);assert.equal(r.builtin.hasPhoto,true);assert.equal(r.builtin.label,'Family profile');assert.equal(r.builtin.tooltip,'Switch Profile · Jamie');assert.ok(r.builtin.w>=40&&r.builtin.h>=40);
- assert.equal(r.uploadedAfterStaleError.imgs,1);assert.ok(r.uploadedAfterStaleError.imgSrc.startsWith('data:image/jpeg;base64,'));assert.equal(r.uploadedAfterStaleError.svgDisplay,'none');assert.equal(r.uploadedAfterStaleError.hasPhoto,true);assert.equal(r.uploadedAfterStaleError.tooltip,'Switch Profile · Sam');
+ assert.equal(r.builtin.imgs,1);assert.match(r.builtin.imgSrc,/pixel-robot\.webp/);assert.equal(r.builtin.svgDisplay,'none');assert.equal(r.builtin.svgHiddenAttr,true);assert.equal(r.builtin.svgWidth,0);assert.equal(r.builtin.hasPhoto,true);assert.equal(r.builtin.label,'Personal Preferences · Jamie');assert.equal(r.builtin.tooltip,'Personal Preferences · Jamie');assert.ok(r.builtin.w>=40&&r.builtin.h>=40);
+ assert.equal(r.uploadedAfterStaleError.imgs,1);assert.ok(r.uploadedAfterStaleError.imgSrc.startsWith('data:image/jpeg;base64,'));assert.equal(r.uploadedAfterStaleError.svgDisplay,'none');assert.equal(r.uploadedAfterStaleError.hasPhoto,true);assert.equal(r.uploadedAfterStaleError.tooltip,'Personal Preferences · Sam');
  assert.equal(r.afterActiveError.imgs,0);assert.notEqual(r.afterActiveError.svgDisplay,'none');assert.equal(r.afterActiveError.svgHiddenAttr,false);assert.ok(r.afterActiveError.svgWidth>0);assert.equal(r.afterActiveError.hasPhoto,false);
- assert.equal(r.noPhoto.imgs,0);assert.notEqual(r.noPhoto.svgDisplay,'none');assert.equal(r.noPhoto.hasPhoto,false);assert.equal(r.noPhoto.tooltip,'Switch Profile · Alex');
- assert.equal(r.signedOut.imgs,0);assert.notEqual(r.signedOut.svgDisplay,'none');assert.equal(r.signedOut.tooltip,'Family profile');
+ assert.equal(r.noPhoto.imgs,0);assert.notEqual(r.noPhoto.svgDisplay,'none');assert.equal(r.noPhoto.hasPhoto,false);assert.equal(r.noPhoto.tooltip,'Personal Preferences · Alex');
+ assert.equal(r.signedOut.imgs,0);assert.notEqual(r.signedOut.svgDisplay,'none');assert.equal(r.signedOut.label,'Family profile');assert.equal(r.signedOut.tooltip,'Family profile');
  assert.deepEqual(r.pickerFallback,{imgs:0,placeholders:1});
 });
 
@@ -220,15 +220,6 @@ test('all profile photo surfaces share consistent G2 squircle corners across pal
  assert.match(css,/--profile-photo-radius:\s*20%/);
  assert.match(css,/@supports\s*\(corner-shape:\s*squircle\)/);
  const r=fullUI(`
-  let forceSelfChange=false;
-  const origFetch=window.fetch;
-  window.fetch=async(input,opts)=>{
-   const u=typeof input==='string'?input:input?.url||'';
-   if(u==='/api/profiles/self/open')return new Response(JSON.stringify({ok:true}),{status:200,headers:{'Content-Type':'application/json'}});
-   if(u==='/api/profiles/login'&&forceSelfChange)return new Response(JSON.stringify({changeRequired:true,id:'jamie'}),{status:200,headers:{'Content-Type':'application/json'}});
-   if(u==='/api/profiles/self')return new Response(JSON.stringify({profile:profileState.profiles[1],changeOnly:true}),{status:200,headers:{'Content-Type':'application/json'}});
-   return origFetch(input,opts);
-  };
   const c=document.createElement('canvas');c.width=128;c.height=128;c.getContext('2d').fillRect(0,0,128,128);
   const uploaded=c.toDataURL('image/jpeg',.88);
   profileState.enabled=true;
@@ -251,28 +242,27 @@ test('all profile photo surfaces share consistent G2 squircle corners across pal
    result.paletteChecks.push({theme,...shape($('profile-switcher').querySelector('img'))});
   }
   document.documentElement.dataset.theme='classic';
-  window.forceProfileNeeded=true;
-  await GameShelfProfiles.initialize(true);await pause(80);
-  const pickerTile=$('profile-picker-list').querySelector('.gs-profile-tile');
-  result.surfaces={
-   header:shape($('profile-switcher').querySelector('img')),
-   pickerTile:shape(pickerTile),
-   pickerImg:shape(pickerTile.querySelector('img'))
-  };
-  // The selector only selects; initialize the self editor through PIN recovery.
-  // Its hidden identity controls retain their shared geometry contract here.
-  forceSelfChange=true;
-  $('profile-picker-list').querySelectorAll('.gs-profile-tile')[1].click();await pause(260);
+  result.surfaces={header:shape($('profile-switcher').querySelector('img'))};
+  // Open visible authorized Personal Preferences directly from the header avatar.
+  $('profile-switcher').click();await pause(120);
+  const selfPhotoRect=$('profile-self-photo').getBoundingClientRect();
+  const selfImgRect=$('profile-self-image').getBoundingClientRect();
+  result.selfVisible=$('profile-self-dialog').open&&!$('profile-self-identity').hidden&&selfPhotoRect.width>=80&&selfPhotoRect.height>=80&&selfImgRect.width>=80&&selfImgRect.height>=80;
   result.surfaces.selfPhoto=shape($('profile-self-photo'));
   result.surfaces.selfImg=shape($('profile-self-image'));
   result.selfLabel=$('profile-self-photo').getAttribute('aria-label');
-  $('profile-self-close').click();$('profile-picker').close();
+  // Transition to Whose shelf? via explicit Switch Profile button.
+  $('profile-self-switch').click();await pause(140);
+  const pickerTile=$('profile-picker-list').querySelector('.gs-profile-tile');
+  result.surfaces.pickerTile=shape(pickerTile);
+  result.surfaces.pickerImg=shape(pickerTile.querySelector('img'));
+  $('profile-picker').close();
   await GameShelfProfiles.open();await pause(80);
   const mgrCard=$('profiles-list').querySelector('.gs-profile-entry');
   const mgrRect=mgrCard.getBoundingClientRect();
   result.surfaces.managerCard=shape(mgrCard);
   result.surfaces.managerImg=shape(mgrCard.querySelector('img'));
-  result.managerActionsInside=[...mgrCard.querySelectorAll('.gs-profile-row-actions button')].every(b=>{const br=b.getBoundingClientRect();return br.width>=30&&br.height>=30&&br.left>=mgrRect.left-1&&br.right<=mgrRect.right+1&&br.top>=mgrRect.top-1&&br.bottom<=mgrRect.bottom+1;});
+  result.managerActionsInside=[...mgrCard.querySelectorAll('.gs-profile-row-actions button')].every(b=>{const br=b.getBoundingClientRect();return br.width>=36&&br.height>=36&&br.left>=mgrRect.left-1&&br.right<=mgrRect.right+1&&br.top>=mgrRect.top-1&&br.bottom<=mgrRect.bottom+1;});
   $('profiles-pin').click();await pause(80);
   const gCard=$('guardians-profiles').querySelector('.gs-guardian-profile');
   result.surfaces.guardianCard=shape(gCard);
@@ -305,8 +295,234 @@ test('all profile photo surfaces share consistent G2 squircle corners across pal
  const expectedCorner=r.supportsSquircle?'superellipse(2)':'round';
  assert.equal(r.paletteChecks.length,14);
  for(const item of r.paletteChecks){assert.equal(item.radius,expectedRadius,JSON.stringify(item));assert.equal(item.corner,expectedCorner,JSON.stringify(item));assert.equal(item.fit,'cover',JSON.stringify(item));}
+ assert.equal(r.selfVisible,true);
  for(const [name,s] of Object.entries(r.surfaces)){assert.equal(s.radius,expectedRadius,name+': '+JSON.stringify(s));assert.equal(s.corner,expectedCorner,name+': '+JSON.stringify(s));if(s.fit!=='n/a')assert.equal(s.fit,'cover',name+': '+JSON.stringify(s));}
  assert.equal(r.selfLabel,'Change profile photo');
  assert.equal(r.managerActionsInside,true);
  assert.equal(r.unsavedDataURL,true);
+});
+
+test('active avatar opens Personal Preferences with theme preview, draft safety, Switch Profile, and PIN gating',()=>{
+ const r=fullUI(`
+  profileState.enabled=true;
+  profileState.profiles=[
+   {id:'jamie',nickname:'Jamie',roles:['child'],pinRequired:true,hasSavedPIN:true,avatar:'builtin:pixel-robot',preferences:{theme:'classic',view:'list'}},
+   {id:'open',nickname:'Open Kid',roles:['child'],pinRequired:false,hasSavedPIN:false,avatar:'builtin:star-pilot',preferences:{theme:'classic'}}
+  ];
+  sessionStorage.setItem('gameshelf:profile-context','jamie');
+  localStorage.setItem('gameshelf:active-profile','jamie');
+  localStorage.setItem('gameshelf:theme','classic');
+  localStorage.setItem('gameshelf:view','list');
+  profileState.active=profileState.profiles[0];
+  await GameShelfProfiles.initialize(true);await pause(60);
+  $('profile-switcher').click();await pause(120);
+  const dlg=$('profile-self-dialog');
+  result.open=dlg.open&&!$('profile-picker').open;
+  result.title=$('profile-self-title').textContent;
+  result.pinVisible=!$('profile-self-pin-section').hidden&&!$('profile-self-current-field').hidden;
+  result.noAdminControls=dlg.querySelectorAll('#profiles-enabled,#profile-role-choices,#profile-group-choices,#family-rules,[data-role]').length===0&&dlg.querySelectorAll('select').length===1;
+  result.initialName=$('profile-self-name').value;
+  result.initialTheme=$('profile-self-theme').value;
+  // Preview theme, change nickname, fail validation on empty nickname -> preserves dialog open.
+  $('profile-self-theme').value='rose';$('profile-self-theme').dispatchEvent(new Event('change'));await pause(60);
+  result.previewTheme=document.documentElement.dataset.theme;
+  $('profile-self-name').value='   ';$('profile-self-save').click();await pause(40);
+  result.emptyNameKeptOpen=dlg.open&&$('profile-self-theme').value==='rose';
+  // Fail PIN reauth (wrong current PIN) -> server 401 preserves drafts.
+  $('profile-self-name').value='Jamie Draft';
+  $('profile-self-current-pin').value='0000';$('profile-self-pin').value='1357';$('profile-self-confirm').value='1357';
+  $('profile-self-save').click();await pause(100);
+  result.wrongPINKeepsDraft=dlg.open&&$('profile-self-name').value==='Jamie Draft'&&$('profile-self-theme').value==='rose';
+  // Cancel restores theme preview and clears PIN fields.
+  $('profile-self-cancel').click();await pause(80);
+  result.afterCancelClosed=!dlg.open;
+  result.restoredTheme=document.documentElement.dataset.theme;
+  result.pinsCleared=$('profile-self-current-pin').value===''&&$('profile-self-pin').value===''&&$('profile-self-confirm').value==='';
+  // Duplicate save prevention + successful atomic save without PIN prompt.
+  $('profile-switcher').click();await pause(100);
+  let putCalls=0,resolveDelayed=null;
+  const baseFetch=window.fetch;
+  window.fetch=async(input,opts)=>{
+   const u=typeof input==='string'?input:input?.url||'';
+   if(u==='/api/profiles/self'&&opts?.method==='PUT'){
+    putCalls++;
+    await new Promise(resolve=>resolveDelayed=resolve);
+   }
+   return baseFetch(input,opts);
+  };
+  $('profile-self-name').value='Jamie Saved';
+  $('profile-self-theme').value='cosmos';$('profile-self-theme').dispatchEvent(new Event('change'));
+  $('profile-self-save').click();
+  $('profile-self-save').click();
+  await pause(40);
+  result.busyPreventedDup=putCalls===1&&$('profile-self-save').disabled&&$('profile-self-switch').disabled;
+  resolveDelayed();await pause(120);
+  window.fetch=baseFetch;
+  result.savedClosed=!dlg.open;
+  result.savedTheme=document.documentElement.dataset.theme;
+  result.savedStorage=localStorage.getItem('gameshelf:theme');
+  result.savedTooltip=$('profile-switcher').dataset.tooltip;
+  // Late GET response after cancellation must not reopen cancelled panel.
+  let resolveSlowGet=null;
+  window.fetch=async(input,opts)=>{
+   const u=typeof input==='string'?input:input?.url||'';
+   if(u==='/api/profiles/self'&&(!opts||!opts.method||opts.method==='GET')){
+    await new Promise(resolve=>resolveSlowGet=resolve);
+   }
+   return baseFetch(input,opts);
+  };
+  $('profile-switcher').click();await pause(40);
+  $('profile-self-cancel').click();await pause(20);
+  resolveSlowGet?.();await pause(80);
+  window.fetch=baseFetch;
+  result.lateResponseIgnored=!dlg.open;
+  // Switch Profile button restores preview, closes preferences, opens Whose shelf?, and returns focus on close.
+  $('profile-switcher').click();await pause(100);
+  $('profile-self-theme').value='neon';$('profile-self-theme').dispatchEvent(new Event('change'));await pause(40);
+  $('profile-self-switch').click();await pause(140);
+  result.switchedToPicker=!dlg.open&&$('profile-picker').open&&document.documentElement.dataset.theme==='cosmos';
+  $('profile-picker-close').click();await pause(60);
+  result.focusReturned=document.activeElement?.id==='profile-switcher';
+  // Unprotected profile hides PIN section cleanly.
+  sessionStorage.setItem('gameshelf:profile-context','open');
+  localStorage.setItem('gameshelf:active-profile','open');
+  localStorage.setItem('gameshelf:theme','classic');
+  profileState.active=profileState.profiles[1];
+  await GameShelfProfiles.initialize(true);await pause(60);
+  $('profile-switcher').click();await pause(100);
+  result.unprotectedPinHidden=$('profile-self-pin-section').hidden&&!$('profile-self-switch').hidden;
+ `,{withProfiles:true,configured:false,live:true});
+ assert.equal(r.open,true);assert.equal(r.title,'Personal Preferences');assert.equal(r.pinVisible,true);assert.equal(r.noAdminControls,true);assert.equal(r.initialName,'Jamie');assert.equal(r.initialTheme,'classic');
+ assert.equal(r.previewTheme,'rose');assert.equal(r.emptyNameKeptOpen,true);assert.equal(r.wrongPINKeepsDraft,true);assert.equal(r.afterCancelClosed,true);assert.equal(r.restoredTheme,'classic');assert.equal(r.pinsCleared,true);
+ assert.equal(r.busyPreventedDup,true);assert.equal(r.savedClosed,true);assert.equal(r.savedTheme,'cosmos');assert.equal(r.savedStorage,'cosmos');assert.equal(r.savedTooltip,'Personal Preferences · Jamie Saved');
+ assert.equal(r.lateResponseIgnored,true);assert.equal(r.switchedToPicker,true);assert.equal(r.focusReturned,true);assert.equal(r.unprotectedPinHidden,true);
+});
+
+test('Personal Preferences obtains theme approval before preview and preserves the choice on cancellation',()=>{
+ const r=fullUI(`
+  profileState.profiles=[{id:'jamie',nickname:'Jamie',roles:['child'],pinRequired:false,preferences:{theme:'classic'}}];
+  profileState.active=profileState.profiles[0];
+  sessionStorage.setItem('gameshelf:profile-context','jamie');localStorage.setItem('gameshelf:active-profile','jamie');localStorage.setItem('gameshelf:theme','classic');
+  await GameShelfProfiles.initialize(true);await GameShelfAccess.refresh();
+  $('profile-switcher').click();await pause(100);
+  $('profile-self-theme').value='rose';$('profile-self-theme').dispatchEvent(new Event('change'));await pause(80);
+  result.prompt=$('pin-dialog').open;result.before=document.documentElement.dataset.theme;
+  $('pin-cancel').click();await pause(80);
+  result.cancelChoice=$('profile-self-theme').value;result.cancelTheme=document.documentElement.dataset.theme;
+  $('profile-self-theme').value='rose';$('profile-self-theme').dispatchEvent(new Event('change'));await pause(80);
+  $('pin-entry').value='7392';$('pin-form').requestSubmit();await pause(120);
+  result.approvedTheme=document.documentElement.dataset.theme;
+  $('profile-self-cancel').click();await pause(80);result.restored=document.documentElement.dataset.theme;
+ `,{withProfiles:true,rules:{theme:{mode:'pin'}},live:true});
+ assert.equal(r.prompt,true);assert.equal(r.before,'classic');assert.equal(r.cancelChoice,'classic');assert.equal(r.cancelTheme,'classic');assert.equal(r.approvedTheme,'rose');assert.equal(r.restored,'classic');
+});
+test('Personal Preferences stays compact and overflow-free at 320px, 390px, and 1280px across all 14 palettes',()=>{
+ for(const [width,height] of [[320,640],[390,844],[1280,900]]){
+  const r=fullUI(`
+   profileState.enabled=true;
+   profileState.profiles=[{id:'pat',nickname:'Pat Guardian',roles:['administrator'],usesGuardianPIN:true,guardianID:'guardian-1',pinRequired:true,hasSavedPIN:true,avatar:'builtin:ember-knight',preferences:{theme:'classic'}}];
+   sessionStorage.setItem('gameshelf:profile-context','pat');
+   localStorage.setItem('gameshelf:active-profile','pat');
+   localStorage.setItem('gameshelf:theme','classic');
+   profileState.active=profileState.profiles[0];
+   await GameShelfProfiles.initialize(true);await pause(60);
+   $('profile-switcher').click();await pause(100);
+   const dlg=$('profile-self-dialog'),themes=[...$('theme-select').options].map(o=>o.value).filter(t=>!['system','random'].includes(t));
+   result.guardianLegend=$('profile-self-pin-legend').textContent;
+   result.guardianCurrentLabel=$('profile-self-current-label').textContent;
+   result.palettes=[];
+   for(const theme of themes){
+    document.documentElement.dataset.theme=theme;
+    const rect=dlg.getBoundingClientRect(),sw=$('profile-self-switch').getBoundingClientRect(),save=$('profile-self-save').getBoundingClientRect(),cancel=$('profile-self-cancel').getBoundingClientRect();
+    result.palettes.push({
+     theme,
+     overflowX:dlg.scrollWidth-dlg.clientWidth,
+     insideViewport:rect.left>=0&&rect.right<=innerWidth+1&&rect.bottom<=innerHeight+1,
+     switchMin:Math.min(sw.width,sw.height),
+     cancelMin:Math.min(cancel.width,cancel.height),
+     saveMin:Math.min(save.width,save.height)
+    });
+   }
+  `,{withProfiles:true,configured:false,width,height,live:true});
+  assert.equal(r.guardianLegend,'Change Guardian PIN');
+  assert.equal(r.guardianCurrentLabel,'Current Guardian PIN');
+  assert.equal(r.palettes.length,14);
+  for(const item of r.palettes){
+   assert.ok(item.overflowX<=1,JSON.stringify({width,item}));
+   assert.equal(item.insideViewport,true,JSON.stringify({width,item}));
+   if(width<=680){
+    assert.ok(item.switchMin>=44&&item.cancelMin>=44&&item.saveMin>=44,JSON.stringify({width,item}));
+   }
+  }
+ }
+});
+
+test('Profile Manager edit/delete controls stay readable, hit-testable against squircle clipping, and >=44x44 on narrow viewports across all 14 palettes',()=>{
+ for(const [width,height] of [[320,700],[390,844],[768,1000],[1280,1000]]){
+  const r=fullUI(`
+   const mkSolid=color=>{const c=document.createElement('canvas');c.width=128;c.height=128;const x=c.getContext('2d');x.fillStyle=color;x.fillRect(0,0,128,128);return c.toDataURL('image/jpeg',.95);};
+   const whitePhoto=mkSolid('#ffffff'),blackPhoto=mkSolid('#000000');
+   profileState.enabled=true;
+   profileState.guardians=[{id:'guardian-1',name:'Pat'}];
+   accessState.guardians=profileState.guardians;
+   profileState.profiles=[
+    {id:'white',nickname:'Bright Photo',roles:['child'],pinRequired:false,avatar:whitePhoto},
+    {id:'black',nickname:'Dark Photo',roles:['adult'],pinRequired:true,avatar:blackPhoto},
+    {id:'guard',nickname:'Pat Guardian',roles:['administrator'],usesGuardianPIN:true,guardianID:'guardian-1',pinRequired:true,avatar:'builtin:ember-knight'}
+   ];
+   await GameShelfProfiles.open();await pause(100);
+   const list=$('profiles-list'),cards=[...list.querySelectorAll('.gs-profile-entry')];
+   const themes=[...$('theme-select').options].map(o=>o.value).filter(t=>!['system','random'].includes(t));
+   const parseRGBA=str=>{const m=str.match(/rgba?\\((\\d+),\\s*(\\d+),\\s*(\\d+)(?:,\\s*([\\d.]+))?\\)/);return m?[+m[1],+m[2],+m[3],m[4]===undefined?1:+m[4]]:[0,0,0,0];};
+   const lum=([r,g,b])=>{const c=[r,g,b].map(v=>{v/=255;return v<=0.03928?v/12.92:Math.pow((v+0.055)/1.055,2.4);});return 0.2126*c[0]+0.7152*c[1]+0.0722*c[2];};
+   const blend=(fg,bg)=>[fg[0]*fg[3]+bg[0]*(1-fg[3]),fg[1]*fg[3]+bg[1]*(1-fg[3]),fg[2]*fg[3]+bg[2]*(1-fg[3]),1];
+   const contrast=(a,b)=>{const la=lum(a),lb=lum(b);return (Math.max(la,lb)+0.05)/(Math.min(la,lb)+0.05);};
+   result.columns=getComputedStyle(list).gridTemplateColumns.split(' ').length;
+   result.dialogOverflow=$('profiles-dialog').scrollWidth-$('profiles-dialog').clientWidth;
+   result.labels=cards.map(card=>[...card.querySelectorAll('.gs-profile-row-actions button')].map(b=>b.getAttribute('aria-label')));
+   result.checks=[];
+   for(const theme of themes){
+    document.documentElement.dataset.theme=theme;
+    const card=cards[0],media=card.querySelector('.gs-profile-media'),summary=card.querySelector('.gs-profile-summary'),actions=card.querySelector('.gs-profile-row-actions');
+    const mRect=media.getBoundingClientRect(),sRect=summary.getBoundingClientRect(),aRect=actions.getBoundingClientRect(),nameEl=card.querySelector('strong'),badgeEl=card.querySelector('.gs-role-badge');
+    const btns=[...actions.querySelectorAll('button')];
+    const hitAll=btns.every(b=>{
+     const br=b.getBoundingClientRect();
+     const pts=[[br.left+br.width/2,br.top+br.height/2],[br.left+4,br.top+4],[br.right-4,br.top+4],[br.left+4,br.bottom-4],[br.right-4,br.bottom-4]];
+     return pts.every(([x,y])=>{const el=document.elementFromPoint(x,y);return el===b||b.contains(el);});
+    });
+    const minW=Math.min(...btns.map(b=>b.getBoundingClientRect().width));
+    const minH=Math.min(...btns.map(b=>b.getBoundingClientRect().height));
+    const actionsBg=parseRGBA(getComputedStyle(actions).backgroundColor);
+    const btnBg=parseRGBA(getComputedStyle(btns[0]).backgroundColor);
+    const effectiveBg=btnBg[3]>0.5?btnBg:actionsBg;
+    const onWhite=blend(effectiveBg,[255,255,255,1]);
+    const onBlack=blend(effectiveBg,[0,0,0,1]);
+    const iconColor=parseRGBA(getComputedStyle(btns[0]).color);
+    const ratioWhite=contrast(iconColor,onWhite);
+    const ratioBlack=contrast(iconColor,onBlack);
+    const overlapSummary=!(aRect.bottom<=sRect.top+1||aRect.top>=sRect.bottom-1||aRect.right<=sRect.left+1||aRect.left>=sRect.right-1);
+    const nameFont=parseFloat(getComputedStyle(nameEl).fontSize);
+    const badgeFont=badgeEl?parseFloat(getComputedStyle(badgeEl).fontSize):12;
+    const addFont=parseFloat(getComputedStyle($('profile-add')).fontSize);
+    result.checks.push({theme,hitAll,minW,minH,ratioWhite,ratioBlack,overlapSummary,nameFont,badgeFont,addFont,mediaSquare:Math.abs(mRect.width-mRect.height)<2});
+   }
+  `,{withProfiles:true,configured:false,width,height,live:true});
+  assert.equal(r.columns,width<=680?2:3,JSON.stringify({width,r}));
+  assert.ok(r.dialogOverflow<=1,JSON.stringify({width,r}));
+  assert.deepEqual(r.labels,[['Edit Bright Photo','Remove Bright Photo'],['Edit Dark Photo','Remove Dark Photo'],['Edit Pat Guardian','Manage Guardians']]);
+  assert.equal(r.checks.length,14);
+  for(const item of r.checks){
+   assert.equal(item.hitAll,true,JSON.stringify({width,item}));
+   assert.equal(item.overlapSummary,false,JSON.stringify({width,item}));
+   assert.equal(item.mediaSquare,true,JSON.stringify({width,item}));
+   assert.ok(item.ratioWhite>=4.5&&item.ratioBlack>=4.5,JSON.stringify({width,item}));
+   assert.ok(item.nameFont>=12&&item.badgeFont>=12&&item.addFont>=12,JSON.stringify({width,item}));
+   if(width<=680){
+    assert.ok(item.minW>=44&&item.minH>=44,JSON.stringify({width,item}));
+   }else{
+    assert.ok(item.minW>=36&&item.minH>=36,JSON.stringify({width,item}));
+   }
+  }
+ }
 });

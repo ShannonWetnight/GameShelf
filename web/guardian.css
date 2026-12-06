@@ -52,9 +52,35 @@
 .gs-health-footer button{flex:none;}
 .gs-source-list{padding:3px;margin-inline:-3px!important;width:calc(100% + 6px)!important;box-sizing:border-box;}
 .gs-setup-pending{border:1px solid var(--accent)!important;border-radius:var(--radius-sm)!important;background:var(--accent-soft)!important;}
-.gs-profile-self .gs-profile-identity{grid-template-columns:100px minmax(0,1fr);}
-#profile-self-photo{width:100px;height:100px;padding:0;overflow:hidden;}
+:root #profile-self-dialog{width:min(460px,calc((100dvw - 24px)/var(--ui-scale)));}
+.gs-profile-self .gs-profile-identity{grid-template-columns:108px minmax(0,1fr);align-items:stretch;gap:14px;}
+#profile-self-dialog .gs-profile-self-fields{display:flex;flex-direction:column;justify-content:space-between;gap:10px;min-width:0;width:100%;}
+#profile-self-dialog .gs-profile-self-fields .gs-server-field{margin:0;gap:4px;width:100%;}
+#profile-self-dialog .gs-profile-self-fields :is(input,select){width:100%;max-width:none;box-sizing:border-box;}
+#profile-self-photo{width:108px;height:108px;padding:0;overflow:hidden;position:relative;flex:none;align-self:end;}
 #profile-self-image{width:100%;height:100%;object-fit:cover;}
+.gs-profile-photo-badge{position:absolute;right:8px;bottom:8px;z-index:2;display:grid;place-items:center;width:28px;height:28px;border-radius:8px;background:#0b111df0;border:1px solid #ffffff45;color:#f4f7fb;box-shadow:0 2px 6px #00000070;pointer-events:none;}
+.gs-profile-photo-badge svg{width:15px;height:15px;fill:none;stroke:currentColor;stroke-width:1.9;stroke-linecap:round;stroke-linejoin:round;}
+#profile-self-photo:is(:hover,:focus-visible) .gs-profile-photo-badge{background:#121b2ef8;border-color:#ffffff80;color:#ffffff;}
+.gs-profile-self-pin{margin:12px 0 0;padding:10px 12px 12px;}
+.gs-profile-self-pin .gs-settings-help{margin:0 0 10px;font-size:.78rem;line-height:1.45;}
+.gs-profile-self-pin .gs-server-field{margin:0 0 10px;}
+.gs-profile-self-pin .gs-family-pin-fields{gap:10px;}
+.gs-profile-self-pin .gs-family-pin-fields .gs-server-field{margin:0;}
+.gs-profile-self .gs-export-actions{margin-top:14px;align-items:center;gap:8px;flex-wrap:wrap;}
+.gs-profile-self-switch{margin-right:auto;}
+@media(max-width:600px){
+ .gs-profile-self .gs-profile-identity{grid-template-columns:88px minmax(0,1fr);gap:12px;}
+ #profile-self-photo{width:88px;height:88px;}
+ .gs-profile-self-pin .gs-family-pin-fields{grid-template-columns:repeat(2,minmax(0,1fr));}
+ .gs-profile-self .gs-export-actions{justify-content:flex-end;}
+ .gs-profile-self-switch{flex:1 1 100%;margin-right:0;}
+}
+@media(max-width:359px){
+ .gs-profile-self .gs-profile-identity{grid-template-columns:1fr;justify-items:center;}
+ .gs-profile-self-fields{width:100%;}
+ #profile-self-photo{width:96px;height:96px;align-self:center;}
+}
 @media(max-width:600px){.gs-cover-workspace{grid-template-columns:32px minmax(0,240px) 32px;gap:10px;}.gs-cover-workspace .gs-avatar-side input[type="range"]{height:135px;}#profile-role-choices{gap:6px;}#profile-role-choices .gs-profile-choice{padding:10px 4px;}#roles-list .gs-profile-row{min-height:100px!important;}.gs-health-footer{gap:10px;}.gs-health-footer .gs-health-legend{font-size:.68rem;}}
 
 :root .gs-profile-summary [data-role="adult"],:root .gs-profile-caption [data-role="adult"]{--role-color:#70b8ff!important;}
@@ -122,6 +148,11 @@ body.gs-no-animations #resume-setup-option,body.gs-no-animations #build-info{ani
 @media(max-width:600px){:root #profile-editor-dialog .gs-profile-identity{--identity-size:100px;}}
 
 :root .gs-settings-dialog :is(.gs-danger-icon,.gs-source-remove):is(:hover,:active,:focus-visible){color:#ff575f!important;filter:drop-shadow(0 0 5px #ff575f80)!important;}
+:root #profiles-list .gs-profile-row-actions .gs-danger-icon:is(:hover,:active,:focus-visible){background:#ff575f33!important;border-color:#ff8a9066!important;color:#ff8a90!important;filter:none!important;}
+@media(max-width:680px),(pointer:coarse){
+ :root #profiles-list .gs-profile-row-actions .gs-danger-icon:is(:hover,:active,:focus-visible){background:color-mix(in srgb,var(--danger) 14%,transparent)!important;border-color:var(--danger)!important;color:var(--danger)!important;filter:none!important;}
+ :root:is([data-theme="light"],[data-theme="cartridge"]) #profiles-list .gs-profile-row-actions .gs-danger-icon:is(:hover,:active,:focus-visible){color:#b4232c!important;border-color:#b4232c!important;background:#b4232c18!important;}
+}
 
 /* The same joined outline wins over field, theme, and focus rules everywhere. */
 :root body select.gs-select-open{border:1px solid var(--accent)!important;border-bottom:0!important;border-radius:var(--radius-sm) var(--radius-sm) 0 0!important;outline:0!important;box-shadow:none!important;}

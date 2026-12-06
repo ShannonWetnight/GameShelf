@@ -22,7 +22,7 @@ test('Guardian deletion names the linked profile and requires a separate last-Gu
 });
 
 test('profile toolbar uses a photo only for an active profile with an avatar',()=>{
- const r=fullUI(`profileState.active={id:'pat',nickname:'Pat',avatar:'builtin:cosmic-fox',preferences:{}};sessionStorage.setItem('gameshelf:profile-context','pat');localStorage.setItem('gameshelf:active-profile','pat');await GameShelfProfiles.initialize();await pause(80);result.photo=!!$('profile-switcher').querySelector('img');result.person=$('profile-switcher').querySelector('svg').hidden;result.hint=$('profile-switcher').dataset.tooltip;profileState.active.avatar='';await GameShelfProfiles.initialize();result.fallback=!$('profile-switcher').querySelector('img')&&!$('profile-switcher').querySelector('svg').hidden;`,{withProfiles:true,configured:false,live:true});
+ const r=fullUI(`profileState.active={id:'pat',nickname:'Pat',avatar:'builtin:cosmic-fox',preferences:{}};sessionStorage.setItem('gameshelf:profile-context','pat');localStorage.setItem('gameshelf:active-profile','pat');await GameShelfProfiles.initialize();await pause(80);const svg=$('profile-switcher').querySelector('svg');result.photo=!!$('profile-switcher').querySelector('img');result.person=svg.hasAttribute('hidden')&&getComputedStyle(svg).display==='none';result.hint=$('profile-switcher').dataset.tooltip;profileState.active.avatar='';await GameShelfProfiles.initialize();result.fallback=!$('profile-switcher').querySelector('img')&&!svg.hasAttribute('hidden')&&getComputedStyle(svg).display!=='none';`,{withProfiles:true,configured:false,live:true});
  assert.equal(r.photo,true);assert.equal(r.person,true);assert.match(r.hint,/Pat/);assert.equal(r.fallback,true);
 });
 

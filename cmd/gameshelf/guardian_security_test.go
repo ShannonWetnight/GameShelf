@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"net/http"
 	"reflect"
+	"strings"
 	"testing"
 )
 
@@ -448,4 +449,356 @@ func TestProfileSelfOwnershipAndSessionIsolation(t *testing.T) {
 	if !pinWorks(bob.ID, "5555") {
 		t.Fatal("Guardian admin PIN reset did not persist")
 	}
+}
+
+func TestPersonalThemeUsesSharedActionApproval(t *testing.T) {
+	setupFreshServer(t)
+	p := createProfileForTest(t, "Jamie", []string{"child"})
+	fc := familyCreate(t, map[string]accessRule{"theme": {Mode: "pin"}})
+	enableProfilesForTest(t)
+	login := familyCall(t, handleProfileLogin, "POST", "/api/profiles/login", map[string]string{"id": p.ID, "pin": "2468"}, nil)
+	pc := cookieNamed(t, login, "gameshelf-profile")
+	cookies := []*http.Cookie{pc, fc}
+	gate := profileGate(http.HandlerFunc(handleProfileSelf))
+	save := func(name, theme, token string) int {
+		t.Helper()
+		return profileTestCall(t, gate, "PUT", "/api/profiles/self", map[string]any{"nickname": name, "preferences": map[string]string{"theme": theme}}, cookies, map[string]string{"X-GameShelf-PIN": token}).Code
+	}
+	unlock := func(pin string) (string, int) {
+		t.Helper()
+		w := profileTestCall(t, profileGate(http.HandlerFunc(handleAccessUnlock)), "POST", "/api/access/unlock", map[string]any{"pin": pin, "actions": []string{"theme"}, "remember": false}, cookies, nil)
+		var result struct {
+			Token string `json:"token"`
+		}
+		if w.Code == 200 && json.Unmarshal(w.Body.Bytes(), &result) != nil {
+			t.Fatal("invalid approval response")
+		}
+		return result.Token, w.Code
+	}
+	if code := save("Must Not Save", "rose", ""); code != 423 {
+		t.Fatalf("PIN theme save without approval: got %d want 423", code)
+	}
+	profileMu.Lock()
+	db, _ := readProfileDBLocked()
+	unchanged := db.Profiles[p.ID].Nickname == "Jamie" && db.Profiles[p.ID].Preferences["theme"] == ""
+	profileMu.Unlock()
+	if !unchanged {
+		t.Fatal("denied theme save changed the profile")
+	}
+	token, code := unlock("2468")
+	if code != 200 || token == "" {
+		t.Fatalf("personal theme approval: %d token empty=%t", code, token == "")
+	}
+	if code := save("Jamie", "rose", token); code != 200 {
+		t.Fatalf("approved theme save: %d", code)
+	}
+	if code := save("Jamie", "neon", token); code != 423 {
+		t.Fatalf("reused once permit: %d", code)
+	}
+	record, _ := readPINRecord()
+	record.Rules["theme"] = accessRule{Mode: "guardian"}
+	if err := saveJSONFile(pinPath(), record, 0600); err != nil {
+		t.Fatal(err)
+	}
+	info := profileTestCall(t, gate, "GET", "/api/profiles/self", nil, cookies, nil)
+	if info.Code != 200 || !strings.Contains(info.Body.String(), `"themeAllowed":true`) {
+		t.Fatal("Guardian-approved theme choice is unreachable", info.Body.String())
+	}
+	if _, code := unlock("2468"); code != 401 {
+		t.Fatalf("personal PIN approved Guardian theme: %d", code)
+	}
+	token, code = unlock("7392")
+	if code != 200 || save("Jamie", "neon", token) != 200 {
+		t.Fatalf("Guardian theme approval failed: %d", code)
+	}
+}
+
+func TestPersonalPreferencesOwnershipPreferencesAndReauth(t *testing.T) {
+	setupFreshServer(t)
+	profileAttempts = map[string]pinBudget{}
+	alice := createProfileForTest(t, "Alice", []string{"child"})
+	bob := createProfileForTest(t, "Bob", []string{"adult"})
+	off := false
+	if w := familyCall(t, handleProfiles, "POST", "/api/profiles", map[string]any{"operation": "profile", "profile": familyProfile{Nickname: "Carol", Roles: []string{"child"}, PINRequired: &off, AllLibraries: true, AllGames: true}}, nil); w.Code != 200 {
+		t.Fatal(w.Code, w.Body.String())
+	}
+	c := familyCreate(t, nil)
+	c = secondGuardianForTest(t, c)
+	familyUnlock(t, "7392", []string{"admin"}, c)
+	if w := familyCall(t, handleProfiles, "POST", "/api/profiles", map[string]any{"operation": "linkGuardian", "profile": familyProfile{Nickname: "Pat", Roles: []string{"administrator"}, UsesGuardianPIN: true, GuardianID: "guardian-1", AllLibraries: true, AllGames: true}}, c); w.Code != 200 {
+		t.Fatal(w.Code, w.Body.String())
+	}
+	if w := familyCall(t, handleProfiles, "POST", "/api/profiles", map[string]any{"operation": "linkGuardian", "profile": familyProfile{Nickname: "Sam", Roles: []string{"administrator"}, UsesGuardianPIN: true, GuardianID: "guardian-2", AllLibraries: true, AllGames: true}}, c); w.Code != 200 {
+		t.Fatal(w.Code, w.Body.String())
+	}
+	enableProfilesForTest(t)
+
+	// Seed Alice with existing non-theme preferences and shared settings preferences to verify atomic isolation.
+	settingsMu.Lock()
+	configuredSettings.Preferences = map[string]string{"theme": "classic", "view": "grid"}
+	settingsMu.Unlock()
+	profileMu.Lock()
+	db, _ := readProfileDBLocked()
+	copyDB := cloneProfileDB(db)
+	var carol, pat, sam familyProfile
+	for _, p := range copyDB.Profiles {
+		switch p.Nickname {
+		case "Carol":
+			carol = p
+		case "Pat":
+			pat = p
+		case "Sam":
+			sam = p
+		}
+	}
+	a := copyDB.Profiles[alice.ID]
+	a.Preferences = map[string]string{"theme": "classic", "view": "list", "ui-scale": "1.25"}
+	copyDB.Profiles[alice.ID] = a
+	b := copyDB.Profiles[bob.ID]
+	b.Preferences = map[string]string{"theme": "midnight"}
+	copyDB.Profiles[bob.ID] = b
+	if err := saveProfileDBLocked(copyDB, false); err != nil {
+		profileMu.Unlock()
+		t.Fatal(err)
+	}
+	profileMu.Unlock()
+
+	selfGate := profileGate(http.HandlerFunc(handleProfileSelf))
+	login := func(id, pin string) *http.Cookie {
+		t.Helper()
+		profileAttempts = map[string]pinBudget{}
+		w := profileTestCall(t, http.HandlerFunc(handleProfileLogin), "POST", "/api/profiles/login", map[string]string{"id": id, "pin": pin}, nil, nil)
+		if w.Code != 200 {
+			t.Fatalf("login %s failed: %d %s", id, w.Code, w.Body.String())
+		}
+		return cookieNamed(t, w, "gameshelf-profile")
+	}
+	pinWorks := func(id, pin string) bool {
+		profileAttempts = map[string]pinBudget{}
+		w := familyCall(t, handleProfileLogin, "POST", "/api/profiles/login", map[string]string{"id": id, "pin": pin}, nil)
+		return w.Code == 200
+	}
+
+	// 1) Unauthenticated GET and PUT are denied.
+	if w := profileTestCall(t, selfGate, "GET", "/api/profiles/self", nil, nil, nil); w.Code != 401 {
+		t.Fatalf("unauthenticated GET /api/profiles/self: got %d want 401", w.Code)
+	}
+	if w := profileTestCall(t, selfGate, "PUT", "/api/profiles/self", map[string]any{"nickname": "Anon"}, nil, nil); w.Code != 401 {
+		t.Fatalf("unauthenticated PUT /api/profiles/self: got %d want 401", w.Code)
+	}
+
+	// 2) Active ordinary session can open Personal Preferences without a PIN prompt and update name, photo, and theme atomically.
+	pcA := login(alice.ID, "2468")
+	getA := profileTestCall(t, selfGate, "GET", "/api/profiles/self", nil, []*http.Cookie{pcA}, nil)
+	if getA.Code != 200 {
+		t.Fatalf("active GET /api/profiles/self failed: %d %s", getA.Code, getA.Body.String())
+	}
+	var gotInfo struct {
+		Profile       familyProfile `json:"profile"`
+		ChangeOnly    bool          `json:"changeOnly"`
+		PINConfigured bool          `json:"pinConfigured"`
+		ThemeAllowed  bool          `json:"themeAllowed"`
+	}
+	if err := json.Unmarshal(getA.Body.Bytes(), &gotInfo); err != nil {
+		t.Fatal(err)
+	}
+	if gotInfo.Profile.ID != alice.ID || gotInfo.ChangeOnly || !gotInfo.PINConfigured || !gotInfo.ThemeAllowed {
+		t.Fatalf("unexpected self info: %+v", gotInfo)
+	}
+	putA := profileTestCall(t, selfGate, "PUT", "/api/profiles/self", map[string]any{
+		"nickname":    "Alice Home",
+		"avatar":      "builtin:cosmic-fox",
+		"preferences": map[string]string{"theme": "rose"},
+	}, []*http.Cookie{pcA}, nil)
+	if putA.Code != 200 {
+		t.Fatalf("personal preferences PUT failed: %d %s", putA.Code, putA.Body.String())
+	}
+	var putResp struct {
+		Saved            bool          `json:"saved"`
+		Profile          familyProfile `json:"profile"`
+		ReSignInRequired bool          `json:"reSignInRequired"`
+	}
+	if err := json.Unmarshal(putA.Body.Bytes(), &putResp); err != nil || !putResp.Saved || putResp.ReSignInRequired {
+		t.Fatalf("unexpected personal preferences save response: %s", putA.Body.String())
+	}
+	// Verify atomic merge: Alice keeps view/ui-scale, Bob and shared settings are unchanged, session still works.
+	profileMu.Lock()
+	db, _ = readProfileDBLocked()
+	savedA := db.Profiles[alice.ID]
+	savedB := db.Profiles[bob.ID]
+	profileMu.Unlock()
+	if savedA.Nickname != "Alice Home" || savedA.Avatar != "builtin:cosmic-fox" || savedA.Preferences["theme"] != "rose" || savedA.Preferences["view"] != "list" || savedA.Preferences["ui-scale"] != "1.25" {
+		t.Fatalf("Alice personal preferences did not merge cleanly: %+v", savedA)
+	}
+	if savedB.Nickname != "Bob" || savedB.Preferences["theme"] != "midnight" {
+		t.Fatalf("unrelated profile Bob was modified: %+v", savedB)
+	}
+	settingsMu.RLock()
+	sharedTheme := configuredSettings.Preferences["theme"]
+	settingsMu.RUnlock()
+	if sharedTheme != "classic" {
+		t.Fatalf("shared settings theme was modified: %q", sharedTheme)
+	}
+	if w := profileTestCall(t, selfGate, "GET", "/api/profiles/self", nil, []*http.Cookie{pcA}, nil); w.Code != 200 {
+		t.Fatalf("non-PIN save unexpectedly revoked active session: %d", w.Code)
+	}
+
+	// 3) Disallowed preference keys, invalid theme, and forbidden role/id fields are rejected without modifying stored data.
+	for _, body := range []map[string]any{
+		{"nickname": "Alice Bad1", "preferences": map[string]string{"settings-level": "advanced"}},
+		{"nickname": "Alice Bad2", "preferences": map[string]string{"theme": "not-a-theme"}},
+		{"nickname": "Alice Bad3", "roles": []string{"administrator"}},
+		{"nickname": "Alice Bad4", "id": bob.ID},
+	} {
+		if w := profileTestCall(t, selfGate, "PUT", "/api/profiles/self", body, []*http.Cookie{pcA}, nil); w.Code != 400 {
+			t.Fatalf("invalid personal preference payload %v: got %d want 400", body, w.Code)
+		}
+	}
+	profileMu.Lock()
+	db, _ = readProfileDBLocked()
+	if db.Profiles[alice.ID].Nickname != "Alice Home" || db.Profiles[alice.ID].Preferences["theme"] != "rose" {
+		profileMu.Unlock()
+		t.Fatal("failed validation altered stored profile")
+	}
+	profileMu.Unlock()
+
+	// 4) Sensitive PIN changes MUST reauthenticate with current PIN; failure is atomic and writes nothing.
+	if w := profileTestCall(t, selfGate, "PUT", "/api/profiles/self", map[string]any{
+		"nickname":    "Should Not Save",
+		"preferences": map[string]string{"theme": "neon"},
+		"newPIN":      "3579",
+		"confirmPIN":  "3579",
+	}, []*http.Cookie{pcA}, nil); w.Code != 401 {
+		t.Fatalf("PIN change without currentPIN: got %d want 401", w.Code)
+	}
+	if w := profileTestCall(t, selfGate, "PUT", "/api/profiles/self", map[string]any{
+		"nickname":    "Should Not Save",
+		"preferences": map[string]string{"theme": "neon"},
+		"currentPIN":  "0000",
+		"newPIN":      "3579",
+		"confirmPIN":  "3579",
+	}, []*http.Cookie{pcA}, nil); w.Code != 401 {
+		t.Fatalf("PIN change with wrong currentPIN: got %d want 401", w.Code)
+	}
+	profileMu.Lock()
+	db, _ = readProfileDBLocked()
+	if db.Profiles[alice.ID].Nickname != "Alice Home" || db.Profiles[alice.ID].Preferences["theme"] != "rose" {
+		profileMu.Unlock()
+		t.Fatal("failed PIN reauth leaked non-PIN writes")
+	}
+	profileMu.Unlock()
+	if !pinWorks(alice.ID, "2468") || pinWorks(alice.ID, "3579") {
+		t.Fatal("failed PIN reauth modified PIN")
+	}
+	// Correct currentPIN succeeds atomically and revokes session.
+	profileAttempts = map[string]pinBudget{}
+	pinOK := profileTestCall(t, selfGate, "PUT", "/api/profiles/self", map[string]any{
+		"nickname":    "Alice Rotated",
+		"preferences": map[string]string{"theme": "cosmos"},
+		"currentPIN":  "2468",
+		"newPIN":      "3579",
+		"confirmPIN":  "3579",
+	}, []*http.Cookie{pcA}, nil)
+	if pinOK.Code != 200 {
+		t.Fatalf("valid currentPIN rotation failed: %d %s", pinOK.Code, pinOK.Body.String())
+	}
+	if !pinWorks(alice.ID, "3579") || pinWorks(alice.ID, "2468") {
+		t.Fatal("Alice PIN did not rotate cleanly")
+	}
+	if w := profileTestCall(t, selfGate, "GET", "/api/profiles/self", nil, []*http.Cookie{pcA}, nil); w.Code != 401 {
+		t.Fatalf("old session stayed active after PIN rotation: got %d want 401", w.Code)
+	}
+
+	// 5) Unprotected profile (Carol): pinConfigured=false and cannot add a PIN via self preferences.
+	pcC := login(carol.ID, "")
+	getC := profileTestCall(t, selfGate, "GET", "/api/profiles/self", nil, []*http.Cookie{pcC}, nil)
+	if getC.Code != 200 || !strings.Contains(getC.Body.String(), `"pinConfigured":false`) {
+		t.Fatalf("unprotected Carol GET unexpected: %d %s", getC.Code, getC.Body.String())
+	}
+	if w := profileTestCall(t, selfGate, "PUT", "/api/profiles/self", map[string]any{
+		"nickname":   "Carol",
+		"currentPIN": "",
+		"newPIN":     "1111",
+		"confirmPIN": "1111",
+	}, []*http.Cookie{pcC}, nil); w.Code != 400 {
+		t.Fatalf("unprotected Carol PIN creation via self: got %d want 400", w.Code)
+	}
+	if !pinWorks(carol.ID, "") {
+		t.Fatal("unprotected Carol unexpectedly acquired a PIN")
+	}
+
+	// 6) Selected Guardian current-PIN reauth: Guardian 1 rejects Guardian 2's PIN, accepts Guardian 1's PIN, preserves Guardian 2.
+	pcP := login(pat.ID, "7392")
+	if w := profileTestCall(t, selfGate, "PUT", "/api/profiles/self", map[string]any{
+		"nickname":   "Pat Bad",
+		"currentPIN": "8642",
+		"newPIN":     "4826",
+		"confirmPIN": "4826",
+	}, []*http.Cookie{pcP}, nil); w.Code != 401 {
+		t.Fatalf("Guardian 1 self PIN change accepted Guardian 2 PIN: got %d want 401", w.Code)
+	}
+	if w := profileTestCall(t, selfGate, "PUT", "/api/profiles/self", map[string]any{
+		"nickname":    "Pat Personal",
+		"preferences": map[string]string{"theme": "autumn"},
+		"currentPIN":  "7392",
+		"newPIN":      "4826",
+		"confirmPIN":  "4826",
+	}, []*http.Cookie{pcP}, nil); w.Code != 200 {
+		t.Fatalf("Guardian 1 self PIN change with own currentPIN failed: %d %s", w.Code, w.Body.String())
+	}
+	if !pinWorks(pat.ID, "4826") || pinWorks(pat.ID, "7392") || !pinWorks(sam.ID, "8642") {
+		t.Fatal("Guardian 1 self PIN change broke Guardian credentials")
+	}
+
+	// 7) Disabled theme rule enforced server-side while still allowing nickname update.
+	profileMu.Lock()
+	db, _ = readProfileDBLocked()
+	copyDB = cloneProfileDB(db)
+	childRole := copyDB.Roles["child"]
+	childRole.Rules["theme"] = accessRule{Mode: "disable"}
+	copyDB.Roles["child"] = childRole
+	if err := saveProfileDBLocked(copyDB, false); err != nil {
+		profileMu.Unlock()
+		t.Fatal(err)
+	}
+	profileMu.Unlock()
+	pcA2 := login(alice.ID, "3579")
+	getDisabled := profileTestCall(t, selfGate, "GET", "/api/profiles/self", nil, []*http.Cookie{pcA2}, nil)
+	if getDisabled.Code != 200 || !strings.Contains(getDisabled.Body.String(), `"themeAllowed":false`) {
+		t.Fatalf("disabled theme rule not reflected in GET: %d %s", getDisabled.Code, getDisabled.Body.String())
+	}
+	if w := profileTestCall(t, selfGate, "PUT", "/api/profiles/self", map[string]any{
+		"nickname":    "Alice Theme Denied",
+		"preferences": map[string]string{"theme": "dark"},
+	}, []*http.Cookie{pcA2}, nil); w.Code != 403 {
+		t.Fatalf("disabled theme change was allowed: got %d want 403", w.Code)
+	}
+	if w := profileTestCall(t, selfGate, "PUT", "/api/profiles/self", map[string]any{
+		"nickname": "Alice Name Only",
+	}, []*http.Cookie{pcA2}, nil); w.Code != 200 {
+		t.Fatalf("nickname-only update denied when theme disabled: got %d %s", w.Code, w.Body.String())
+	}
+
+	// 8) Rate-limit repeated wrong currentPIN attempts on PUT /api/profiles/self.
+	profileAttempts = map[string]pinBudget{}
+	got429 := false
+	for i := 0; i < 12; i++ {
+		w := profileTestCall(t, selfGate, "PUT", "/api/profiles/self", map[string]any{
+			"nickname":   "Alice Rate",
+			"currentPIN": "9999",
+			"newPIN":     "1111",
+			"confirmPIN": "1111",
+		}, []*http.Cookie{pcA2}, nil)
+		if w.Code == 429 {
+			got429 = true
+			break
+		}
+		if w.Code != 401 {
+			t.Fatalf("attempt %d: got %d want 401/429", i, w.Code)
+		}
+	}
+	if !got429 {
+		t.Fatal("expected 429 rate limit after repeated wrong currentPIN attempts")
+	}
+	profileAttempts = map[string]pinBudget{}
 }

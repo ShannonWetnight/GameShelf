@@ -300,11 +300,22 @@ between a personal PIN and Guardian authority. Menu approval and separate action
 approval have different scopes. Greying or hiding a button is not authorization;
 the enforcing server route must still deny an unauthorized operation.
 
-The Whose shelf? selector only switches profiles. Personal profile editing must
-verify the active profile on the server and bind approval to that sign-in session.
-Switching or signing out revokes its edit approval. Required PIN changes use a
-separate change-only approval after clearing the prior sign-in; cancellation
-revokes that approval and returns to profile selection.
+The Whose shelf? selector only switches profiles. Clicking the active profile
+avatar in the header opens a brief Personal Preferences dialog for the signed-in
+profile (nickname, built-in/uploaded photo, personal theme, PIN change when a
+PIN is configured, and a clear separate Switch Profile action) without exposing
+global settings, assignments, shared controls, or Guardian management. Non-PIN
+personal preferences may open and save atomically under the active profile
+session; sensitive PIN changes must reauthenticate with the profile's (or
+selected Guardian's) current PIN and require re-sign-in afterward. Switching or
+signing out revokes any edit approval. Required PIN changes use a separate
+change-only approval after clearing the prior sign-in; cancellation revokes that
+approval and returns to profile selection.
+
+Profile Manager photo action controls (`Edit`, `Remove`, `Manage Guardians`) use
+stable high-contrast scrim pills clear of squircle corner clipping on compact
+desktop tiles and switch to structured two-column cards with dedicated 44x44
+footer action bars on narrow/coarse-pointer layouts.
 
 Desktop permission editors retain comparable columns. Narrow editors use explicit
 Access/Category field labels and Show controls, readable options, and simpler

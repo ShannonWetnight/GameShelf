@@ -1437,7 +1437,7 @@ document.addEventListener('DOMContentLoaded', () => {
     if(version===themeRedrawVersion){themeMotions.forEach(m=>m.cancel());themeMotions=[];document.body.classList.remove('gs-theme-committing');}
   }
   themeSelect.addEventListener('change',()=>{themePreference=themeSelect.value;localStorage.setItem('gameshelf:theme',themePreference);redrawTheme(themePreference);});
-  window.GameShelfTheme={preview:redrawTheme,restore:()=>redrawTheme(themePreference)};
+  window.GameShelfTheme={preview:redrawTheme,restore:()=>redrawTheme(themePreference),commit:preference=>{if(!['random','system','classic','light','dark','retro','neon','cartridge','cosmos','ion','rose','midnight','lattice','rain','storm','autumn'].includes(preference))return Promise.resolve();themePreference=preference;localStorage.setItem('gameshelf:theme',themePreference);themeSelect.value=themePreference;sizeSettingsSelect(themeSelect);return redrawTheme(themePreference);}};
   document.body.classList.toggle('gs-pin-favorite-stars', favoriteStarsOnly);
   document.body.classList.toggle('gs-hide-tooltips', !showHoverText);
   document.body.classList.toggle('gs-show-game-titles', showGameTitles);
