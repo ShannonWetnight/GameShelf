@@ -1,6 +1,6 @@
-# GameShelf Permissions Model and Group Removal Migration
+# GameShelf Permissions Model, Unified Guardians, and Migration Contract
 
-Standing specification for Family Profiles permissions on `edge` following [#122](https://github.com/ShannonWetnight/GameShelf/issues/122). Source files (`cmd/gameshelf/profiles.go`, `cmd/gameshelf/profile_libraries.go`, `cmd/gameshelf/profile_auth.go`, `cmd/gameshelf/profile_backup.go`, `cmd/gameshelf/guardian_removal.go`, `web/profiles.js`) remain the final authority for exact defaults and validation text.
+Standing specification for Family Profiles permissions and Guardian lifecycle on `edge` following [#122](https://github.com/ShannonWetnight/GameShelf/issues/122) and [#123](https://github.com/ShannonWetnight/GameShelf/issues/123). Source files (`cmd/gameshelf/profiles.go`, `cmd/gameshelf/profile_libraries.go`, `cmd/gameshelf/profile_auth.go`, `cmd/gameshelf/profile_backup.go`, `cmd/gameshelf/profile_guardian.go`, `cmd/gameshelf/guardian_credentials.go`, `cmd/gameshelf/guardian_removal.go`, `cmd/gameshelf/access.go`, `web/profiles.js`, `web/access.js`) remain the final authority for exact defaults and validation text.
 
 ## 1. Simplified permission model (roles only)
 
@@ -26,7 +26,7 @@ GameShelf uses **roles** as the single reusable permission preset mechanism. Mem
   - **Visibility (`hidden`):** on a tied winning mode rank, `hidden` is `a.hidden && b.hidden` (visible if any winning-rank role shows the control).
   - **Category (`level`):** on a tied winning mode rank, the **first-winning** role in `profile.roles` retains its `level`.
 - **Shared Family Controls:** Global Family Controls (`accessPolicy`) combine with profile rules via `combinedAccessPolicy` (most restrictive mode wins, `hidden` ORs, non-empty profile `level` overrides, and library/game-restricted profiles keep management actions at `guardian` unless `disable`).
-- **Guardian identity:** Guardian-linked profiles (`usesGuardianPIN: true`) always retain `roles: ["administrator"]`, `allowMultipleRoles: false`, linked Guardian PIN authentication, and Manage Guardians lifecycle rules (including independent Guardian credentials, current-PIN verification, replacement-role selection, and last-Guardian removal confirmation).
+- **Guardian identity:** Guardian-linked profiles (`usesGuardianPIN: true`) always retain `roles: ["administrator"]`, `allowMultipleRoles: false`, linked Guardian PIN authentication, and unified Guardian lifecycle rules (including independent Guardian credentials, current-PIN verification, replacement-role selection, and last-Guardian removal confirmation).
 
 ### Direct library and game access
 
@@ -95,3 +95,70 @@ Before migration clears legacy fields, `validateLegacyProfileDB` validates every
 - **Permission equivalence:** Because each custom-rule group becomes one materialized role holding the exact same pre-migration overlay bundle and each non-custom group expands its `roles` slice in exact original order (deduplicating to first occurrence), post-migration `mergedProfileRules` produces identical `(mode, hidden, level)` for every action in `accessActions`.
 - **Library equivalence:** Because `effectiveProfileLibraries` runs before groups are cleared, every profile allows the exact same set of known and future libraries and games before and after migration.
 - **Idempotency:** Reloading or re-importing a migrated database sees `db.groups == nil`, `profile.groups == nil`, `profile.inheritLibraries == false`, and `groupDefaultsVersion == 2`, making repeated loads/imports a no-op.
+
+## 3. Unified Profile-Bound Guardian Model and Guided Creation ([#123](https://github.com/ShannonWetnight/GameShelf/issues/123))
+
+GameShelf unifies Guardian setup and profile management inside Profile Manager and the guided **Add Profile** walkthrough so every **new** Guardian created through Family Profiles is bound to a profile, while existing standalone Guardian credentials remain fully supported, recoverable, and non-destructively linkable.
+
+### Core invariants
+
+1. **Up to two independent Guardian slots (`guardian-1`, `guardian-2`):**
+   - Each slot retains its own independent PBKDF2-SHA256 verifier in `family-pin.json` (never exported in profile backups).
+   - Independent slot identity is preserved even when both Guardians choose the same 4-digit PIN value: profile-bound sign-in and approval stay scoped to the profile's `guardianID`, while ambiguous shared-shelf approval returns `"guardian"` rather than misattributing a slot.
+   - Each Guardian slot may link to at most one profile (`profile.usesGuardianPIN == true`, `profile.guardianID` unique across `db.profiles`).
+   - All Family Controls rules, Guardian role permissions (`administrator`), and admin approvals remain strictly enforced server-side.
+2. **Optional ordinary PINs vs. required Guardian PINs:**
+   - Ordinary non-Guardian profiles may optionally enable or disable `pinRequired`. Unprotected profiles that grant administrative actions require explicit save-time acknowledgement (`acknowledgeAdmin` / `unprotectedAdmin`), enforced both in the walkthrough/editor and server-side.
+   - Guardian profiles **always** require a 4-digit Guardian PIN (`pinRequired: true`, `usesGuardianPIN: true`).
+3. **Selected-Guardian current-PIN verification:**
+   - Rotating an existing Guardian's PIN—whether from Profile Manager (`Edit <Name>` → `Change Guardian PIN` → `PUT /api/access`), Family Controls (`PIN Settings`), or Personal Preferences (`PUT /api/profiles/self`)—requires **that selected Guardian's current PIN** (`currentPin` / `currentPIN`). Another Guardian's PIN or an ordinary profile PIN is rejected.
+   - Successful Guardian PIN rotation revokes active Guardian sessions and clears stale PIN grants/permits.
+
+### Lifecycle flows in the unified UI
+
+1. **Guided Add Profile walkthrough (`#profile-wizard-dialog`):**
+   - Replaces the single-screen Add Profile form with a 4-step **Next / Back** walkthrough:
+     1. **Name & Photo** (nickname, theme-aware random nickname helper, built-in/uploaded photo via `GameShelfAvatars.choose`).
+     2. **Theme** (live theme preview with a photo-and-name preview card using shared squircle photo tokens).
+     3. **Role** (single primary role choice: Child, Adult, custom roles, or Guardian when a free or unlinked Guardian slot exists; disabled with clear guidance when both Guardian slots are already linked to profiles).
+     4. **PIN & Create** (optional 4-digit PIN for ordinary roles; required 4-digit Guardian PIN + confirmation when creating a new Guardian slot; or PIN-preserving confirmation when completing an existing unlinked standalone Guardian slot).
+   - Advanced per-profile settings (multiple roles, library/game subsets, hidden profile, forced next-sign-in PIN change, next-sign-in tour) remain in Profile Manager's **Edit Profile** dialog (`#profile-editor-dialog`) for subsequent edits.
+   - Drafts persist across Back/Next navigation and failed server saves. Cancellation restores any previewed theme, clears PIN inputs, and writes nothing to disk. Duplicate submissions and late responses after dismissal are suppressed.
+2. **First Guardian bootstrap:**
+   - Enabling Family Profiles (`#profiles-enabled`) when no Guardian credential exists launches the guided walkthrough in **Create First Guardian Profile** mode (role fixed to Guardian, Guardian PIN required on step 4).
+   - Submission executes the atomic backend `createGuardianProfile` operation (`POST /api/profiles`) with `enabled: true`, creating `guardian-1` in `family-pin.json`, creating its linked Guardian profile and enabling Family Profiles in `family-profiles.json`, and issuing an initial `admin` menu lease so no redundant unlock prompt interrupts setup.
+   - During First-Time Setup, completing the first Guardian profile offers an optional second Guardian (`#guardian-second-dialog`), whose "Yes" launches the guided walkthrough pre-targeted to create the second Guardian profile.
+   - Cancelling bootstrap writes neither `family-pin.json` nor `family-profiles.json`, leaving Family Profiles disabled.
+3. **Second Guardian creation:**
+   - Any authorized Guardian creates a second Guardian by clicking **Add Profile**, choosing the **Guardian** role (step 3), and setting its required 4-digit PIN (step 4).
+   - Submission executes atomic `createGuardianProfile`, allocating the free slot (`guardian-2`, or `guardian-1` if primary was previously disabled), persisting both files atomically with full rollback on error.
+4. **Promoting an existing ordinary profile to Guardian:**
+   - Inside **Edit Profile** (`#profile-editor-dialog`) for any non-Guardian profile, when a free Guardian slot or unlinked standalone Guardian slot is available, **Promote to Guardian** opens a focused confirmation dialog (`#guardian-promote-dialog`).
+   - Promoting to a **new** Guardian slot collects and confirms a new 4-digit Guardian PIN and calls atomic `promoteGuardianProfile` (`POST /api/profiles`), creating the credential and promoting the profile (`roles: ["administrator"]`, `usesGuardianPIN: true`, `guardianID`, `allLibraries: true`, `allGames: true`, clearing personal `Salt`/`Hash`, `forcePINChange: false`, `unprotectedAdmin: false`) with rollback if persistence fails.
+   - Promoting into an **existing unlinked standalone** Guardian slot calls `linkGuardian` and preserves that slot's existing PIN without forcing a replacement PIN.
+   - Cancellation leaves the ordinary profile and all credentials untouched.
+5. **Editing and removing a Guardian (including the final Guardian):**
+   - Linked Guardian profiles appear in Profile Manager with named **Edit `<Name>`** and **Remove `<Name>`** actions (preserving compact desktop scrim buttons and 44×44 narrow/touch footer targets).
+   - **Edit `<Name>`** edits nickname, photo (with exclusive `builtin:ember-knight` portrait available), theme, hidden, and tour, and provides **Change Guardian PIN** (opens PIN Settings scoped to that Guardian's slot, requiring its current PIN) and **Remove Guardian**.
+   - **Remove `<Name>`** / **Remove Guardian** opens the Guardian removal confirmation (`#guardian-unlink-dialog`), offering either demotion to a replacement non-Guardian role (Adult, Child, or custom role) or deletion of the Guardian profile, removing the Guardian credential atomically via `DELETE /api/access?guardianID=...` without leaving an orphaned standalone PIN.
+   - Removing the **final Guardian** warns that Family Profiles will be turned off, offers **Create Replacement Guardian** (opening the guided walkthrough for the alternate slot), and requires a separate second confirmation (`#guardian-last-dialog` + `disableProfiles=1`) before disabling Family Profiles, resetting shared home preferences/access rules, and preserving libraries and unrelated profiles.
+
+### Legacy standalone Guardian handling and migration
+
+- **No eager on-read mutation and no silent removal:** Existing standalone Guardian credentials (`family-pin.json` slots without a matching profile in `family-profiles.json`, including pre-#123 installations, PIN-only Family Controls setups, and restored backups) are **never** mutated on read, never silently deleted, and never forced to set a replacement PIN just to link a profile.
+- **Continued authentication and recovery:** Existing standalone credentials continue to unlock Family Controls (`/api/access/unlock`), support standalone recovery sign-in (`/api/profiles/login` with `id: "guardian"`), and work with `PUT /api/access`, `DELETE /api/access?guardianID=...`, and `POST /api/profiles` (`linkGuardian` / `unlinkGuardian`).
+- **Clear completion route in Profile Manager:** Whenever any configured Guardian slot has no linked profile, Profile Manager renders a dedicated **Standalone Guardian PINs** panel (`#unlinked-guardians`) listing each unlinked slot with named actions:
+  - **Complete Profile** (create a new Guardian profile via the walkthrough or link an existing ordinary profile, preserving the existing Guardian PIN),
+  - **PIN Settings** (rotate PIN with that slot's current PIN or adjust PIN remembrance),
+  - **Remove** (remove the standalone credential, with final-Guardian confirmation if it is the last slot).
+- **Retirement of standalone Manage Guardians UI:** Because Profile Manager now provides complete named paths for creating, promoting, editing, rotating PINs, removing/replacing, and completing legacy standalone Guardians, the separate **Manage Guardians** button (`#profiles-pin`) and modal (`#guardians-dialog`) are retired. Family Controls' **PIN Settings** (`#family-open-pin` → `#family-pin-dialog`) remains available for PIN remembrance and PIN-only Family Controls / recovery flows.
+
+### Atomic persistence and rollback contract
+
+- Write operations in `POST /api/profiles` acquire locks in strict canonical order: `accessConfigMu` → `setupMu` → `profileMu` (with `accessMu` leaf-only), matching `handleAccess`, `restore`, and `wipe`.
+- `createGuardianProfile` and `promoteGuardianProfile`:
+  1. Validate all profile fields, slot availability (max 2 slots, target slot free), and 4-digit PIN + confirmation in memory before touching disk.
+  2. Write updated `family-pin.json` first (keeping `oldRecord` snapshot).
+  3. Write updated `family-profiles.json` (and sync `serverSettings.Access` when bootstrapping from unconfigured state).
+  4. If **any** subsequent write fails, roll back earlier files (`family-pin.json` restored to `oldRecord` or removed if newly created; `family-profiles.json` restored to `db`) before returning HTTP `503`.
+  5. Only after all files succeed, update session state (revoking prior profile/edit sessions and either issuing the initial `admin` lease on first-Guardian bootstrap or clearing stale permits) and return `200 OK` with the created/promoted profile and `guardianID`.

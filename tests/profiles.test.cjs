@@ -1,18 +1,21 @@
 const test=require('node:test'),assert=require('node:assert/strict');
 const {fullUI}=require('./browser-fixture.cjs');
 
-test('profile management creates personal shelves with role, library, and game choices',()=>{
+test('profile management creates personal shelves via walkthrough and edits library and game choices in Profile Manager',()=>{
  const r=fullUI(`
  await GameShelfProfiles.open();await pause();result.manager=$('profiles-dialog').open;
- $('profile-add').click();await pause();result.editor=$('profile-editor-dialog').open;
- $('profile-nickname').value='Jamie';$('profile-new-pin').value='2468';$('profile-confirm-pin').value='2468';
+ $('profile-add').click();await pause();result.wizard=$('profile-wizard-dialog').open;
+ $('wizard-nickname').value='Jamie';$('wizard-next').click();$('wizard-next').click();$('wizard-next').click();
+ $('wizard-new-pin').value='2468';$('wizard-confirm-pin').value='2468';
+ $('wizard-create').click();await pause(150);result.created=profileState.profiles[0];result.wizardClosed=!$('profile-wizard-dialog').open;
+ $('profiles-list').querySelector('[aria-label="Edit Jamie"]').click();await pause();result.editor=$('profile-editor-dialog').open;
  $('profile-all-libraries').checked=false;$('profile-all-libraries').dispatchEvent(new Event('change'));
  const library=$('profile-library-choices').querySelector('input');library.checked=true;library.dispatchEvent(new Event('change'));
  $('profile-all-games').checked=false;$('profile-all-games').dispatchEvent(new Event('change'));
  const game=$('profile-game-choices').querySelector('input');game.checked=true;game.dispatchEvent(new Event('change'));
  $('profile-editor-save').click();await pause(150);result.saved=profileState.profiles[0];result.closed=!$('profile-editor-dialog').open;result.banner=$('notification-text').textContent;
  `,{withProfiles:true,configured:false});
- assert.equal(r.manager,true);assert.equal(r.editor,true);assert.equal(r.saved.nickname,'Jamie');assert.deepEqual(r.saved.roles,['child']);assert.deepEqual(r.saved.libraries,['library']);assert.deepEqual(r.saved.games,['game']);assert.equal(r.closed,true);assert.match(r.banner,/profile saved/i);
+ assert.equal(r.manager,true);assert.equal(r.wizard,true);assert.equal(r.wizardClosed,true);assert.equal(r.created.nickname,'Jamie');assert.equal(r.editor,true);assert.equal(r.saved.nickname,'Jamie');assert.deepEqual(r.saved.roles,['child']);assert.deepEqual(r.saved.libraries,['library']);assert.deepEqual(r.saved.games,['game']);assert.equal(r.closed,true);assert.match(r.banner,/profile saved/i);
 });
 test('family roles can start with a template and customize individual permissions',()=>{
  const r=fullUI(`await GameShelfProfiles.open();$('role-add').click();result.open=$('role-editor-dialog').open;$('role-name').value='Guests';$('role-template').value='adult';$('role-template').dispatchEvent(new Event('change'));$('role-rules').querySelector('[data-action="downloads"] select').value='disable';$('role-editor-save').click();await pause();result.role=profileState.roles['new-role'];`,{withProfiles:true,configured:false});

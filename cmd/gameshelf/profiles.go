@@ -712,6 +712,8 @@ func handleProfiles(w http.ResponseWriter, r *http.Request) {
 	if r.Method != "GET" {
 		accessConfigMu.Lock()
 		defer accessConfigMu.Unlock()
+		setupMu.Lock()
+		defer setupMu.Unlock()
 	}
 	if manage && !checkAccess(w, r, []string{"admin"}) {
 		return
@@ -783,6 +785,8 @@ func handleProfiles(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	copy := cloneProfileDB(db)
+	var savedProfile *familyProfile
+	var pinSyncOld, pinSyncNext *pinRecord
 	switch body.Operation {
 	case "configure":
 		if body.Enabled == nil {
@@ -792,7 +796,7 @@ func handleProfiles(w http.ResponseWriter, r *http.Request) {
 		if *body.Enabled {
 			record, err := readPINRecord()
 			if err != nil || record == nil {
-				writeAccessError(w, 428, "pin_setup_required", nil, "Create a Guardian PIN before enabling profiles.")
+				writeAccessError(w, 428, "pin_setup_required", nil, "Create a Guardian profile and PIN before enabling profiles.")
 				return
 			}
 
@@ -801,11 +805,121 @@ func handleProfiles(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 		copy.Enabled = *body.Enabled
+	case "createGuardianProfile", "promoteGuardianProfile":
+		if !validPIN(body.PIN) || body.PIN != body.ConfirmPIN {
+			http.Error(w, "Enter the same 4-digit PIN twice.", 400)
+			return
+		}
+		oldRecord, pinErr := readPINRecord()
+		if pinErr != nil {
+			http.Error(w, "Family controls unavailable.", 503)
+			return
+		}
+		slot, slotErr := nextAvailableGuardianSlot(oldRecord, body.Profile.GuardianID)
+		if slotErr != nil {
+			status := 400
+			if errors.Is(slotErr, errGuardianSlotsFull) {
+				status = 409
+			}
+			http.Error(w, slotErr.Error(), status)
+			return
+		}
+		var p familyProfile
+		if body.Operation == "createGuardianProfile" {
+			if body.Profile.ID != "" {
+				if _, exists := copy.Profiles[body.Profile.ID]; exists {
+					http.Error(w, "Use Guardian promotion for an existing profile.", 400)
+					return
+				}
+			}
+			p = body.Profile.toProfile()
+			key, keyErr := randomKey()
+			if keyErr != nil {
+				http.Error(w, "Could not create profile.", 503)
+				return
+			}
+			p.ID = "p-" + key[:24]
+			p.Nickname = strings.TrimSpace(p.Nickname)
+			avatar, avatarErr := normalizeProfileAvatar(p.Avatar)
+			if avatarErr != nil {
+				http.Error(w, avatarErr.Error(), 400)
+				return
+			}
+			p.Avatar = avatar
+			if p.Preferences == nil {
+				p.Preferences = map[string]string{}
+			}
+			p.Favorites = nil
+		} else {
+			old, exists := copy.Profiles[body.Profile.ID]
+			if !exists {
+				http.Error(w, "Choose an existing profile to promote.", 404)
+				return
+			}
+			if old.UsesGuardianPIN {
+				http.Error(w, "This profile is already a GameShelf Guardian.", 409)
+				return
+			}
+			p = old
+			if trimmed := strings.TrimSpace(body.Profile.Nickname); trimmed != "" {
+				p.Nickname = trimmed
+			}
+			if body.Profile.Avatar != "" || body.ClearAvatar {
+				avatar, avatarErr := normalizeProfileAvatar(body.Profile.Avatar)
+				if avatarErr != nil {
+					http.Error(w, avatarErr.Error(), 400)
+					return
+				}
+				p.Avatar = avatar
+			}
+			if body.Profile.Preferences != nil {
+				merged := map[string]string{}
+				for k, v := range old.Preferences {
+					merged[k] = v
+				}
+				for k, v := range body.Profile.Preferences {
+					merged[k] = v
+				}
+				p.Preferences = merged
+			}
+		}
+		required := true
+		p.GuardianID = slot
+		p.UsesGuardianPIN = true
+		p.Salt = ""
+		p.Hash = ""
+		p.HasSavedPIN = false
+		p.PINRequired = &required
+		p.Roles = []string{"administrator"}
+		p.Groups = nil
+		p.AllowMultipleRoles = false
+		p.AllLibraries = true
+		p.InheritLibraries = false
+		p.Libraries = nil
+		p.AllGames = true
+		p.Games = nil
+		p.ForcePINChange = false
+		p.UnprotectedAdmin = false
+		if body.Enabled != nil && *body.Enabled {
+			copy.Enabled = true
+		}
+		copy.Profiles[p.ID] = p
+		if err := validateProfileDB(copy); err != nil {
+			http.Error(w, err.Error(), 400)
+			return
+		}
+		nextRecord, recErr := prepareGuardianPINRecord(oldRecord, slot, body.PIN, p.Nickname)
+		if recErr != nil {
+			http.Error(w, recErr.Error(), 400)
+			return
+		}
+		commitGuardianProfileWrite(w, r, db, copy, oldRecord, nextRecord, slot, p, body.Operation)
+		return
 	case "profile", "linkGuardian", "unlinkGuardian":
 		p := body.Profile.toProfile()
 		old, exists := copy.Profiles[p.ID]
 		if body.Operation == "profile" && (p.UsesGuardianPIN != old.UsesGuardianPIN || p.UsesGuardianPIN && guardianID(p.GuardianID) != guardianID(old.GuardianID)) {
-			http.Error(w, "Use Manage Guardians to link or unlink a Guardian profile.", 400)
+			http.Error(w, "Use Guardian promotion or removal to change a profile's Guardian status.", 400)
 			return
 		}
 		if body.Operation == "linkGuardian" && !p.UsesGuardianPIN || body.Operation == "unlinkGuardian" && (!exists || !old.UsesGuardianPIN || p.UsesGuardianPIN) {
@@ -813,7 +927,7 @@ func handleProfiles(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 		if !p.UsesGuardianPIN && containsProfileID(p.Roles, "administrator") {
-			http.Error(w, "The Guardian role is assigned through Manage Guardians.", 400)
+			http.Error(w, "The Guardian role requires a Guardian PIN.", 400)
 			return
 		}
 		if !exists {
@@ -916,9 +1030,18 @@ func handleProfiles(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 		copy.Profiles[p.ID] = p
+		savedCopy := p
+		savedProfile = &savedCopy
+		if p.UsesGuardianPIN {
+			if rec, recErr := readPINRecord(); recErr == nil && rec != nil && guardianSlotName(rec, p.GuardianID) != p.Nickname {
+				pinSyncOld = rec
+				pinSyncNext = clonePINRecord(rec)
+				setGuardianSlotName(pinSyncNext, p.GuardianID, p.Nickname)
+			}
+		}
 	case "deleteProfile":
 		if copy.Profiles[body.Profile.ID].UsesGuardianPIN {
-			http.Error(w, "Use Manage Guardians to remove this profile's Guardian link before deleting it.", 409)
+			http.Error(w, "Use Remove Guardian to demote or delete a Guardian profile.", 409)
 			return
 		}
 		if _, ok := copy.Profiles[body.Profile.ID]; !ok {
@@ -994,12 +1117,29 @@ func handleProfiles(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, "Unknown profile change.", 400)
 		return
 	}
+	if err := validateProfileDB(copy); err != nil {
+		http.Error(w, err.Error(), 400)
+		return
+	}
+	if pinSyncNext != nil {
+		if err := saveJSONFile(pinPath(), pinSyncNext, 0600); err != nil {
+			http.Error(w, "Could not update Guardian name.", 503)
+			return
+		}
+	}
 	if err := saveProfileDBLocked(copy, true); err != nil {
+		if pinSyncOld != nil {
+			saveJSONFile(pinPath(), pinSyncOld, 0600)
+		}
 		http.Error(w, err.Error(), 400)
 		return
 	}
 	auditProfile(r, "Family profile configuration changed ("+body.Operation+")")
-	profileReply(w, map[string]any{"saved": true})
+	reply := map[string]any{"saved": true}
+	if savedProfile != nil {
+		reply["profile"] = publicProfile(*savedProfile)
+	}
+	profileReply(w, reply)
 }
 func allowProfileAttempt(r *http.Request) bool {
 	ip, _, err := net.SplitHostPort(r.RemoteAddr)

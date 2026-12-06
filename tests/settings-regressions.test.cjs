@@ -20,9 +20,9 @@ test('sort trigger hint stays hidden for the whole open menu lifetime',()=>{
  assert.equal(r.openHint,false);assert.equal(r.closedHint,true);
 });
 
-test('cancelling required PIN setup leaves family profiles disabled',()=>{
- const r=fullUI(`await GameShelfAccess.openFamily();$('profiles-enabled').click();await pause(100);$('family-pin-cancel').click();await pause(250);result.enabled=profileState.enabled;result.checked=$('profiles-enabled').checked;result.disabled=$('family-open-profiles').disabled&&$('family-configure').disabled;`,{withProfiles:true,configured:false,profilesEnabled:false,live:true});
- assert.deepEqual(r,{enabled:false,checked:false,disabled:true});
+test('cancelling required Guardian walkthrough leaves family profiles disabled',()=>{
+ const r=fullUI(`await GameShelfAccess.openFamily();$('profiles-enabled').click();await pause(120);result.wizardOpen=$('profile-wizard-dialog').open;$('wizard-cancel').click();await pause(250);result.enabled=profileState.enabled;result.checked=$('profiles-enabled').checked;result.disabled=$('family-open-profiles').disabled&&$('family-configure').disabled;`,{withProfiles:true,configured:false,profilesEnabled:false,live:true});
+ assert.deepEqual(r,{wizardOpen:true,enabled:false,checked:false,disabled:true});
 });
 
 test('family toggle restores saved state after denied configuration and cancellation of Guardian approval',()=>{

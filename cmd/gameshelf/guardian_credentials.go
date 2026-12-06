@@ -7,6 +7,7 @@ import (
 	"crypto/subtle"
 	"encoding/base64"
 	"errors"
+	"maps"
 	"net/http"
 	"strings"
 )
@@ -128,6 +129,82 @@ func setGuardianCredential(record *pinRecord, id, pin string) error {
 		record.Secondary = &c
 	}
 	return nil
+}
+
+var errGuardianSlotsFull = errors.New("GameShelf supports up to two Guardians. Remove an existing Guardian first.")
+
+func clonePINRecord(record *pinRecord) *pinRecord {
+	if record == nil {
+		return nil
+	}
+	copyRecord := *record
+	if record.Secondary != nil {
+		secondary := *record.Secondary
+		copyRecord.Secondary = &secondary
+	}
+	if record.Rules != nil {
+		copyRecord.Rules = maps.Clone(record.Rules)
+	}
+	if record.Remember != nil {
+		remember := *record.Remember
+		copyRecord.Remember = &remember
+	}
+	return &copyRecord
+}
+
+func nextAvailableGuardianSlot(record *pinRecord, preferred string) (string, error) {
+	if len(guardianCredentials(record)) >= 2 {
+		return "", errGuardianSlotsFull
+	}
+	if preferred != "" {
+		if preferred != "guardian-1" && preferred != "guardian-2" {
+			return "", errors.New("Choose Guardian 1 or Guardian 2.")
+		}
+		if record == nil && preferred == "guardian-2" {
+			return "", errors.New("Create Guardian 1 first.")
+		}
+		if _, exists := guardianCredentialByID(record, preferred); exists {
+			return "", errors.New("That Guardian slot is already in use.")
+		}
+		return preferred, nil
+	}
+	if record == nil || record.PrimaryDisabled {
+		return "guardian-1", nil
+	}
+	if record.Secondary == nil {
+		return "guardian-2", nil
+	}
+	return "", errGuardianSlotsFull
+}
+
+func setGuardianSlotName(record *pinRecord, id, name string) {
+	if record == nil {
+		return
+	}
+	name = strings.TrimSpace(name)
+	if !validProfileName(name) {
+		return
+	}
+	if guardianID(id) == "guardian-1" {
+		record.GuardianName = name
+	} else if record.Secondary != nil {
+		secondary := *record.Secondary
+		secondary.Name = name
+		record.Secondary = &secondary
+	}
+}
+
+func guardianSlotName(record *pinRecord, id string) string {
+	if record == nil {
+		return ""
+	}
+	if guardianID(id) == "guardian-1" {
+		return record.GuardianName
+	}
+	if record.Secondary != nil {
+		return record.Secondary.Name
+	}
+	return ""
 }
 func publicGuardians() []map[string]string {
 	record, err := readPINRecord()

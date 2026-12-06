@@ -37,11 +37,10 @@ func menuAuthorized(session *pinSession, r *http.Request, action string) bool {
 	lease, ok := session.Menus[r.Header.Get("X-GameShelf-Menu")]
 	return ok && time.Now().Before(lease.Until) && lease.Scopes[action]
 }
-func issueMenuLease(w http.ResponseWriter, r *http.Request, actions []string) {
+func grantMenuLease(w http.ResponseWriter, r *http.Request, actions []string) (string, menuLease, bool) {
 	id := ensurePINSession(w, r)
 	if id == "" {
-		http.Error(w, "Could not open menu.", 503)
-		return
+		return "", menuLease{}, false
 	}
 	accessMu.Lock()
 	defer accessMu.Unlock()
@@ -55,8 +54,7 @@ func issueMenuLease(w http.ResponseWriter, r *http.Request, actions []string) {
 		var err error
 		token, err = randomKey()
 		if err != nil {
-			http.Error(w, "Could not open menu.", 503)
-			return
+			return "", menuLease{}, false
 		}
 		lease = menuLease{map[string]bool{}, time.Now().Add(30 * time.Minute)}
 	}
@@ -74,6 +72,14 @@ func issueMenuLease(w http.ResponseWriter, r *http.Request, actions []string) {
 		}
 	}
 	session.Menus[token] = lease
+	return token, lease, true
+}
+func issueMenuLease(w http.ResponseWriter, r *http.Request, actions []string) {
+	token, lease, ok := grantMenuLease(w, r, actions)
+	if !ok {
+		http.Error(w, "Could not open menu.", 503)
+		return
+	}
 	w.Header().Set("Content-Type", "application/json")
 	json.NewEncoder(w).Encode(map[string]any{"lease": token, "expiresAt": lease.Until, "gates": lease.Scopes, "saved": true, "configured": true, "created": r.URL.Path == "/api/access" && r.Method == "PUT"})
 }

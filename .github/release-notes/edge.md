@@ -2,25 +2,27 @@
 
 - Optional owner and member certificates protect the shelf, with host-controlled enrollment before first setup.
 
-- Role-backed groups, personal versus Guardian PIN approvals, editable Guardian nicknames, and confirmed Guardian-to-role migration with a safe last-Guardian choice.
-- Profile option groups, single/multiple role selection, role defaults reset, joined dropdown outlines, saved-PIN controls, and unfinished-setup attention cues.
+- Personal versus Guardian PIN approvals, editable Guardian nicknames, and confirmed Guardian-to-role migration with a safe last-Guardian choice.
+- Profile options, single/multiple role selection, role defaults reset, joined dropdown outlines, saved-PIN controls, and unfinished-setup attention cues.
 
-- Two Guardian PINs with unique profile links, an optional Guardian profile, and approvals bound to the signed-in Guardian.
+- Two Guardian PINs with unique profile links and approvals bound to the signed-in Guardian.
 - Three built-in roles, additive grants with administrative warnings, personal profile editing, hidden profiles, required PIN changes, and Profile audit activity.
 - Fifty regular portraits, including twenty-five playful additions, plus an exclusive Guardian knight; matching cover/photo zoom and tilt tools.
 - Optional backup passphrases with explicit unencrypted-export consent, complete Game Over backup access, and one approval across both Wipe confirmations.
 - Staged setup libraries, persistent completion state, highlighted unfinished setup, compact source/health/PIN dialogs, aligned checkboxes, and cleaner category borders.
 
 - Optional family nickname/PIN profiles during setup and in Family Controls, with personal favorites and preferences, starter/custom roles, and per-profile library/game assignments.
-- Protected profile backups include roles, memberships, assignments, preferences, favorites, and salted PIN verifiers under a separate backup passphrase.
+- Protected profile backups include roles, assignments, preferences, favorites, and salted PIN verifiers under a separate backup passphrase.
 - Dynamic resolution scaling defaults to 100% for 1080p, 125% for 1440p, 150% for 4K, and 100% when detection is unavailable.
 
 ## Changes
 
+- Add Profile guides name, photo, theme, role, and PIN choices while retaining drafts across steps and failed saves.
+- Profile Manager unifies Guardian creation, promotion, PIN changes, and removal while preserving existing standalone PINs.
 - Family Profiles use direct roles and individual library limits; existing group permissions and access migrate automatically.
 - Clicking the active profile avatar opens brief Personal Preferences (nickname, photo, theme, and current-PIN-verified PIN change when configured) with a separate Switch Profile action.
 - Guardian PIN values may match. Changing a Guardian PIN requires that selected Guardian's current PIN; shared approvals with matching values do not impersonate either Guardian.
-- Groups can customize the same permissions as roles while retaining existing role inheritance by default. Shared Family Controls and individual content limits still apply.
+- Custom roles share Access, Category, and Show controls; shared Family Controls and individual content limits still apply.
 - Guardian removal can delete its named linked profile. Removing the last Guardian confirms deactivation, restores home defaults, and preserves libraries and other profiles. Disabling Family Profiles restores shared-shelf access.
 - Profile navigation uses themed icon actions and active-profile photos, with a default-icon fallback. Color pickers use borderless themed paint icons; assignment cards and scrolling permission headers have corrected geometry.
 

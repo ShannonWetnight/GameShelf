@@ -312,10 +312,15 @@ signing out revokes any edit approval. Required PIN changes use a separate
 change-only approval after clearing the prior sign-in; cancellation revokes that
 approval and returns to profile selection.
 
-Profile Manager photo action controls (`Edit`, `Remove`, `Manage Guardians`) use
+Profile Manager photo action controls (`Edit`, `Remove`) use
 stable high-contrast scrim pills clear of squircle corner clipping on compact
 desktop tiles and switch to structured two-column cards with dedicated 44x44
-footer action bars on narrow/coarse-pointer layouts.
+footer action bars on narrow/coarse-pointer layouts. Adding a new profile uses
+the 4-step guided walkthrough (Name & Photo, Theme with squircle photo preview,
+Role, PIN & Create), preserving drafts across step changes and failed saves,
+restoring theme previews on cancel, preventing duplicate submits, and
+suppressing late responses; advanced library/game/role administration stays in
+Edit Profile.
 
 Desktop permission editors retain comparable columns. Narrow editors use explicit
 Access/Category field labels and Show controls, readable options, and simpler
@@ -330,13 +335,20 @@ enforcing restrictions. Guardian role permissions stay fixed. Custom-color
 pickers use the shared square, borderless paint icon in the theme's normal/hover
 icon colors, not the chosen color.
 
-Guardian credentials may have matching PIN values. Profile-bound approval must
-retain its Guardian ID; ambiguous shared-shelf approvals must not name a slot.
-Changing an existing Guardian PIN requires that selected Guardian's current PIN.
-Removing the final Guardian requires separate confirmation before disabling
-Family Profiles and resetting shared home preferences/access rules. Preserve
-libraries and unrelated profiles. Disabled profiles must dismiss the required
-picker and restore usable shared-shelf navigation.
+Guardian credentials may have matching PIN values. Every newly created or
+promoted Guardian is bound to a profile atomically (up to two Guardian slots),
+managed directly from Profile Manager (`Add Profile`, `Promote to Guardian`,
+`Change Guardian PIN`, `Remove Guardian`) without a separate Manage Guardians
+dialog. Existing standalone Guardian credentials stay preserved without eager
+mutation or lost recovery and appear in Profile Manager's Standalone Guardian
+PINs section so they can be completed or linked without replacing their PIN.
+Profile-bound approval must retain its Guardian ID; ambiguous shared-shelf
+approvals must not name a slot. Changing an existing Guardian PIN requires that
+selected Guardian's current PIN. Removing the final Guardian requires separate
+confirmation before disabling Family Profiles and resetting shared home
+preferences/access rules. Preserve libraries and unrelated profiles. Disabled
+profiles must dismiss the required picker and restore usable shared-shelf
+navigation.
 
 Protect profile/theme drafts during cancellation, failed saves, and switching
 between editors. Preserve required PIN changes, last-Guardian rules, and the

@@ -63,7 +63,31 @@ const assert=require('node:assert/strict'),{spawn}=require('node:child_process')
   await waitFor("document.querySelector('#profiles-dialog').open&&!document.querySelector('#pin-dialog').open&&document.querySelector('#profiles-list').textContent.includes('Jamie Personal')");
   assert.equal(await evaluate("document.querySelector('#family-dialog').open"),false,'enabled profiles opened legacy Family Controls');
   assert.equal(await evaluate("document.querySelector('#pin-dialog').open"),false,'Guardian lease prompted twice');
-  assert.equal(await evaluate("fetch('/api/profiles?manage=1').then(r=>r.json()).then(r=>r.profiles[0].favorites.allowed)"),true);
+  assert.equal(await evaluate("!document.querySelector('#profiles-pin')&&!document.querySelector('#guardians-dialog')"),true,'separate Manage Guardians UI remained present');
+  // Legacy standalone guardian-1 appears in Standalone Guardian PINs panel without eager mutation.
+  assert.equal(await evaluate("!document.querySelector('#unlinked-guardians').hidden&&document.querySelector('#unlinked-guardians-list').textContent.includes('Guardian 1')"),true,'standalone Guardian not surfaced in Profile Manager');
+  // Guided Add Profile walkthrough creates a second Guardian profile atomically against the real Go server.
+  await evaluate("document.querySelector('#profile-add').click()");
+  await waitFor("document.querySelector('#profile-wizard-dialog').open");
+  await evaluate("document.querySelector('#wizard-nickname').value='Sam Second';document.querySelector('#wizard-next').click()");
+  await waitFor("!document.querySelector('#wizard-step-1').hidden");
+  await evaluate("document.querySelector('#wizard-theme').value='cosmos';document.querySelector('#wizard-theme').dispatchEvent(new Event('change'));document.querySelector('#wizard-next').click()");
+  await waitFor("!document.querySelector('#wizard-step-2').hidden");
+  await evaluate("document.querySelector('#wizard-role-choices input[value=\"administrator\"]').click();document.querySelector('#wizard-next').click()");
+  await waitFor("!document.querySelector('#wizard-step-3').hidden&&!document.querySelector('#wizard-pin-fields').hidden");
+  await evaluate("document.querySelector('#wizard-new-pin').value='8642';document.querySelector('#wizard-confirm-pin').value='8642';document.querySelector('#wizard-create').click()");
+  await waitFor("!document.querySelector('#profile-wizard-dialog').open&&document.querySelector('#profiles-list').textContent.includes('Sam Second')");
+  // Remove Sam Second (guardian-2 -> delete profile); real server revokes Guardian approvals so Profile Manager closes cleanly without stale tiles or error banner, and re-entering with guardian-1 PIN confirms Sam Second is gone.
+  await evaluate("document.querySelector('#profiles-list [aria-label=\"Remove Sam Second\"]').click()");
+  await waitFor("document.querySelector('#guardian-unlink-dialog').open");
+  await evaluate("document.querySelector('#guardian-replacement-role').value='delete';document.querySelector('#guardian-replacement-role').dispatchEvent(new Event('change'));document.querySelector('#guardian-unlink-ack').click();document.querySelector('#guardian-unlink-confirm').click()");
+  await waitFor("!document.querySelector('#guardian-unlink-dialog').open&&!document.querySelector('#profiles-dialog').open&&!document.querySelector('#notification-banner').classList.contains('gs-notification-error')");
+  assert.match(await evaluate("document.querySelector('#notification-text').textContent"),/Guardian PIN and linked Guardian profile deleted/);
+  await evaluate("document.querySelector('#family-open-profiles').click()");
+  await waitFor("document.querySelector('#pin-dialog').open");
+  await evaluate("document.querySelector('#pin-entry').value='7392';document.querySelector('#pin-form').requestSubmit()");
+  await waitFor("document.querySelector('#profiles-dialog').open&&!document.querySelector('#pin-dialog').open&&!document.querySelector('#profiles-list').textContent.includes('Sam Second')&&document.querySelector('#profiles-list').textContent.includes('Jamie Personal')");
+  assert.equal(await evaluate("fetch('/api/profiles?manage=1').then(r=>r.json()).then(r=>r.profiles.find(p=>p.nickname==='Jamie Personal').favorites.allowed)"),true);
   await evaluate("document.querySelector('#profiles-list [aria-label=\"Edit Jamie Personal\"]').click()");await waitFor("document.querySelector('#profile-editor-dialog').open");
   await evaluate("document.querySelector('#profile-photo').click()");await waitFor("document.querySelector('#avatar-dialog').open");
   await waitFor("document.querySelector('[data-avatar=\"builtin:cosmic-fox\"] img').naturalWidth===256");

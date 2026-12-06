@@ -31,10 +31,10 @@ test('current Guardian PIN field belongs to PIN Settings and color pickers follo
  assert.equal(r.parent,'family-pin-dialog');assert.ok(r.items.every(x=>x.border==='0px'&&x.color===x.expected&&x.square),JSON.stringify(r));
 });
 
-test('role permission headers and profile editor stay bounded across palettes and widths',()=>{
+test('role permission headers, Add Profile walkthrough, and profile editor stay bounded across palettes and widths',()=>{
  for(const width of [320,390,768,1280]){
- const r=fullUI(`profileState.actions={...accessState.actions,...profileState.actions};await GameShelfProfiles.open();result.noGroupControls=!$('groups-manage')&&!$('profile-group-choices')&&!$('profile-inherit-libraries');result.items=[];for(const theme of [...$('theme-select').options].map(o=>o.value).filter(t=>!['system','random'].includes(t))){window.GameShelfTheme.preview(theme);$('role-add').click();const area=$('role-rules');area.scrollTop=200;await pause(15);const header=area.querySelector('.gs-role-columns'),rect=header.getBoundingClientRect(),bounds=$('role-editor-dialog').getBoundingClientRect(),hidden=getComputedStyle(header).display==='none';result.items.push({theme,overflow:area.scrollWidth-area.clientWidth,inside:bounds.left>=0&&bounds.right<=innerWidth+1,covered:hidden||header.contains(document.elementFromPoint(rect.left+5,rect.top+2)),sticky:hidden||Math.abs(rect.top-area.getBoundingClientRect().top)<2});$('role-editor-cancel').click();await pause(15);}$('profile-add').click();await pause(40);const pb=$('profile-editor-dialog').getBoundingClientRect();result.profileInside=pb.left>=0&&pb.right<=innerWidth+1&&pb.top>=0&&pb.bottom<=innerHeight+1;`,{withProfiles:true,configured:false,width,live:true});
- assert.equal(r.noGroupControls,true);assert.equal(r.profileInside,true,JSON.stringify({width,r}));
+ const r=fullUI(`profileState.actions={...accessState.actions,...profileState.actions};profileState.profiles=[{id:'jamie',nickname:'Jamie',roles:['child'],pinRequired:false,allLibraries:true,allGames:true}];await GameShelfProfiles.open();result.noGroupControls=!$('groups-manage')&&!$('profile-group-choices')&&!$('profile-inherit-libraries');result.noSeparateGuardians=!$('profiles-pin')&&!$('guardians-dialog');result.items=[];for(const theme of [...$('theme-select').options].map(o=>o.value).filter(t=>!['system','random'].includes(t))){window.GameShelfTheme.preview(theme);$('role-add').click();const area=$('role-rules');area.scrollTop=200;await pause(15);const header=area.querySelector('.gs-role-columns'),rect=header.getBoundingClientRect(),bounds=$('role-editor-dialog').getBoundingClientRect(),hidden=getComputedStyle(header).display==='none';result.items.push({theme,overflow:area.scrollWidth-area.clientWidth,inside:bounds.left>=0&&bounds.right<=innerWidth+1,covered:hidden||header.contains(document.elementFromPoint(rect.left+5,rect.top+2)),sticky:hidden||Math.abs(rect.top-area.getBoundingClientRect().top)<2});$('role-editor-cancel').click();await pause(15);}$('profile-add').click();await pause(40);const wb=$('profile-wizard-dialog').getBoundingClientRect();result.wizardInside=wb.left>=0&&wb.right<=innerWidth+1&&wb.top>=0&&wb.bottom<=innerHeight+1;$('wizard-cancel').click();await pause(30);$('profiles-list').querySelector('[aria-label="Edit Jamie"]').click();await pause(40);const pb=$('profile-editor-dialog').getBoundingClientRect();result.profileInside=pb.left>=0&&pb.right<=innerWidth+1&&pb.top>=0&&pb.bottom<=innerHeight+1;`,{withProfiles:true,configured:false,width,live:true});
+ assert.equal(r.noGroupControls,true);assert.equal(r.noSeparateGuardians,true);assert.equal(r.wizardInside,true,JSON.stringify({width,r}));assert.equal(r.profileInside,true,JSON.stringify({width,r}));
  assert.ok(r.items.every(x=>x.overflow<=1&&x.inside&&x.covered&&x.sticky),JSON.stringify({width,items:r.items.filter(x=>x.overflow>1||!x.inside||!x.covered||!x.sticky)}));
  }
 });
@@ -66,7 +66,7 @@ test('reset dialogs title roles properly and management lists avoid superfluous 
   result.counts=[profileButtons('Pat'),profileButtons('Jamie')];
  `,{withProfiles:true,configured:false,live:true});
  assert.equal(r.noGroups,true);
- assert.deepEqual(r.guardianActions,['Edit Pat','Manage Guardians']);
+ assert.deepEqual(r.guardianActions,['Edit Pat','Remove Pat']);
  assert.deepEqual(r.memberActions,['Edit Jamie','Remove Jamie']);
  assert.deepEqual(r.builtinRoleActions,['Edit Adult']);
  assert.deepEqual(r.customRoleActions,['Edit Club','Remove Club']);
