@@ -3,6 +3,7 @@ import importlib.util
 import json
 import os
 from pathlib import Path
+import subprocess
 import sys
 import tempfile
 import unittest
@@ -19,6 +20,23 @@ class VerifyRunnerTests(unittest.TestCase):
         env = patch.dict(os.environ, GITHUB_STEP_SUMMARY='')
         env.start()
         self.addCleanup(env.stop)
+
+    @unittest.skipUnless(os.name == 'posix', 'Go runner uses the CI POSIX shell')
+    def test_go_runner_rejects_missing_or_empty_backend_suite(self):
+        runner = Path(__file__).parents[1] / 'scripts/go-test.sh'
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            scripts = root / 'scripts'
+            scripts.mkdir()
+            script = scripts / 'go-test.sh'
+            script.write_text(runner.read_text())
+            for state in ('missing', 'empty'):
+                if state == 'empty':
+                    (root / 'tests/go').mkdir(parents=True)
+                result = subprocess.run(['sh', str(script), 'test', './...'],
+                                        cwd=root, capture_output=True, text=True)
+                self.assertNotEqual(result.returncode, 0, state)
+                self.assertIn('Backend Go tests are ' + state, result.stderr)
 
     def test_failed_lane_does_not_skip_other_gates_and_every_result_is_recorded(self):
         with tempfile.TemporaryDirectory() as directory:

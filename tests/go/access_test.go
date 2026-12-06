@@ -312,4 +312,16 @@ func TestFamilyRejectsAmbiguousJSONBeforeAuthorization(t *testing.T) {
 	if called || denied.Code != 403 {
 		t.Fatalf("disabled favoriteAdd bypassed gate: called=%v code=%d", called, denied.Code)
 	}
+	for _, value := range []struct{ path, body string }{
+		{"/api/favorite/game", `{"favorite":true}` + strings.Repeat(" ", 4096)},
+		{"/api/metadata-reset/game", `{"title":true}` + strings.Repeat(" ", 4096)},
+		{"/api/settings-events", `{"theme":"light"}` + strings.Repeat(" ", 8192)},
+	} {
+		called = false
+		response := httptest.NewRecorder()
+		accessGate(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) { called = true })).ServeHTTP(response, httptest.NewRequest("PUT", value.path, strings.NewReader(value.body)))
+		if called || response.Code != 403 {
+			t.Fatalf("padded JSON bypassed its action policy: path=%s called=%v code=%d", value.path, called, response.Code)
+		}
+	}
 }

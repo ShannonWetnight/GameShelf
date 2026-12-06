@@ -40,6 +40,8 @@ Key high-signal takeaways (see [codebase-review.md](codebase-review.md) for full
 - **P2 module deepening & frontend seams:** Consolidate 5 duplicate atomic temp-file JSON writers (`access.go`, `main.go`, `network.go`, `restore.go`), remove duplicate request-body buffering in `accessGate`/`accessRequestActions` (`access.go:429-615`), short-circuit the unthrottled `pointermove` DOM scan (`web/tooltips.js:28`), share permission-table rendering (`web/access.js` / `web/profiles.js`), and replace stacked `window.fetch` monkey-patches (`web/access.js:46`, `web/profiles.js:277-282`).
 - **P3 maintainability & test leverage:** Clean up duplicate `adult` defaults and ignored clone errors (`profiles.go:111-155`), give `wipe.go` subsystem reset seams instead of mutating 15+ globals directly, and schedule a separate formatting-only pass.
 
+Independent review and integration tracking: [codebase cross-review](codebase-cross-review.md).
+
 Current implementation evidence: [backend cleanup review](backend-cleanup-review.md) and [frontend cleanup review](frontend-cleanup-review.md). Refer to the status table in the codebase review before treating historical findings as outstanding.
 
 ## 4. Historical reviews, audits, and asset provenance

@@ -13,7 +13,8 @@ if [ "$#" -gt 0 ]; then
 fi
 
 if [ ! -d "$test_dir" ]; then
-  exec go "$cmd" "$@"
+  echo "Backend Go tests are missing: $test_dir" >&2
+  exit 1
 fi
 
 has_tests=0
@@ -25,7 +26,8 @@ for file in "$test_dir"/*_test.go; do
 done
 
 if [ "$has_tests" -eq 0 ]; then
-  exec go "$cmd" "$@"
+  echo "Backend Go tests are empty: $test_dir" >&2
+  exit 1
 fi
 
 overlay=$(mktemp "${TMPDIR:-/tmp}/gameshelf-go-overlay.XXXXXX")

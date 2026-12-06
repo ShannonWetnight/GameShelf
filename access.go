@@ -509,18 +509,14 @@ func accessRequestActions(r *http.Request, body []byte) []string {
 		var value struct {
 			Favorite bool `json:"favorite"`
 		}
-		if len(body) <= 4096 {
-			json.Unmarshal(body, &value)
-		}
+		json.Unmarshal(body, &value)
 		if value.Favorite {
 			return []string{"favoriteAdd"}
 		}
 		return []string{"favoriteRemove"}
 	case strings.HasPrefix(path, "/api/metadata-reset/"):
 		var value metadataResetRequest
-		if len(body) <= 4096 {
-			json.Unmarshal(body, &value)
-		}
+		json.Unmarshal(body, &value)
 		actions := []string{"metadata"}
 		if value.Title {
 			actions = append(actions, "titles")
@@ -536,9 +532,7 @@ func accessRequestActions(r *http.Request, body []byte) []string {
 		return []string{"downloads"}
 	case path == "/api/settings-events":
 		var values map[string]string
-		if len(body) <= 8192 {
-			json.Unmarshal(body, &values)
-		}
+		json.Unmarshal(body, &values)
 		actions := []string{}
 		for key := range values {
 			if action := preferenceActions[key]; action != "" {
