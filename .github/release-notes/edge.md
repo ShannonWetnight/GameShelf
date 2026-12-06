@@ -43,6 +43,7 @@
 
 ## Fixed
 
+- Active profile photos replace the generic icon cleanly, recover to one fallback on failure, and share consistent squircle corners across profile screens.
 - Guardian removal uses the correct close icon, and group resets identify the correct operation.
 - Protected browser requests retain their headers and body when retried after PIN approval.
 

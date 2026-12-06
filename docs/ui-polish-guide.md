@@ -161,6 +161,10 @@ coverage in tests and review records.
 
 ### Layout and type
 
+- Profile photos share `--profile-photo-radius` and `--profile-photo-corner-shape`
+  from `web/styles.css`, including previews and unsaved uploads. Use squircle
+  corners when supported and the shared proportional radius fallback otherwise;
+  preserve focus outlines and hit areas independently of photo clipping.
 - On narrow layouts and primary touch devices, hide visible scrollbars and remove
   reserved scrollbar gutters across the shared shell and scrollable panels. Keep
   vertical touch scrolling available; long libraries and dialogs must remain reachable.
