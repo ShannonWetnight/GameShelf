@@ -14,6 +14,7 @@ Standing specifications for active development. Source files remain the final au
 | [repository-hygiene.md](repository-hygiene.md) | Standing repository hygiene SOP: directory ownership map, root allowlist, shared-seam test policy, survivor-evidence bar, and path-change checklist. |
 | [ui-polish-guide.md](ui-polish-guide.md) | Standing UI standard: layer ownership, semantic tokens, 14-palette theme independence, control/dialog/tooltip contracts, accessibility targets, and reproducible verification. |
 | [ui-polish-review-template.md](ui-polish-review-template.md) | Reusable checklist template for recording meaningful UI passes and verification evidence. |
+| [permissions-model.md](permissions-model.md) | Standing Family Profiles permission model (roles only) and pre-#122 membership group migration invariants. |
 | [network-library-boundaries.md](network-library-boundaries.md) | Required server-side library namespace and link/alias contract for SMB, NFS, SFTP, WebDAV, FTP, and FTPS, including backend confirmation gates, upgrade/restore rules, and fixture verification. |
 | [remote-containment.md](remote-containment.md) | Protocol-by-protocol remote containment behavior, focused hardening (`cat` single-file reads, SFTP `skip_links` walk, NFS `nfs_fstat64` handle checks), isolated characterization harness, and remaining race limits. |
 | [connector-environments.md](connector-environments.md) | Explicit subprocess environment allowlist for `rclone`, `gameshelf-nfs`, `rclone obscure`, and `ssh-keyscan`, plus remaining OS/destination isolation follow-ups. |
@@ -76,7 +77,7 @@ Testing infrastructure and release automation live outside `docs/` on `edge`.
 
 These are planned changes, not current behavior. Resolve authorization before selector cosmetics.
 
-- [#122 Remove groups and simplify permissions](https://github.com/ShannonWetnight/GameShelf/issues/122)
+- [#122 Remove groups and simplify permissions](https://github.com/ShannonWetnight/GameShelf/issues/122) — specification in [permissions-model.md](permissions-model.md)
 - [#123 Guided profile creation and unified Guardian setup](https://github.com/ShannonWetnight/GameShelf/issues/123)
 - [#124 Use the avatar without a duplicate fallback icon](https://github.com/ShannonWetnight/GameShelf/issues/124)
 - [#125 Make authorized edit controls readable](https://github.com/ShannonWetnight/GameShelf/issues/125)

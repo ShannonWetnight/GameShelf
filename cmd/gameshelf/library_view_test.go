@@ -66,12 +66,10 @@ func TestLibraryViewRedactsDetailsAndMatchesEffectiveAccess(t *testing.T) {
 			t.Fatal("cached health lost", library)
 		}
 	}
-	db := defaultProfileDB()
-	db.Groups["g-shared"] = familyGroup{LibraryPolicy: "selected", Libraries: []string{localLibraryID(root)}}
-	p := effectiveProfileLibraries(db, familyProfile{InheritLibraries: true, AllLibraries: true, AllGames: true, Groups: []string{"g-shared"}})
+	p := familyProfile{AllLibraries: false, Libraries: []string{localLibraryID(root)}, AllGames: true}
 	list = get(&p)
 	if len(list) != 1 || list[0].ID != localLibraryID(root) || list[0].Games != 1 {
-		t.Fatal("group boundaries not applied", list)
+		t.Fatal("profile library boundaries not applied", list)
 	}
 	p.AllGames = false
 	p.Games = []string{"private"}
@@ -142,10 +140,8 @@ func TestLibraryViewRequiresProfileAndGamesExposeOnlyAllowedLibraryIDs(t *testin
 	profileMu.Lock()
 	db, _ := readProfileDBLocked()
 	copy := cloneProfileDB(db)
-	p.InheritLibraries = true
-	p.Groups = []string{"g-test"}
-	p.Roles = nil
-	copy.Groups["g-test"] = familyGroup{ID: "g-test", Name: "Test", Roles: []string{"child"}, LibraryPolicy: "selected", Libraries: []string{localLibraryID(root)}}
+	p.AllLibraries = false
+	p.Libraries = []string{localLibraryID(root)}
 	copy.Profiles[p.ID] = p
 	err := saveProfileDBLocked(copy, true)
 	profileMu.Unlock()

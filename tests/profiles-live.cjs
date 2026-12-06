@@ -76,12 +76,14 @@ const assert=require('node:assert/strict'),{spawn}=require('node:child_process')
   assert.equal(await evaluate("document.querySelector('#pin-dialog').open"),false,'save repeated Guardian PIN prompt');
   assert.equal(await evaluate("fetch('/api/profiles').then(r=>r.json()).then(r=>r.needsProfile)"),true,'profile edit failed to revoke login');
   assert.equal(await evaluate("fetch('/api/profiles').then(r=>r.json()).then(r=>r.profiles.find(p=>p.nickname==='Jamie Updated').avatar)"),'builtin:cosmic-fox');
-  // Change shared library grants through the real group editor and exercise fresh sessions.
-  await evaluate("document.querySelector('#profile-editor-dialog').close();[...document.querySelectorAll('#groups-list article')].find(row=>row.textContent.includes('Family Library')).querySelector('button').click()");
-  await waitFor("document.querySelector('#group-editor-dialog').open");
-  assert.equal(await evaluate("document.querySelector('#group-library-policy').value"),'selected');
-  await evaluate("{const input=document.querySelector('#group-library-choices input');input.checked=false;input.dispatchEvent(new Event('change'));document.querySelector('#group-editor-save').click()}");
-  await waitFor("!document.querySelector('#group-editor-dialog').open");
+  // Change individual library grants through the profile editor and exercise fresh sessions.
+  await evaluate("document.querySelector('#profiles-list [aria-label=\"Edit Jamie Updated\"]').click()");
+  await waitFor("document.querySelector('#profile-editor-dialog').open");
+  assert.equal(await evaluate("document.querySelector('#profile-all-libraries').checked"),false);
+  await evaluate("{const input=document.querySelector('#profile-library-choices input');input.checked=false;input.dispatchEvent(new Event('change'));document.querySelector('#profile-editor-save').click()}");
+  await waitFor("document.querySelector('#profile-no-library-dialog').open");
+  await evaluate("document.querySelector('#profile-no-library-save').click()");
+  await waitFor("!document.querySelector('#profile-editor-dialog').open");
   const signIn="fetch('/api/profiles?manage=1').then(r=>r.json()).then(data=>fetch('/api/profiles/login',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({id:data.profiles.find(p=>p.nickname==='Jamie Updated').id,pin:'2468'})})).then(r=>r.status)";
   assert.equal(await evaluate(signIn),200);
   assert.deepEqual(await evaluate("fetch('/api/games').then(r=>r.json())"),[]);
@@ -89,11 +91,11 @@ const assert=require('node:assert/strict'),{spawn}=require('node:child_process')
   assert.equal(await evaluate("fetch('/download/allowed').then(r=>r.status)"),404);
   // Signing in clears prior Guardian approvals; approve management again.
   assert.equal(await evaluate("fetch('/api/access/unlock',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({pin:'7392',actions:['admin'],remember:true})}).then(r=>r.status)"),200);
-  await evaluate("[...document.querySelectorAll('#groups-list article')].find(row=>row.textContent.includes('Family Library')).querySelector('button').click()");
-  await waitFor("document.querySelector('#group-editor-dialog').open");
-  await evaluate("{const input=document.querySelector('#group-library-choices input');input.checked=true;input.dispatchEvent(new Event('change'));document.querySelector('#group-editor-save').click()}");
-  await waitFor("!document.querySelector('#group-editor-dialog').open");
-  assert.equal(await evaluate("fetch('/api/profiles').then(r=>r.json()).then(r=>r.needsProfile)"),true,'group edit failed to revoke login');
+  await evaluate("document.querySelector('#profiles-list [aria-label=\"Edit Jamie Updated\"]').click()");
+  await waitFor("document.querySelector('#profile-editor-dialog').open");
+  await evaluate("{const input=document.querySelector('#profile-library-choices input');input.checked=true;input.dispatchEvent(new Event('change'));document.querySelector('#profile-editor-save').click()}");
+  await waitFor("!document.querySelector('#profile-editor-dialog').open");
+  assert.equal(await evaluate("fetch('/api/profiles').then(r=>r.json()).then(r=>r.needsProfile)"),true,'profile library edit failed to revoke login');
   assert.equal(await evaluate(signIn),200);
   assert.deepEqual(await evaluate("fetch('/api/games').then(r=>r.json()).then(games=>games.map(g=>g.name))"),['Allowed']);
   assert.equal(await evaluate("fetch('/download/hidden').then(r=>r.status)"),404);
@@ -121,6 +123,6 @@ const assert=require('node:assert/strict'),{spawn}=require('node:child_process')
   assert.equal(await evaluate("fetch('/api/profiles').then(r=>r.json()).then(r=>r.profiles.some(p=>p.nickname==='Pat Guardian'))"),false);
   assert.equal(await evaluate("fetch('/api/profiles').then(r=>r.json()).then(r=>r.profiles.some(p=>p.nickname==='Jamie Updated'))"),true);
   assert.equal(await evaluate("localStorage.getItem('gameshelf:theme')"),null);
-  process.stdout.write('Live profile login, group library edits, restricted routes, session revocation, disable recovery, and last-Guardian deletion/reset passed.\n');
+  process.stdout.write('Live profile login, direct library edits, restricted routes, session revocation, disable recovery, and last-Guardian deletion/reset passed.\n');
  }finally{clearTimeout(deadline);command('Browser.close').catch(()=>{});await pause(100);browser.kill();await pause(150);const resolved=path.resolve(profile);if(resolved.startsWith(path.resolve(os.tmpdir())+path.sep)&&path.basename(resolved).startsWith('gs-profile-live-')){try{fs.rmSync(resolved,{recursive:true,force:true});}catch{}}}
 })().catch(error=>{process.stderr.write(error.stack);process.exitCode=1;});

@@ -159,7 +159,7 @@ func handleProfileSelf(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 		pinConfigured, themeAllowed := profileSelfMeta(r, db, p)
-		profileReply(w, map[string]any{"profile": publicProfile(p, db), "pinConfigured": pinConfigured, "themeAllowed": themeAllowed})
+		profileReply(w, map[string]any{"profile": publicProfile(p), "pinConfigured": pinConfigured, "themeAllowed": themeAllowed})
 		logEvent("profile", "%s opened personal profile information", p.Nickname)
 		return
 	}
@@ -216,7 +216,7 @@ func handleProfileSelf(w http.ResponseWriter, r *http.Request) {
 
 	if r.Method == "GET" {
 		pinConfigured, themeAllowed := profileSelfMeta(r, db, p)
-		profileReply(w, map[string]any{"profile": publicProfile(p, db), "changeOnly": changeOnly, "pinConfigured": pinConfigured, "themeAllowed": themeAllowed})
+		profileReply(w, map[string]any{"profile": publicProfile(p), "changeOnly": changeOnly, "pinConfigured": pinConfigured, "themeAllowed": themeAllowed})
 		return
 	}
 	if r.Method != "PUT" {
@@ -306,7 +306,7 @@ func handleProfileSelf(w http.ResponseWriter, r *http.Request) {
 				http.Error(w, err.Error(), 400)
 				return
 			}
-			if avatar == "builtin:ember-knight" && !containsProfileID(effectiveProfileRoles(db, p), "administrator") {
+			if avatar == "builtin:ember-knight" && !containsProfileID(p.Roles, "administrator") {
 				http.Error(w, "Choose a portrait for this role.", 400)
 				return
 			}
@@ -378,5 +378,5 @@ func handleProfileSelf(w http.ResponseWriter, r *http.Request) {
 		return ""
 	}())
 	w.Header().Set("Content-Type", "application/json")
-	json.NewEncoder(w).Encode(map[string]any{"saved": true, "profile": publicProfile(p, copy), "changeOnly": changeOnly, "reSignInRequired": value.NewPIN != ""})
+	json.NewEncoder(w).Encode(map[string]any{"saved": true, "profile": publicProfile(p), "changeOnly": changeOnly, "reSignInRequired": value.NewPIN != ""})
 }

@@ -17,6 +17,7 @@
 
 ## Changes
 
+- Family Profiles use direct roles and individual library limits; existing group permissions and access migrate automatically.
 - Clicking the active profile avatar opens brief Personal Preferences (nickname, photo, theme, and current-PIN-verified PIN change when configured) with a separate Switch Profile action.
 - Guardian PIN values may match. Changing a Guardian PIN requires that selected Guardian's current PIN; shared approvals with matching values do not impersonate either Guardian.
 - Groups can customize the same permissions as roles while retaining existing role inheritance by default. Shared Family Controls and individual content limits still apply.

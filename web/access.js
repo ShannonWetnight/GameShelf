@@ -92,7 +92,7 @@
   for(const link of document.querySelectorAll('a[href^="/download"],a[href^="/api/game-file/"]'))setAction(link,'downloads');
  }
  function refreshUI(){
-  if(!loaded)return;bindUI();const familyName=$('open-family-controls')?.closest('.gs-settings-backup')?.querySelector('strong');if(familyName)familyName.dataset.tooltip=window.GameShelfProfiles?.isEnabled?.()?'Manage profiles, roles, groups, and GameShelf Guardians.':'Choose which actions need a PIN, stay available, or are disabled.';
+  if(!loaded)return;bindUI();const familyName=$('open-family-controls')?.closest('.gs-settings-backup')?.querySelector('strong');if(familyName)familyName.dataset.tooltip=window.GameShelfProfiles?.isEnabled?.()?'Manage profiles, roles, and GameShelf Guardians.':'Choose which actions need a PIN, stay available, or are disabled.';
   for(const element of document.querySelectorAll('[data-access-action],[data-access-setting]')){
    const action=element.dataset.accessAction||element.dataset.accessSetting,blocked=disabled(action),hidden=rule(action).hidden;
    if(blocked)element.dataset.guardianTooltip='This option has been disabled by a GameShelf Guardian.';else delete element.dataset.guardianTooltip;

@@ -44,10 +44,10 @@ test('library picker fits mobile and provides a desktop visual record',()=>{
  }
 });
 
-test('shared group assignments and individual inheritance have visual records',()=>{
- const setup=`profileState.libraries.push({id:'archive',name:'Archive Games',location:'/archive'});profileState.profileGroups['g-children'].libraryPolicy='selected';profileState.profileGroups['g-children'].libraries=['library'];profileState.profiles=[{id:'jamie',nickname:'Jamie',avatar:'builtin:kid-cosmic-cat',roles:[],effectiveRoles:['child'],groups:['g-children'],pinRequired:true,allLibraries:true,allGames:true,inheritLibraries:true},{id:'alex',nickname:'Alex',avatar:'builtin:kid-dragon-friend',roles:['child'],groups:[],pinRequired:false,allLibraries:true,allGames:true}];await GameShelfProfiles.open();`;
- const group=fullUI(setup+`$('groups-list').querySelectorAll('button')[2].click();await pause(100);result.open=$('group-editor-dialog').open;`,{withProfiles:true,configured:false,live:true,screenshot:screenshot('shared-group-libraries')});
- assert.equal(group.open,true);
- const profile=fullUI(setup+`$('profiles-list').querySelector('[aria-label="Edit Jamie"]').click();await pause(150);$('profile-inherit-libraries').closest('fieldset').scrollIntoView({block:'center'});await pause(50);result.summary=$('profile-library-summary').textContent;`,{withProfiles:true,configured:false,live:true,screenshot:screenshot('profile-library-inheritance')});
- assert.match(profile.summary,/Home Games/);assert.doesNotMatch(profile.summary,/Archive Games/);
+test('profile library assignments and roles manager have visual records',()=>{
+ const setup=`profileState.libraries.push({id:'archive',name:'Archive Games',location:'/archive'});profileState.profiles=[{id:'jamie',nickname:'Jamie',avatar:'builtin:kid-cosmic-cat',roles:['child'],pinRequired:true,allLibraries:false,libraries:['library'],allGames:true},{id:'alex',nickname:'Alex',avatar:'builtin:kid-dragon-friend',roles:['child'],pinRequired:false,allLibraries:true,allGames:true}];await GameShelfProfiles.open();`;
+ const roles=fullUI(setup+`$('roles-manage').click();await pause(100);result.open=$('roles-manager-dialog').open;`,{withProfiles:true,configured:false,live:true,screenshot:screenshot('roles-manager')});
+ assert.equal(roles.open,true);
+ const profile=fullUI(setup+`$('profiles-list').querySelector('[aria-label="Edit Jamie"]').click();await pause(150);$('profile-all-libraries').closest('fieldset').scrollIntoView({block:'center'});await pause(50);result.selected=[...$('profile-library-choices').querySelectorAll('input:checked')].map(i=>i.value);`,{withProfiles:true,configured:false,live:true,screenshot:screenshot('profile-library-assignments')});
+ assert.deepEqual(profile.selected,['library']);
 });

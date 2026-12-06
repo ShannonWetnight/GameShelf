@@ -50,17 +50,16 @@ func TestGuardianPINChangeRequiresSelectedCurrentPIN(t *testing.T) {
 
 func rPolicy() accessPolicy { return accessPolicy{Rules: map[string]accessRule{}} }
 
-func TestGroupCustomPermissionsPersistAndEnforce(t *testing.T) {
+func TestCustomRolePermissionsPersistEnforceAndCombine(t *testing.T) {
 	setupFreshServer(t)
-	p := createProfileForTest(t, "Group member", []string{"child"})
 	rules := defaultProfileDB().Roles["child"].Rules
 	rules["downloads"] = accessRule{Mode: "disable", Hidden: true}
 	rules["theme"] = accessRule{Mode: "allow", Level: "advanced"}
-	group := familyGroup{ID: "club", Name: "Club", Roles: []string{"adult"}, Rules: rules}
-	w := familyCall(t, handleProfiles, "POST", "/api/profiles", map[string]any{"operation": "group", "group": group, "members": []string{p.ID}}, nil)
-	if w.Code != 200 {
+	role := familyRole{ID: "r-club", Name: "Club", Template: "child", Rules: rules}
+	if w := familyCall(t, handleProfiles, "POST", "/api/profiles", map[string]any{"operation": "role", "role": role}, nil); w.Code != 200 {
 		t.Fatal(w.Code, w.Body.String())
 	}
+	p := createProfileForTest(t, "Role member", []string{role.ID})
 	profileMu.Lock()
 	db, _ := readProfileDBLocked()
 	db.Enabled = true
@@ -87,58 +86,66 @@ func TestGroupCustomPermissionsPersistAndEnforce(t *testing.T) {
 		t.Fatal(err)
 	}
 	restored, err := decodeProfilesBackup(data, "")
-	if err != nil || restored.Groups["club"].Rules["downloads"].Mode != "disable" {
-		t.Fatal("custom rules lost in backup", err)
+	if err != nil || restored.Roles["r-club"].Rules["downloads"].Mode != "disable" {
+		t.Fatal("custom role rules lost in backup", err)
 	}
-	// A separately assigned grant still combines using the existing union model.
+	// A separately assigned direct role still combines using the union grant model.
 	profileMu.Lock()
 	defer profileMu.Unlock()
 	db, _ = readProfileDBLocked()
 	p = db.Profiles[p.ID]
-	p.Roles = []string{"adult"}
+	p.Roles = []string{role.ID, "adult"}
 	p.AllowMultipleRoles = true
 	if mergedProfileRules(db, p)["downloads"].Mode != "allow" {
 		t.Fatal("separate role grant was lost")
 	}
 }
 
-func TestGroupCustomPermissionsValidateAndRequireAcknowledgement(t *testing.T) {
+func TestRoleCustomPermissionsValidateAndEnforceWipe(t *testing.T) {
 	setupFreshServer(t)
 	rules := defaultProfileDB().Roles["child"].Rules
 	rules["settings"] = accessRule{Mode: "allow"}
 	rules["wipe"] = accessRule{Mode: "allow"}
-	group := familyGroup{ID: "custom", Name: "Custom", Roles: []string{"child"}, Rules: rules}
-	body := map[string]any{"operation": "group", "group": group}
-	if w := familyCall(t, handleProfiles, "POST", "/api/profiles", body, nil); w.Code != 400 {
-		t.Fatal("custom administrative grant accepted without acknowledgment", w.Code)
-	}
-	body["acknowledgeAdmin"] = true
-	if w := familyCall(t, handleProfiles, "POST", "/api/profiles", body, nil); w.Code != 200 {
+	role := familyRole{ID: "r-custom", Name: "Custom", Template: "child", Rules: rules}
+	if w := familyCall(t, handleProfiles, "POST", "/api/profiles", map[string]any{"operation": "role", "role": role}, nil); w.Code != 200 {
 		t.Fatal(w.Code, w.Body.String())
 	}
 	profileMu.Lock()
 	db, _ := readProfileDBLocked()
-	wipe := db.Groups[group.ID].Rules["wipe"].Mode
+	wipe := db.Roles[role.ID].Rules["wipe"].Mode
 	profileMu.Unlock()
 	if wipe != "guardian" {
-		t.Fatal("custom group bypassed Wipe protection")
+		t.Fatal("custom role bypassed Wipe protection")
 	}
 	for _, rule := range []accessRule{{Mode: "unknown"}, {Mode: "allow", Level: "unknown"}} {
-		group.Rules["settings"] = rule
-		body["group"] = group
-		if w := familyCall(t, handleProfiles, "POST", "/api/profiles", body, nil); w.Code != 400 {
+		role.Rules["settings"] = rule
+		if w := familyCall(t, handleProfiles, "POST", "/api/profiles", map[string]any{"operation": "role", "role": role}, nil); w.Code != 400 {
 			t.Fatal("invalid custom rule accepted", w.Code)
 		}
 	}
 }
 
 func TestPartialGroupRulesInheritOmittedPermissions(t *testing.T) {
-	db := defaultProfileDB()
-	db.Groups["limited"] = familyGroup{ID: "limited", Name: "Limited", Roles: []string{"child"}, Rules: map[string]accessRule{"downloads": {Mode: "disable"}}}
-	rules := mergedProfileRules(db, familyProfile{Groups: []string{"limited"}})
+	legacy := func() *profileDatabase {
+		db := defaultProfileDB()
+		db.GroupDefaultsVersion = 1
+		db.Groups = map[string]familyGroup{
+			"g-guardians": {ID: "g-guardians", Name: "Guardians", Roles: []string{"administrator"}},
+			"limited":     {ID: "limited", Name: "Limited", Roles: []string{"child"}, Rules: map[string]accessRule{"downloads": {Mode: "disable"}}},
+		}
+		required := false
+		db.Profiles["p-1"] = familyProfile{ID: "p-1", Nickname: "Member", Groups: []string{"limited"}, PINRequired: &required, AllLibraries: true, AllGames: true}
+		return db
+	}
+	db := legacy()
+	if err := prepareProfileDB(db); err != nil {
+		t.Fatal(err)
+	}
+	rules := mergedProfileRules(db, db.Profiles["p-1"])
 	if rules["settings"].Mode != "disable" || rules["admin"].Mode != "disable" || rules["downloads"].Mode != "disable" {
 		t.Fatal("partial rules granted omitted permissions", rules)
 	}
+	db = legacy()
 	group := db.Groups["limited"]
 	group.Rules["wipe"] = accessRule{Mode: "allow"}
 	db.Groups[group.ID] = group
@@ -150,21 +157,29 @@ func TestPartialGroupRulesInheritOmittedPermissions(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if restored.Groups[group.ID].Rules["wipe"].Mode != "guardian" {
+	if restored.Roles["r-group-limited"].Rules["wipe"].Mode != "guardian" {
 		t.Fatal("loaded custom Wipe rule not normalized")
 	}
-	if mergedProfileRules(restored, familyProfile{Groups: []string{"limited"}})["settings"].Mode != "disable" {
+	if mergedProfileRules(restored, restored.Profiles["p-1"])["settings"].Mode != "disable" {
 		t.Fatal("backup lost inherited restrictions")
 	}
-	invalid := cloneProfileDB(restored)
+	invalid := legacy()
 	invalid.Groups["limited"].Rules["unknown-action"] = accessRule{Mode: "allow"}
-	if validateProfileDB(invalid) == nil {
+	if prepareProfileDB(invalid) == nil {
 		t.Fatal("unknown group action accepted")
 	}
+	data, err = json.Marshal(protectedProfiles{Version: 2, Plain: invalid})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err = decodeProfilesBackup(data, ""); err == nil {
+		t.Fatal("backup accepted unknown group action")
+	}
+	db = legacy()
 	guardians := db.Groups["g-guardians"]
 	guardians.Rules = map[string]accessRule{"settings": {Mode: "disable"}}
 	db.Groups[guardians.ID] = guardians
-	if validateProfileDB(db) == nil {
+	if prepareProfileDB(db) == nil {
 		t.Fatal("custom Guardian rules accepted")
 	}
 	data, err = json.Marshal(protectedProfiles{Version: 2, Plain: db})
