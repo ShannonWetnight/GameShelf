@@ -9,7 +9,7 @@ test('GameShelfHTTP preserves Request/init semantics, merges headers without mut
   const client = createClient(async (input, init) => {
     const isReq = input instanceof Request;
     const headers = new Headers(init?.headers !== undefined ? init.headers : isReq ? input.headers : undefined);
-    const bodyText = isReq ? await input.text() : (init?.body || '');
+    const bodyText = isReq ? await new Request(input, init).text() : (init?.body || '');
     seen.push({
       url: isReq ? input.url : String(input),
       method: init?.method || (isReq ? input.method : 'GET'),
@@ -69,6 +69,34 @@ test('GameShelfHTTP preserves Request/init semantics, merges headers without mut
   assert.deepEqual(callerInit.headers, [['X-Override', 'yes']]);
   assert.equal(seen[2].custom, null);
   assert.equal(seen[2].pin, 'tok-123');
+
+  const used = new Request('http://localhost:8080/api/ping', { method: 'PUT', body: 'old' });
+  await used.text();
+  await client.fetch(used, { body: 'replacement' });
+  assert.equal(seen[3].body, 'replacement');
+});
+
+test('GameShelfHTTP rejects invalid retry limits and bounds approval replay', async () => {
+  let attempts = 0;
+  let prepares = 0;
+  const client = createClient(async () => {
+    attempts++;
+    return new Response('locked', { status: 423 });
+  });
+  client.use({
+    prepare() { prepares++; },
+    after() { return { retry: true }; }
+  });
+  for (const maxRetries of [-1, NaN, Infinity, 0.5, 2]) {
+    await assert.rejects(client.fetch('/api/games', undefined, { maxRetries }), RangeError);
+  }
+  assert.equal(attempts, 0);
+  assert.equal(prepares, 0);
+  assert.equal((await client.fetch('/api/games', undefined, { maxRetries: 0 })).status, 423);
+  assert.equal(attempts, 1);
+  assert.equal((await client.fetch('/api/games')).status, 423);
+  assert.equal(attempts, 3);
+  assert.equal(prepares, 3);
 });
 
 test('GameShelfHTTP enforces cross-origin isolation, file:// path resolution, raw bypass, and interceptor lifecycle', async () => {
@@ -96,7 +124,7 @@ test('GameShelfHTTP enforces cross-origin isolation, file:// path resolution, ra
   const offProfile = client.use({
     name: 'profiles',
     async after(ctx, response) {
-      if (ctx.intercept && response.status === 401) {
+      if (ctx.sameOrigin && ctx.intercept && response.status === 401) {
         const body = await ctx.readJSON(response);
         if (body?.code === 'profile_required') saw401++;
       }
@@ -114,13 +142,16 @@ test('GameShelfHTTP enforces cross-origin isolation, file:// path resolution, ra
 
   await client.raw('/api/access/unlock');
   assert.equal(calls[2].pin, null);
-  assert.equal(saw401, 2); // external saw 401, raw did NOT increment
+  assert.equal(saw401, 1); // Neither external responses nor raw bypass run profile recovery.
 
   offAuth();
   offProfile();
   const fileTarget = describeTarget('/api/access/unlock?x=1', 'file:///C:/tmp/test.html');
   assert.equal(fileTarget.sameOrigin, true);
   assert.equal(fileTarget.pathname, '/api/access/unlock');
+  for (const base of ['http://localhost:8080/', 'file:///C:/tmp/test.html']) {
+    assert.equal(describeTarget('/api/../public/info', base).pathname, '/public/info');
+  }
 });
 
 test('integrated access and profiles interceptors preserve Request retries, menu headers, and 401 profile-required flow', () => {
@@ -156,6 +187,23 @@ test('integrated access and profiles interceptors preserve Request retries, menu
     const cancelRes = await secondPending;
     result.cancelStatus = cancelRes.status;
 
+    // External response bodies must not trigger local approval or profile recovery.
+    const marker = document.createElement('span');
+    marker.id = 'external-response-marker';
+    $('games-container').append(marker);
+    result.externalResponses = [];
+    for (const status of [401, 403, 423, 428]) {
+      const data = status === 401 ? { code: 'profile_required' }
+        : status === 423 ? { code: 'pin_required', actions: ['covers'] }
+        : { message: 'external response' };
+      window.libraryViewStatus = status;
+      window.libraryViewSources = data;
+      const response = await fetch('https://external.example/api/libraries');
+      result.externalResponses.push({ status: response.status, body: await response.json() });
+    }
+    result.externalPreservedShelf = $('external-response-marker') === marker;
+    result.externalOpenedPIN = $('pin-dialog').open;
+
     // 3. 401 profile_required clears identity state and re-opens picker via single HTTP seam while returning unconsumed 401
     profileState.enabled = true;
     profileState.profiles = [{ id: 'jamie', nickname: 'Jamie', roles: ['child'], pinRequired: false }];
@@ -178,6 +226,14 @@ test('integrated access and profiles interceptors preserve Request retries, menu
   assert.equal(r.retryHasPin, true);
   assert.equal(r.reprompted, true);
   assert.equal(r.cancelStatus, 403);
+  assert.deepEqual(r.externalResponses, [
+    { status: 401, body: { code: 'profile_required' } },
+    { status: 403, body: { message: 'external response' } },
+    { status: 423, body: { code: 'pin_required', actions: ['covers'] } },
+    { status: 428, body: { message: 'external response' } }
+  ]);
+  assert.equal(r.externalPreservedShelf, true);
+  assert.equal(r.externalOpenedPIN, false);
   assert.equal(r.status401, 401);
   assert.deepEqual(r.body401, { code: 'profile_required' });
   assert.equal(r.pickerOpened, true);

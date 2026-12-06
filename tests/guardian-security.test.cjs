@@ -139,6 +139,14 @@ test('tooltip pointermove short-circuits when idle, coalesces guardian scans, an
   result.escapeClosed=!$('app-tooltip').matches(':popover-open');
   focusBtn.remove();await pause(30);
   result.cleanedUp=describedId?!$(describedId):false;
+  const wrapper=document.createElement('div');
+  wrapper.innerHTML='<dialog id="wrapped-dynamic-dialog"></dialog>';
+  document.body.append(wrapper);await pause(30);
+  const section=document.createElement('section');
+  section.className='gs-settings-section';section.innerHTML='<h3>Dynamic section</h3><button>Keep control</button>';
+  wrapper.querySelector('dialog').append(section);await pause(30);
+  result.wrappedDialogEnhanced=!!wrapper.querySelector('fieldset.gs-settings-section > legend');
+  wrapper.remove();
  `,{configured:false,live:true});
  assert.equal(r.sectionQsaOnGrid,0);
  assert.deepEqual(r.idle,{guardianQsa:0,gbcr:0});
@@ -151,4 +159,5 @@ test('tooltip pointermove short-circuits when idle, coalesces guardian scans, an
  assert.equal(r.focusOpen,true);
  assert.equal(r.escapeClosed,true);
  assert.equal(r.cleanedUp,true);
+ assert.equal(r.wrappedDialogEnhanced,true);
 });

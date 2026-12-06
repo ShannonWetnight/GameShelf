@@ -12,7 +12,7 @@ Follows the [standing guide](ui-polish-guide.md) and records the frontend cleanu
   - **CW-09 (Partial — fetch seam complete, global namespace deferred):** Replaced the two stacked `window.fetch` monkey-patches (`web/access.js` + `web/profiles.js`) with one explicit HTTP interception module (`web/http.js`, `window.GameShelfHTTP`), preserving native `Request`/init semantics, header merging without mutating caller `init`, cloned-`Request` retries on `423 pin_required`, `X-GameShelf-PIN`/`X-GameShelf-Menu` headers, `X-GameShelf-PIN-Consumed` single-use permit clearing, `403`/`428` notifications, and `401 profile_required` identity clearing/picker reopening. Broad `window.GameShelfShell` global namespace migration for `web/app.js` (~60 globals) was intentionally deferred to avoid aesthetic churn.
   - **CW-12 (Addressed):** Removed append-then-remove button churn in `web/profiles.js` `renderManagement()` by guarding Guardian profile and default-group action buttons directly. Did not bulk-strip CSS `!important` declarations (118 current occurrences remain for gradual reduction on future owner-layer edits).
   - **CW-13 (Partial — touched handlers formatted, broad repo formatting deferred):** Formatted all created/modified frontend modules and touched handlers (`web/http.js`, `web/tooltips.js`, `web/sections.js`, `web/motion.js`, and changed blocks in `web/access.js` and `web/profiles.js`) without adding a formatter dependency or creating noisy repo-wide formatting diffs.
-- **Source baseline / final SHA, including uncommitted changes:** Base commit `76f2227` on `edge`, preserving prior uncommitted test relocation/cleanup and docs changes; all new changes in this pass are uncommitted in the working tree.
+- **Source baseline / final SHA, including uncommitted changes:** Base commit `76f2227` on `edge`, preserving prior uncommitted test relocation/cleanup and docs changes; this pass was committed as `4b6e199906989dd8c2141e5c4d5f2485e76bb1cf` on `cleanup/codebase-review`. Follow-up cross-review fixes are tracked in [the cross-review record](codebase-cross-review.md).
 - **Affected surfaces and shared owners:**
   - `web/index.html` (`#guardian-last-close` glyph; `<script src="/http.js">` load before `access.js`)
   - `web/http.js` (new single HTTP interception seam `window.GameShelfHTTP`)
@@ -112,13 +112,13 @@ Follows the [standing guide](ui-polish-guide.md) and records the frontend cleanu
   - Added `web/http.js` (`window.GameShelfHTTP` — auto-selected by `.github/scripts/promote.py` as `web/*.js`, loaded first in `web/index.html`).
   - Updated `web/index.html`, `web/access.js` (`GameShelfAccess.renderRules` / `readRules` + `'access'` HTTP interceptor), `web/profiles.js` (`'profiles'` HTTP interceptor + `renderRules`/`readRules` reuse + CW-02/CW-12), `web/tooltips.js`, `web/sections.js`, `web/motion.js`.
   - Updated `tests/browser-fixture.cjs`, `tests/guardian-security.test.cjs`; added `tests/http-seam.test.cjs`; added this report `docs/frontend-cleanup-review.md`.
-- **Guide, regression, and release-note updates:** No standing guide changes required; regressions added to `tests/guardian-security.test.cjs` and `tests/http-seam.test.cjs`; `docs/codebase-review.md` left untouched for coordinator update.
+- **Guide, regression, and release-note updates:** The integration pass updated the standing guide with HTTP and permission-table ownership; regressions added to `tests/guardian-security.test.cjs` and `tests/http-seam.test.cjs`; the coordinator updated `docs/codebase-review.md` with implementation status.
 - **Remaining P0/P1 failures:** None.
 - **Other follow-ups with reproduction and scope:**
   1. Combined live-server verification with AGY2's Go backend changes (`sh scripts/go-test.sh test ./...`, live `profiles_browser_test.go`, `scripts/docker-smoke.py`, `scripts/verify-lane.sh`).
   2. Cross-stack constant deduplication (CW-08: reset-action list from `/api/access`, shared theme/avatar registries with Go).
   3. Incremental `GameShelfShell` namespace migration (CW-09) and dedicated repo-wide formatting-only PR (CW-13).
   4. Queued profile feature issues `#122–#127` (intentionally excluded from this pass).
-- **Working tree / commit / Edge push status:** Uncommitted in shared `edge` working tree (base `76f2227`); not committed, pushed, published, or released.
+- **Working tree / commit / Edge push status:** Implementation committed on `cleanup/codebase-review` and pushed to [Edge PR #128](https://github.com/ShannonWetnight/GameShelf/pull/128); publication and stable promotion remain separate.
 - **CI status and link, if checked:** Not run (local verification only).
 - **Image publication or stable-release status, if requested:** Not requested and not performed.

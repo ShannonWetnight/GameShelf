@@ -20,7 +20,6 @@
  }
  function disabled(action){return actionsFor(action).some(item=>mode(item)==='disable');}
  function locked(actions){return actions.filter(action=>['pin','guardian'].includes(mode(action))&&!unlocked(action));}
- const read = response => http.readJSON(response);
  function closePrompt(approved){const resolve=promptResolve;promptResolve=null;promptPromise=null;pinHandler=null;$('pin-dialog').close();$('pin-entry').value='';resolve?.(approved);}
  async function ask(actions,force=false){
   actions=[...new Set(actions)];if(promptPromise){const prior=await promptPromise;return prior?ask(actions,force):false;}
@@ -31,8 +30,6 @@
  }
  function isProtectedPath(ctx) {
    return ctx.sameOrigin && (
-     ctx.rawUrl.startsWith('/api/') ||
-     ctx.rawUrl.startsWith('/download') ||
      ctx.pathname.startsWith('/api/') ||
      ctx.pathname.startsWith('/download')
    );
@@ -57,6 +54,7 @@
      if (menuLease && Date.parse(menuLease.expiresAt) > Date.now()) ctx.setHeader('X-GameShelf-Menu', menuLease.lease);
    },
    async after(ctx, response) {
+     if (!ctx.sameOrigin) return;
      if (response.headers?.get('X-GameShelf-PIN-Consumed') === 'true') permit = null;
      if (!ctx.intercept || ctx.pathname === '/api/access/unlock' || ctx.rawUrl === '/api/access/unlock') return;
      if (response.status === 423 && ctx.canRetry) {
@@ -138,7 +136,7 @@
  document.addEventListener('click',intercept,true);document.addEventListener('pointerdown',intercept,true);document.addEventListener('keydown',intercept,true);
  $('pin-form').addEventListener('submit',async event=>{
   event.preventDefault();const button=$('pin-submit');if(button.disabled)return;button.disabled=true;if(!/^\d{4}$/.test($('pin-entry').value)){button.disabled=false;showNotification('Enter a 4-digit PIN.','error');return;}
-  try{if(pinHandler){const handler=pinHandler;await handler($('pin-entry').value);closePrompt(true);return;}const response=await http.raw('/api/access/unlock',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({pin:$('pin-entry').value,actions:promptActions,remember:$('pin-remember').checked&&!$('pin-remember-option').hidden})});const result=await read(response);if(!response.ok)throw new Error(result?.message||'Could not unlock. Try again.');if(result.token)permit={token:result.token,actions:result.unlocked,until:result.expiresAt};else for(const action of result.unlocked)state.grants[action]=result.expiresAt;refreshUI();closePrompt(true);}
+  try{if(pinHandler){const handler=pinHandler;await handler($('pin-entry').value);closePrompt(true);return;}const response=await http.raw('/api/access/unlock',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({pin:$('pin-entry').value,actions:promptActions,remember:$('pin-remember').checked&&!$('pin-remember-option').hidden})});const result=await http.readJSON(response);if(!response.ok)throw new Error(result?.message||'Could not unlock. Try again.');if(result.token)permit={token:result.token,actions:result.unlocked,until:result.expiresAt};else for(const action of result.unlocked)state.grants[action]=result.expiresAt;refreshUI();closePrompt(true);}
   catch(error){showNotification(error.message,'error');$('pin-entry').value='';$('pin-entry').focus();}finally{button.disabled=false;}
  });
  for(const id of ['pin-close','pin-cancel'])$(id).addEventListener('click',()=>closePrompt(false));$('pin-dialog').addEventListener('cancel',event=>{event.preventDefault();closePrompt(false);});$('pin-dialog').addEventListener('close',()=>{if(!$('pin-dialog').open&&promptResolve){const resolve=promptResolve;promptResolve=null;promptPromise=null;resolve(false);}});
@@ -329,7 +327,7 @@
          policy: { rules, remember }
        })
      });
-     const saved = await read(response);
+     const saved = await http.readJSON(response);
      if (!response.ok) throw new Error(saved?.message || await response.text());
      permit = null;
      menuLease = null;
@@ -342,7 +340,7 @@
          headers: { 'Content-Type': 'application/json' },
          body: JSON.stringify({ pin, actions: ['admin'], remember: false })
        });
-       const grant = await read(unlocked);
+       const grant = await http.readJSON(unlocked);
        if (unlocked.ok && grant?.token) {
          permit = { token: grant.token, actions: grant.unlocked, until: grant.expiresAt };
          await enter('admin');
@@ -388,7 +386,7 @@
   const level=action==='settings'&&typeof settingsLevel!=='undefined'?settingsLevel:undefined;
   const response=await window.fetch('/api/access/enter',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({action,level})});
   if(response.status===428&&!state.configured&&['settings','advanced'].includes(action)){await openFamily();$('family-open-pin').click();return false;}
-  if(response.ok&&response.status!==204){const result=await read(response);if(result?.lease)menuLease=result;refreshUI();}if(response.ok&&['libraryManager','sources','storage','refresh','logging','health'].includes(action)&&!await loadServerSettings()){showNotification('Could not load settings. Please try again.','error');return false;}return response.ok;
+  if(response.ok&&response.status!==204){const result=await http.readJSON(response);if(result?.lease)menuLease=result;refreshUI();}if(response.ok&&['libraryManager','sources','storage','refresh','logging','health'].includes(action)&&!await loadServerSettings()){showNotification('Could not load settings. Please try again.','error');return false;}return response.ok;
  }
  async function leave(scope) {
    if (!menuLease) return;

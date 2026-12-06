@@ -47,6 +47,7 @@
           observeDialog(node);
         } else if (node.matches(selector) || node.children.length) {
           enhance(node);
+          for (const dialog of node.querySelectorAll('dialog')) observeDialog(dialog);
         }
       }
     }

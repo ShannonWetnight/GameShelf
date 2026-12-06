@@ -172,7 +172,7 @@ coverage in tests and review records.
 - Keep prose readable and bounded. Long form help should wrap rather than force
   a wider dialog. Use expandable detail for examples and secondary explanation.
 - Use the existing system sans stack. Keep meaningful labels comfortably
-  readable: favor the surrounding 14â€“16px scale; use smaller secondary text only
+  readable: favor the surrounding 14–16px scale; use smaller secondary text only
   where it remains legible. New/modified interactive labels and option text
   should not be reduced below 12 CSS px to make a layout fit.
 - Preserve existing compact desktop controls. On narrow/coarse-pointer layouts,

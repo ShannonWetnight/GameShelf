@@ -4,12 +4,12 @@ Everything under `tests/` and `scripts/` lives exclusively on `edge` and is excl
 
 ## Directory Layout
 
-- `tests/go/*_test.go` â€” All 31 backend Go `package main` test files (moved out of the repository root) plus a marker `tests/go/go.mod`.
-- `connectors/rclone/cat_test.go` â€” Go unit tests for the rclone connector module (excluded from `main` promotion).
-- `tests/*.test.cjs` â€” Node `node:test` suites (VM unit tests in `frontend.test.cjs` and headless Chrome suites sharing `browser-fixture.cjs`, `browser-pool.cjs`, and `live-browser.cjs`).
-- `tests/*-live.cjs` â€” Live browser integration scripts driven by `profiles_browser_test.go`, `scripts/smb-write-smoke.py`, and manual UI review scripts.
-- `tests/test_*.py` & `tests/test-publish-edge.sh` â€” Release integrity, selective promotion, verification overlay, verify-runner, streaming ZIP containment, and SMB inventory oracle tests.
-- `tests/network-fixture/`, `tests/smb-write-fixture/`, `tests/connector-builder.Dockerfile`, `tests/network-nfs-open.c` â€” Disposable container test fixtures used by `scripts/network-smoke.py`, `scripts/network-containment.py`, and `scripts/smb-write-smoke.py`.
+- `tests/go/*_test.go` — All 31 backend Go `package main` test files (moved out of the repository root) plus a marker `tests/go/go.mod`.
+- `connectors/rclone/cat_test.go` — Go unit tests for the rclone connector module (excluded from `main` promotion).
+- `tests/*.test.cjs` — Node `node:test` suites (VM unit tests in `frontend.test.cjs` and headless Chrome suites sharing `browser-fixture.cjs`, `browser-pool.cjs`, and `live-browser.cjs`).
+- `tests/*-live.cjs` — Live browser integration scripts driven by `profiles_browser_test.go`, `scripts/smb-write-smoke.py`, and manual UI review scripts.
+- `tests/test_*.py` & `tests/test-publish-edge.sh` — Release integrity, selective promotion, verification overlay, verify-runner, streaming ZIP containment, and SMB inventory oracle tests.
+- `tests/network-fixture/`, `tests/smb-write-fixture/`, `tests/connector-builder.Dockerfile`, `tests/network-nfs-open.c` — Disposable container test fixtures used by `scripts/network-smoke.py`, `scripts/network-containment.py`, and `scripts/smb-write-smoke.py`.
 
 ## Why Go Tests Use `scripts/go-test.sh` (`-overlay`)
 
@@ -81,7 +81,7 @@ Reported counts measure named test entries, not unique behavioral scenarios. Mos
    - Consolidated the network credential guidance matrix from 6 named tests into 2 named tests (setup + Library Sources), each retaining widths `[320, 390, 1280]`, all 3 UI scales, and all 6 protocols.
    - Both 320px and 390px remain covered in library-flow checks. Sharing a CSS breakpoint does not guarantee identical wrapping or geometry.
 5. **Node (`tests/shared-ui-polish.test.cjs`, -1 test; `tests/settings-regressions.test.cjs`, -1 test):**
-   - Moved `[320, 1280]` and `[390, 1280]` viewport loops inside single `test(...)` blocks (matching `guardian-security.test.cjs` and `management-polish.test.cjs`) while retaining all mobile + desktop Ã— 14-theme assertions.
+   - Moved `[320, 1280]` and `[390, 1280]` viewport loops inside single `test(...)` blocks (matching `guardian-security.test.cjs` and `management-polish.test.cjs`) while retaining all mobile + desktop × 14-theme assertions.
 6. **Node (`tests/frontend.test.cjs`, -28 tests):**
    - Removed `'export groups GameShelf data separately from cover images'`: mock-DOM child-count mirror already verified in real Chrome by `tests/profile-polish.test.cjs` (`GameShelf data` / `Cover image archive` legends) and functionally by the backup export query test in `frontend.test.cjs`.
    - Removed `'dice spotlight keeps the chosen view control unchanged'`: mock-only `htmlWrites` counter check; preserved its real behavioral check (`view-toggle.dataset.viewMode === 'list'` during spotlight) inside `'spotlight resets through Return to all games or Escape and restores list view'`.

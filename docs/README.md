@@ -31,7 +31,7 @@ Recorded design decisions and primary-source research for future releases (not y
 
 | Document | Scope |
 | --- | --- |
-| [codebase-review.md](codebase-review.md) | Evidence-backed code walk of the current Go backend, connectors, native NFS helper, and web frontend using deep-module design principles, with exact `path:line` citations, priorities (`P1`â€“`P3`), and low-risk follow-up slices. |
+| [codebase-review.md](codebase-review.md) | Evidence-backed code walk of the current Go backend, connectors, native NFS helper, and web frontend using deep-module design principles, with exact `path:line` citations, priorities (`P1`–`P3`), and low-risk follow-up slices. |
 
 Key high-signal takeaways (see [codebase-review.md](codebase-review.md) for full evidence):
 

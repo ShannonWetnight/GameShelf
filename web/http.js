@@ -29,9 +29,7 @@
     const sameOrigin = Boolean(url && base && url.origin === base.origin);
     let pathname = url ? url.pathname : '';
     if (base && (base.protocol === 'file:' || base.origin === 'null')) {
-      pathname = rawUrl.startsWith('/')
-        ? rawUrl.split(/[?#]/, 1)[0]
-        : pathname.replace(/^\/[A-Za-z]:(?=\/)/, '');
+      pathname = pathname.replace(/^\/[A-Za-z]:(?=\/)/, '');
     }
     return { rawUrl, url, pathname, sameOrigin };
   }
@@ -72,12 +70,15 @@
 
     async function request(input, init, options = {}) {
       const intercept = options.intercept !== false;
-      const maxRetries = typeof options.maxRetries === 'number' ? options.maxRetries : 1;
+      const maxRetries = options.maxRetries === undefined ? 1 : options.maxRetries;
+      if (!Number.isInteger(maxRetries) || maxRetries < 0 || maxRetries > 1) {
+        throw new RangeError('HTTP retries must be 0 or 1.');
+      }
       const isRequest = typeof Request === 'function' && input instanceof Request;
       const target = describeTarget(input, getBaseHref());
 
       for (let attempt = 0; attempt <= maxRetries; attempt++) {
-        const attemptInput = isRequest && attempt < maxRetries && typeof input.clone === 'function'
+        const attemptInput = isRequest && init?.body === undefined && attempt < maxRetries && typeof input.clone === 'function'
           ? input.clone()
           : input;
         let headers = null;
@@ -144,7 +145,6 @@
 
         if (!shouldRetry) return response;
       }
-      return transport(input, init);
     }
 
     return { fetch: request, raw, use, readJSON, create: createClient };
