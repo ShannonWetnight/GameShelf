@@ -27,9 +27,9 @@ func TestProfileValidationIdentifiesMissingDependency(t *testing.T) {
 		roles   []string
 		message string
 	}{
-		{"", nil, "Choose a nickname and at least one role or group"},
+		{"", nil, "Choose a nickname and at least one role"},
 		{"", []string{"child"}, "Choose a nickname"},
-		{"Jamie", nil, "Choose at least one role or group"},
+		{"Jamie", nil, "Choose at least one role"},
 	} {
 		db := defaultProfileDB()
 		db.Profiles["test"] = familyProfile{ID: "test", Nickname: item.name, Roles: item.roles}
@@ -39,7 +39,7 @@ func TestProfileValidationIdentifiesMissingDependency(t *testing.T) {
 	}
 }
 
-func TestGuardianRemovalCanMigrateLinkedProfileToCustomGroup(t *testing.T) {
+func TestGuardianRemovalMigratesLinkedProfileToCustomRoleAndRejectsGroupParam(t *testing.T) {
 	setupFreshServer(t)
 	c := familyCreate(t, nil)
 	familyUnlock(t, "7392", []string{"admin"}, c)
@@ -56,23 +56,20 @@ func TestGuardianRemovalCanMigrateLinkedProfileToCustomGroup(t *testing.T) {
 	profileMu.Lock()
 	db, err := readProfileDBLocked()
 	if err == nil {
-		db.Groups = map[string]familyGroup{
-			"g-guardians": defaultProfileGroups()["g-guardians"],
-			"readers":     {ID: "readers", Name: "Readers", Roles: []string{"child"}},
-			"guardians":   {ID: "guardians", Name: "Guardians", Roles: []string{"administrator"}},
-		}
-		err = saveProfileDBLocked(db, true)
+		copy := cloneProfileDB(db)
+		copy.Roles["readers"] = familyRole{ID: "readers", Name: "Readers", Template: "child", Rules: defaultProfileDB().Roles["child"].Rules}
+		err = saveProfileDBLocked(copy, true)
 	}
 	profileMu.Unlock()
 	if err != nil {
 		t.Fatal(err)
 	}
-	for _, id := range []string{"missing", "guardians"} {
-		if w := familyCall(t, handleAccess, "DELETE", "/api/access?guardianID=guardian-1&group="+id, nil, c); w.Code != 400 {
-			t.Fatal("invalid replacement group accepted", id, w.Code, w.Body.String())
+	for _, query := range []string{"role=missing", "role=administrator", "group=readers", "group="} {
+		if w := familyCall(t, handleAccess, "DELETE", "/api/access?guardianID=guardian-1&"+query, nil, c); w.Code != 400 {
+			t.Fatal("invalid replacement query accepted", query, w.Code, w.Body.String())
 		}
 	}
-	if w := familyCall(t, handleAccess, "DELETE", "/api/access?guardianID=guardian-1&group=readers", nil, c); w.Code != 200 {
+	if w := familyCall(t, handleAccess, "DELETE", "/api/access?guardianID=guardian-1&role=readers", nil, c); w.Code != 200 {
 		t.Fatal(w.Code, w.Body.String())
 	}
 	profileMu.Lock()
@@ -82,7 +79,7 @@ func TestGuardianRemovalCanMigrateLinkedProfileToCustomGroup(t *testing.T) {
 		t.Fatal(err)
 	}
 	for _, p := range db.Profiles {
-		if p.UsesGuardianPIN || p.GuardianID != "" || len(p.Roles) != 0 || len(p.Groups) != 1 || p.Groups[0] != "readers" || profileRequiresPIN(p) || p.Hash != "" || p.Salt != "" {
+		if p.UsesGuardianPIN || p.GuardianID != "" || len(p.Groups) != 0 || len(p.Roles) != 1 || p.Roles[0] != "readers" || profileRequiresPIN(p) || p.Hash != "" || p.Salt != "" {
 			t.Fatal("incomplete Guardian migration", p)
 		}
 	}

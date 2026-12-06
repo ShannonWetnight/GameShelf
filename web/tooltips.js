@@ -69,7 +69,7 @@
     }
     const label = target.matches('label') ? target : target.closest('label');
     const checkbox = label?.querySelector('input[type="checkbox"]');
-    if (!checkbox || label.matches('.gs-group-member') || label.closest('#profile-role-choices,#profile-group-choices,#group-role-choices')) return;
+    if (!checkbox || label.closest('#profile-role-choices')) return;
     let text = target;
     if (target === label || target.matches('input,select,textarea')) {
       text = label.querySelector('strong') || [...label.children].find(n => n.tagName === 'SPAN' && !n.classList.contains('gs-help-mark'));
@@ -149,7 +149,7 @@
   document.addEventListener('click', event => {
     const label = event.target.closest?.('label');
     if (!label || !event.detail || event.target.closest('input,button') || !label.querySelector('input[type="checkbox"]')) return;
-    if (label.closest('#profile-role-choices,#profile-group-choices,#group-role-choices') || label.classList.contains('gs-group-member')) return;
+    if (label.closest('#profile-role-choices')) return;
     const walker = document.createTreeWalker(label, NodeFilter.SHOW_TEXT);
     let text;
     let inside = false;

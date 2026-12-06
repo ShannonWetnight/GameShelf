@@ -2,7 +2,10 @@ package main
 
 import (
 	"encoding/base64"
+	"maps"
+	"net/http"
 	"os"
+	"time"
 )
 
 // A Guardian can use the shared PIN without creating a persistent profile.
@@ -53,4 +56,136 @@ func revokeGuardianProfiles() {
 			delete(profileSessions, token)
 		}
 	}
+}
+
+func prepareGuardianPINRecord(oldRecord *pinRecord, slot, pin, nickname string) (*pinRecord, error) {
+	var next *pinRecord
+	if oldRecord == nil {
+		settingsMu.RLock()
+		existingAccess := configuredSettings.Access
+		settingsMu.RUnlock()
+		rules := map[string]accessRule{}
+		var remember *pinRemembrance
+		if existingAccess != nil {
+			if existingAccess.Rules != nil {
+				rules = maps.Clone(existingAccess.Rules)
+			}
+			if existingAccess.Remember != nil {
+				rem := *existingAccess.Remember
+				remember = &rem
+			}
+		}
+		admin := rules["admin"]
+		admin.Mode = "guardian"
+		admin.Hidden = false
+		rules["admin"] = admin
+		next = &pinRecord{
+			Version:    1,
+			Iterations: pinIterations,
+			Rules:      rules,
+			Remember:   remember,
+		}
+	} else {
+		next = clonePINRecord(oldRecord)
+		if next.Rules == nil {
+			next.Rules = map[string]accessRule{}
+		}
+		admin := next.Rules["admin"]
+		admin.Mode = "guardian"
+		admin.Hidden = false
+		next.Rules["admin"] = admin
+	}
+	if err := setGuardianCredential(next, slot, pin); err != nil {
+		return nil, err
+	}
+	setGuardianSlotName(next, slot, nickname)
+	return next, nil
+}
+
+// Caller must hold accessConfigMu, setupMu, and profileMu in canonical order.
+func commitGuardianProfileWrite(w http.ResponseWriter, r *http.Request, db, nextDB *profileDatabase, oldRecord, nextRecord *pinRecord, slot string, p familyProfile, operation string) {
+	oldProfileData, profileReadErr := os.ReadFile(profilePath())
+	hadProfileFile := profileReadErr == nil
+	if profileReadErr != nil && !os.IsNotExist(profileReadErr) {
+		http.Error(w, "Could not read existing family profiles.", 503)
+		return
+	}
+
+	if err := saveJSONFile(pinPath(), nextRecord, 0600); err != nil {
+		http.Error(w, "Could not save Guardian PIN.", 503)
+		return
+	}
+	// Persist the new epoch, but revoke sessions only after every write succeeds.
+	nextDB.Epoch = db.Epoch + 1
+	if err := saveProfileDBLocked(nextDB, false); err != nil {
+		if oldRecord != nil {
+			saveJSONFile(pinPath(), oldRecord, 0600)
+		} else {
+			os.Remove(pinPath())
+		}
+		http.Error(w, "Could not save Guardian profile.", 503)
+		return
+	}
+	if oldRecord == nil {
+		settingsMu.RLock()
+		nextSettings := configuredSettings
+		settingsMu.RUnlock()
+		var rem *pinRemembrance
+		if nextRecord.Remember != nil {
+			copied := *nextRecord.Remember
+			rem = &copied
+		}
+		nextSettings.Access = &accessPolicy{Rules: maps.Clone(nextRecord.Rules), Remember: rem}
+		if err := saveServerSettings(nextSettings); err != nil {
+			var rollbackErr error
+			if hadProfileFile {
+				rollbackErr = atomicWriteFile(profilePath(), oldProfileData, 0600)
+			} else {
+				rollbackErr = os.Remove(profilePath())
+			}
+			profileCache = nil
+			os.Remove(pinPath())
+			if rollbackErr != nil {
+				logEvent("errors", "Could not restore family profiles after failed Guardian setup")
+				http.Error(w, "Could not save family controls or restore prior profile data. Ask the server owner to check saved data.", 503)
+				return
+			}
+			http.Error(w, "Could not save family controls.", 503)
+			return
+		}
+	}
+
+	profileSessions = map[string]profileSession{}
+	profileEdits = map[string]profileEditSession{}
+	id := ensurePINSession(w, r)
+	accessMu.Lock()
+	for _, session := range accessSessions {
+		session.Grants = map[string]time.Time{}
+		session.Permits = map[string]pinPermit{}
+		session.Menus = nil
+		session.Epoch++
+	}
+	if oldRecord == nil && id != "" {
+		if session := accessSessions[id]; session != nil {
+			session.GuardianID = slot
+		}
+	}
+	accessMu.Unlock()
+
+	token, lease, leased := grantMenuLease(w, r, []string{"admin"})
+	auditProfile(r, "Family profile configuration changed ("+operation+")")
+	reply := map[string]any{
+		"saved":      true,
+		"configured": true,
+		"created":    oldRecord == nil,
+		"enabled":    nextDB.Enabled,
+		"guardianID": slot,
+		"profile":    publicProfile(p),
+	}
+	if leased {
+		reply["lease"] = token
+		reply["expiresAt"] = lease.Until
+		reply["gates"] = lease.Scopes
+	}
+	profileReply(w, reply)
 }

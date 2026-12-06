@@ -161,6 +161,10 @@ coverage in tests and review records.
 
 ### Layout and type
 
+- Profile photos share `--profile-photo-radius` and `--profile-photo-corner-shape`
+  from `web/styles.css`, including previews and unsaved uploads. Use squircle
+  corners when supported and the shared proportional radius fallback otherwise;
+  preserve focus outlines and hit areas independently of photo clipping.
 - On narrow layouts and primary touch devices, hide visible scrollbars and remove
   reserved scrollbar gutters across the shared shell and scrollable panels. Keep
   vertical touch scrolling available; long libraries and dialogs must remain reachable.
@@ -296,33 +300,61 @@ between a personal PIN and Guardian authority. Menu approval and separate action
 approval have different scopes. Greying or hiding a button is not authorization;
 the enforcing server route must still deny an unauthorized operation.
 
+The Whose shelf? selector only switches profiles. Clicking the active profile
+avatar in the header opens a brief Personal Preferences dialog for the signed-in
+profile (nickname, built-in/uploaded photo, personal theme, PIN change when a
+PIN is configured, and a clear separate Switch Profile action) without exposing
+global settings, assignments, shared controls, or Guardian management. Non-PIN
+personal preferences may open and save atomically under the active profile
+session; sensitive PIN changes must reauthenticate with the profile's (or
+selected Guardian's) current PIN and require re-sign-in afterward. Switching or
+signing out revokes any edit approval. Required PIN changes use a separate
+change-only approval after clearing the prior sign-in; cancellation revokes that
+approval and returns to profile selection.
+
+Profile Manager photo action controls (`Edit`, `Remove`) use
+stable high-contrast scrim pills clear of squircle corner clipping on compact
+desktop tiles and switch to structured two-column cards with dedicated 44x44
+footer action bars on narrow/coarse-pointer layouts. Adding a new profile uses
+the 4-step guided walkthrough (Name & Photo, Theme with squircle photo preview,
+Role, PIN & Create), preserving drafts across step changes and failed saves,
+restoring theme previews on cancel, preventing duplicate submits, and
+suppressing late responses; advanced library/game/role administration stays in
+Edit Profile.
+
 Desktop permission editors retain comparable columns. Narrow editors use explicit
 Access/Category field labels and Show controls, readable options, and simpler
-group boundaries. Keep every rule, assignment, and administrative warning.
-Test group inheritance together with individual library/game restrictions.
+section boundaries. Keep every rule, assignment, and administrative warning.
+Test multiple direct roles together with individual library/game restrictions.
 
-Roles are reusable permission presets. Groups inherit their selected roles unless
-custom permissions are enabled; those rules replace the group's inherited role
-bundle for explicitly configured actions; omitted actions inherit the selected
-roles. Separately assigned roles and groups still combine granted permissions.
-Both editors use the same Access/Category/Show controls. Shared Family Controls
-and individual library/game limits remain enforcing restrictions. Guardian role
-and group permissions stay fixed. Custom-color pickers use the shared square,
-borderless paint icon in the theme's normal/hover icon colors, not the chosen color.
+Roles are the single reusable permission preset mechanism (see
+[permissions-model.md](permissions-model.md)). Profiles assign one direct role by
+default and may optionally enable multiple direct roles, which combine granted
+permissions. Shared Family Controls and individual library/game limits remain
+enforcing restrictions. Guardian role permissions stay fixed. Custom-color
+pickers use the shared square, borderless paint icon in the theme's normal/hover
+icon colors, not the chosen color.
 
-Guardian credentials may have matching PIN values. Profile-bound approval must
-retain its Guardian ID; ambiguous shared-shelf approvals must not name a slot.
-Changing an existing Guardian PIN requires that selected Guardian's current PIN.
-Removing the final Guardian requires separate confirmation before disabling
-Family Profiles and resetting shared home preferences/access rules. Preserve
-libraries and unrelated profiles. Disabled profiles must dismiss the required
-picker and restore usable shared-shelf navigation.
+Guardian credentials may have matching PIN values. Every newly created or
+promoted Guardian is bound to a profile atomically (up to two Guardian slots),
+managed directly from Profile Manager (`Add Profile`, `Promote to Guardian`,
+`Change Guardian PIN`, `Remove Guardian`) without a separate Manage Guardians
+dialog. Existing standalone Guardian credentials stay preserved without eager
+mutation or lost recovery and appear in Profile Manager's Standalone Guardian
+PINs section so they can be completed or linked without replacing their PIN.
+Profile-bound approval must retain its Guardian ID; ambiguous shared-shelf
+approvals must not name a slot. Changing an existing Guardian PIN requires that
+selected Guardian's current PIN. Removing the final Guardian requires separate
+confirmation before disabling Family Profiles and resetting shared home
+preferences/access rules. Preserve libraries and unrelated profiles. Disabled
+profiles must dismiss the required picker and restore usable shared-shelf
+navigation.
 
 Protect profile/theme drafts during cancellation, failed saves, and switching
 between editors. Preserve required PIN changes, last-Guardian rules, and the
 existing safe replacement/confirmation paths.
 
-Use `GameShelfHTTP` for shared HTTP interception rather than stacking new `window.fetch` wrappers. Internal approval requests must use the explicit bypass where required to prevent recursive prompts. Preserve same-origin credential headers, replayable request bodies, single-use permit handling, and profile-required recovery. Family, role, and group editors share `GameShelfAccess.renderRules` / `readRules`; retain their distinct enforcement rules and controls.
+Use `GameShelfHTTP` for shared HTTP interception rather than stacking new `window.fetch` wrappers. Internal approval requests must use the explicit bypass where required to prevent recursive prompts. Preserve same-origin credential headers, replayable request bodies, single-use permit handling, and profile-required recovery. Family Controls and Role editors share `GameShelfAccess.renderRules` / `readRules`; retain their distinct enforcement rules and controls.
 
 ### Network locations
 

@@ -144,9 +144,19 @@ func TestSelfEditorScopeAndForcedPINChange(t *testing.T) {
 	if newLogin.Code != 200 || strings.Contains(newLogin.Body.String(), "changeRequired") {
 		t.Fatal("PIN change did not finish", newLogin.Body.String())
 	}
-	opened := familyCall(t, handleProfileSelf, "POST", "/api/profiles/self/open", map[string]string{"id": p.ID, "pin": "1357"}, nil)
+	if w := familyCall(t, handleProfileSelf, "POST", "/api/profiles/self/open", map[string]string{"id": p.ID, "pin": "1357"}, nil); w.Code != 401 {
+		t.Fatal("unauthenticated self edit open accepted", w.Code)
+	}
+	pc := cookieNamed(t, newLogin, "gameshelf-profile")
+	opened := profileTestCall(t, http.HandlerFunc(handleProfileSelf), "POST", "/api/profiles/self/open", map[string]string{"id": p.ID, "pin": "1357"}, []*http.Cookie{pc}, nil)
+	if opened.Code != 200 {
+		t.Fatal(opened.Code, opened.Body.String())
+	}
 	token := cookieNamed(t, opened, "gameshelf-profile-edit")
-	changed := profileTestCall(t, http.HandlerFunc(handleProfileSelf), "PUT", "/api/profiles/self", map[string]string{"nickname": "New Name", "avatar": "builtin:moonlit-knight"}, []*http.Cookie{token}, nil)
+	if w := profileTestCall(t, http.HandlerFunc(handleProfileSelf), "PUT", "/api/profiles/self", map[string]string{"nickname": "No Session"}, []*http.Cookie{token}, nil); w.Code != 401 {
+		t.Fatal("self edit write without active session accepted", w.Code)
+	}
+	changed := profileTestCall(t, http.HandlerFunc(handleProfileSelf), "PUT", "/api/profiles/self", map[string]string{"nickname": "New Name", "avatar": "builtin:moonlit-knight"}, []*http.Cookie{pc, token}, nil)
 	if changed.Code != 200 {
 		t.Fatal(changed.Code, changed.Body.String())
 	}

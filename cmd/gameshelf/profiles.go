@@ -31,16 +31,16 @@ type familyRole struct {
 	Template string                `json:"template,omitempty"`
 	Rules    map[string]accessRule `json:"rules"`
 }
+
+// Legacy migration-only struct for loading pre-#122 profile files and backups.
 type familyGroup struct {
-	ID            string   `json:"id"`
-	Name          string   `json:"name"`
-	Color         string   `json:"color,omitempty"`
-	Roles         []string `json:"roles"`
-	LibraryPolicy string   `json:"libraryPolicy,omitempty"`
-	Libraries     []string `json:"libraries,omitempty"`
-	// Custom rules replace the group's inherited rule for each configured action.
-	// Omitted actions inherit its roles; separate assignments combine as grants.
-	Rules map[string]accessRule `json:"rules,omitempty"`
+	ID            string                `json:"id"`
+	Name          string                `json:"name"`
+	Color         string                `json:"color,omitempty"`
+	Roles         []string              `json:"roles"`
+	LibraryPolicy string                `json:"libraryPolicy,omitempty"`
+	Libraries     []string              `json:"libraries,omitempty"`
+	Rules         map[string]accessRule `json:"rules,omitempty"`
 }
 type familyProfile struct {
 	ID                 string            `json:"id"`
@@ -53,13 +53,12 @@ type familyProfile struct {
 	TourPending        bool              `json:"tourPending,omitempty"`
 	PINRequired        *bool             `json:"pinRequired,omitempty"`
 	Roles              []string          `json:"roles"`
-	EffectiveRoles     []string          `json:"effectiveRoles,omitempty"`
-	Groups             []string          `json:"groups,omitempty"`
+	Groups             []string          `json:"groups,omitempty"` // Migration-only legacy field.
 	AllowMultipleRoles bool              `json:"allowMultipleRoles,omitempty"`
 	UnprotectedAdmin   bool              `json:"unprotectedAdmin,omitempty"`
 	HasSavedPIN        bool              `json:"hasSavedPIN,omitempty"`
 	AllLibraries       bool              `json:"allLibraries"`
-	InheritLibraries   bool              `json:"inheritLibraries,omitempty"`
+	InheritLibraries   bool              `json:"inheritLibraries,omitempty"` // Migration-only legacy field.
 	Libraries          []string          `json:"libraries"`
 	AllGames           bool              `json:"allGames"`
 	Games              []string          `json:"games"`
@@ -68,12 +67,66 @@ type familyProfile struct {
 	Salt               string            `json:"salt,omitempty"`
 	Hash               string            `json:"hash,omitempty"`
 }
+
+// Write-only DTO for POST /api/profiles so unknown/legacy membership group fields are rejected.
+type profileWriteInput struct {
+	ID                 string            `json:"id"`
+	Nickname           string            `json:"nickname"`
+	Avatar             string            `json:"avatar,omitempty"`
+	GuardianID         string            `json:"guardianID,omitempty"`
+	Hidden             bool              `json:"hidden,omitempty"`
+	ForcePINChange     bool              `json:"forcePINChange,omitempty"`
+	UsesGuardianPIN    bool              `json:"usesGuardianPIN,omitempty"`
+	TourPending        bool              `json:"tourPending,omitempty"`
+	PINRequired        *bool             `json:"pinRequired,omitempty"`
+	Roles              []string          `json:"roles"`
+	AllowMultipleRoles bool              `json:"allowMultipleRoles,omitempty"`
+	UnprotectedAdmin   bool              `json:"unprotectedAdmin,omitempty"`
+	HasSavedPIN        bool              `json:"hasSavedPIN,omitempty"`
+	AllLibraries       bool              `json:"allLibraries"`
+	Libraries          []string          `json:"libraries"`
+	AllGames           bool              `json:"allGames"`
+	Games              []string          `json:"games"`
+	Preferences        map[string]string `json:"preferences"`
+	Favorites          map[string]bool   `json:"favorites"`
+	Salt               string            `json:"salt,omitempty"`
+	Hash               string            `json:"hash,omitempty"`
+}
+
+func (in profileWriteInput) toProfile() familyProfile {
+	return familyProfile{
+		ID:                 in.ID,
+		Nickname:           in.Nickname,
+		Avatar:             in.Avatar,
+		GuardianID:         in.GuardianID,
+		Hidden:             in.Hidden,
+		ForcePINChange:     in.ForcePINChange,
+		UsesGuardianPIN:    in.UsesGuardianPIN,
+		TourPending:        in.TourPending,
+		PINRequired:        in.PINRequired,
+		Roles:              in.Roles,
+		AllowMultipleRoles: in.AllowMultipleRoles,
+		UnprotectedAdmin:   in.UnprotectedAdmin,
+		HasSavedPIN:        in.HasSavedPIN,
+		AllLibraries:       in.AllLibraries,
+		Libraries:          in.Libraries,
+		AllGames:           in.AllGames,
+		Games:              in.Games,
+		Preferences:        in.Preferences,
+		Favorites:          in.Favorites,
+		Salt:               in.Salt,
+		Hash:               in.Hash,
+	}
+}
+
+const groupMigrationVersion = 2
+
 type profileDatabase struct {
 	Version              int                      `json:"version"`
 	Enabled              bool                     `json:"enabled"`
 	Epoch                uint64                   `json:"epoch"`
 	Roles                map[string]familyRole    `json:"roles"`
-	Groups               map[string]familyGroup   `json:"groups,omitempty"`
+	Groups               map[string]familyGroup   `json:"groups,omitempty"` // Migration-only legacy field.
 	SelectionVersion     int                      `json:"selectionVersion,omitempty"`
 	GroupDefaultsVersion int                      `json:"groupDefaultsVersion,omitempty"`
 	GuardianNames        map[string]string        `json:"guardianNames,omitempty"`
@@ -123,20 +176,12 @@ func defaultProfileDB() *profileDatabase {
 		rules["wipe"] = accessRule{Mode: "guardian"}
 		roles[item.ID] = familyRole{ID: item.ID, Name: item.Name, Template: item.ID, Rules: rules}
 	}
-	return &profileDatabase{Version: 1, SelectionVersion: 1, GroupDefaultsVersion: 1, Epoch: 1, Groups: defaultProfileGroups(), Roles: roles, Profiles: map[string]familyProfile{}}
-}
-
-func defaultProfileGroups() map[string]familyGroup {
-	return map[string]familyGroup{
-		"g-guardians": {ID: "g-guardians", Name: "Guardians", Roles: []string{"administrator"}},
-		"g-adults":    {ID: "g-adults", Name: "Adults", Roles: []string{"adult"}, LibraryPolicy: "all"},
-		"g-children":  {ID: "g-children", Name: "Children", Roles: []string{"child"}, LibraryPolicy: "all"},
-	}
+	return &profileDatabase{Version: 1, SelectionVersion: 1, GroupDefaultsVersion: groupMigrationVersion, Epoch: 1, Roles: roles, Profiles: map[string]familyProfile{}}
 }
 
 func cloneProfileDB(value *profileDatabase) *profileDatabase {
 	if value == nil {
-		return &profileDatabase{Groups: map[string]familyGroup{}}
+		return &profileDatabase{}
 	}
 	copyDB := *value
 	if value.Roles != nil {
@@ -146,12 +191,16 @@ func cloneProfileDB(value *profileDatabase) *profileDatabase {
 			copyDB.Roles[id] = role
 		}
 	}
-	copyDB.Groups = make(map[string]familyGroup, len(value.Groups))
-	for id, group := range value.Groups {
-		group.Roles = slices.Clone(group.Roles)
-		group.Libraries = slices.Clone(group.Libraries)
-		group.Rules = maps.Clone(group.Rules)
-		copyDB.Groups[id] = group
+	if len(value.Groups) > 0 {
+		copyDB.Groups = make(map[string]familyGroup, len(value.Groups))
+		for id, group := range value.Groups {
+			group.Roles = slices.Clone(group.Roles)
+			group.Libraries = slices.Clone(group.Libraries)
+			group.Rules = maps.Clone(group.Rules)
+			copyDB.Groups[id] = group
+		}
+	} else {
+		copyDB.Groups = nil
 	}
 	copyDB.GuardianNames = maps.Clone(value.GuardianNames)
 	if value.Profiles != nil {
@@ -162,8 +211,11 @@ func cloneProfileDB(value *profileDatabase) *profileDatabase {
 				p.PINRequired = &req
 			}
 			p.Roles = slices.Clone(p.Roles)
-			p.EffectiveRoles = slices.Clone(p.EffectiveRoles)
-			p.Groups = slices.Clone(p.Groups)
+			if len(p.Groups) > 0 {
+				p.Groups = slices.Clone(p.Groups)
+			} else {
+				p.Groups = nil
+			}
 			p.Libraries = slices.Clone(p.Libraries)
 			p.Games = slices.Clone(p.Games)
 			p.Preferences = maps.Clone(p.Preferences)
@@ -201,12 +253,7 @@ func readProfileDBLocked() (*profileDatabase, error) {
 	if json.Unmarshal(data, &value) != nil {
 		return nil, errors.New("Family profile storage is unavailable")
 	}
-	if role, ok := value.Roles["administrator"]; ok && role.Name == "Administrator" {
-		role.Name = "Guardian"
-		value.Roles[role.ID] = role
-	}
-	migrateFamilyRoles(&value)
-	if validateProfileDB(&value) != nil {
+	if prepareProfileDB(&value) != nil {
 		return nil, errors.New("Family profile storage is unavailable")
 	}
 	profileCache = &value
@@ -254,16 +301,8 @@ func validProfileColor(value string) bool {
 	_, err := hex.DecodeString(value[1:])
 	return err == nil
 }
-func validateProfileDB(value *profileDatabase) error {
-	if value == nil || value.Version != 1 || value.Roles == nil || value.Profiles == nil {
-		return errors.New("Invalid family profile data")
-	}
-	for id, name := range value.GuardianNames {
-		if (id != "guardian-1" && id != "guardian-2") || !validProfileName(name) {
-			return errors.New("Invalid Guardian nickname")
-		}
-	}
-	for id, role := range value.Roles {
+func validateRoleMap(roles map[string]familyRole) error {
+	for id, role := range roles {
 		if id != role.ID || !validProfileID(id) || !validProfileName(role.Name) || !validProfileColor(role.Color) {
 			return errors.New("Choose a valid role name")
 		}
@@ -278,6 +317,16 @@ func validateProfileDB(value *profileDatabase) error {
 				return errors.New("Invalid role category")
 			}
 		}
+	}
+	return nil
+}
+
+func validateLegacyProfileDB(value *profileDatabase) error {
+	if value == nil || value.Version != 1 || value.Roles == nil || value.Profiles == nil {
+		return errors.New("Invalid family profile data")
+	}
+	if err := validateRoleMap(value.Roles); err != nil {
+		return err
 	}
 	for id, group := range value.Groups {
 		for action, rule := range group.Rules {
@@ -311,28 +360,57 @@ func validateProfileDB(value *profileDatabase) error {
 			}
 		}
 	}
+	for _, profile := range value.Profiles {
+		for _, groupID := range profile.Groups {
+			if _, ok := value.Groups[groupID]; !ok {
+				if profile.UsesGuardianPIN && groupID == "g-guardians" && len(value.Groups) == 0 {
+					continue
+				}
+				return errors.New("A selected group is unavailable")
+			}
+		}
+		if !profile.UsesGuardianPIN && !profile.AllowMultipleRoles && len(profile.Roles)+len(profile.Groups) > 1 {
+			return errors.New("Enable multiple roles before selecting more than one")
+		}
+	}
+	return nil
+}
+
+func validateProfileDB(value *profileDatabase) error {
+	if value == nil || value.Version != 1 || value.Roles == nil || value.Profiles == nil {
+		return errors.New("Invalid family profile data")
+	}
+	if len(value.Groups) > 0 {
+		return errors.New("Membership groups are no longer supported")
+	}
+	for id, name := range value.GuardianNames {
+		if (id != "guardian-1" && id != "guardian-2") || !validProfileName(name) {
+			return errors.New("Invalid Guardian nickname")
+		}
+	}
+	if err := validateRoleMap(value.Roles); err != nil {
+		return err
+	}
 	linked := map[string]string{}
 	for id, profile := range value.Profiles {
 		if id != profile.ID || !validProfileID(id) {
 			return errors.New("Invalid profile identity")
 		}
-		missingName, missingRole := !validProfileName(profile.Nickname), len(profile.Roles)+len(profile.Groups) == 0
+		if len(profile.Groups) > 0 || profile.InheritLibraries {
+			return errors.New("Membership groups are no longer supported")
+		}
+		missingName, missingRole := !validProfileName(profile.Nickname), len(profile.Roles) == 0
 		if missingName && missingRole {
-			return errors.New("Choose a nickname and at least one role or group")
+			return errors.New("Choose a nickname and at least one role")
 		}
 		if missingName {
 			return errors.New("Choose a nickname")
 		}
 		if missingRole {
-			return errors.New("Choose at least one role or group")
+			return errors.New("Choose at least one role")
 		}
-		for _, group := range profile.Groups {
-			if _, ok := value.Groups[group]; !ok {
-				return errors.New("A selected group is unavailable")
-			}
-		}
-		if !profile.UsesGuardianPIN && !profile.AllowMultipleRoles && len(profile.Roles)+len(profile.Groups) > 1 {
-			return errors.New("Enable multiple Roles and Groups before selecting more than one")
+		if !profile.UsesGuardianPIN && !profile.AllowMultipleRoles && len(profile.Roles) > 1 {
+			return errors.New("Enable multiple roles before selecting more than one")
 		}
 		for _, role := range profile.Roles {
 			if _, ok := value.Roles[role]; !ok {
@@ -403,25 +481,9 @@ func roleRank(mode string) int {
 	}
 }
 func mergedProfileRules(db *profileDatabase, p familyProfile) map[string]accessRule {
-	bundles := []map[string]accessRule{}
+	bundles := make([]map[string]accessRule, 0, len(p.Roles))
 	for _, id := range p.Roles {
 		bundles = append(bundles, db.Roles[id].Rules)
-	}
-	for _, id := range p.Groups {
-		group := db.Groups[id]
-		if len(group.Rules) != 0 {
-			// Partial/older documents inherit omitted actions instead of granting
-			// them implicitly. Explicit custom rules replace only that action.
-			rules := mergedProfileRules(db, familyProfile{Roles: group.Roles})
-			for action, rule := range group.Rules {
-				rules[action] = rule
-			}
-			bundles = append(bundles, rules)
-		} else {
-			for _, role := range group.Roles {
-				bundles = append(bundles, db.Roles[role].Rules)
-			}
-		}
 	}
 	result := map[string]accessRule{}
 	for action := range accessActions {
@@ -453,18 +515,6 @@ func mergedProfileRules(db *profileDatabase, p familyProfile) map[string]accessR
 	wipe.Mode = "guardian"
 	result["wipe"] = wipe
 	return result
-}
-
-func effectiveProfileRoles(db *profileDatabase, p familyProfile) []string {
-	list := append([]string{}, p.Roles...)
-	for _, id := range p.Groups {
-		for _, role := range db.Groups[id].Roles {
-			if !containsProfileID(list, role) {
-				list = append(list, role)
-			}
-		}
-	}
-	return list
 }
 
 func profileMode(r *http.Request, action string) string {
@@ -566,7 +616,7 @@ func profileGate(next http.Handler) http.Handler {
 		var view *profileContext
 		if ok {
 			if profile, exists := sessionProfile(db, session); exists {
-				view = &profileContext{effectiveProfileLibraries(db, profile), mergedProfileRules(db, profile), db.Epoch}
+				view = &profileContext{profile, mergedProfileRules(db, profile), db.Epoch}
 			}
 		}
 		profileMu.Unlock()
@@ -609,10 +659,9 @@ func profileGate(next http.Handler) http.Handler {
 		next.ServeHTTP(w, r)
 	})
 }
-func publicProfile(p familyProfile, databases ...*profileDatabase) familyProfile {
-	if len(databases) > 0 {
-		p.EffectiveRoles = effectiveProfileRoles(databases[0], p)
-	}
+func publicProfile(p familyProfile) familyProfile {
+	p.Groups = nil
+	p.InheritLibraries = false
 	p.HasSavedPIN = p.Hash != "" || p.UsesGuardianPIN
 	p.Salt = ""
 	p.Hash = ""
@@ -663,6 +712,8 @@ func handleProfiles(w http.ResponseWriter, r *http.Request) {
 	if r.Method != "GET" {
 		accessConfigMu.Lock()
 		defer accessConfigMu.Unlock()
+		setupMu.Lock()
+		defer setupMu.Unlock()
 	}
 	if manage && !checkAccess(w, r, []string{"admin"}) {
 		return
@@ -678,7 +729,7 @@ func handleProfiles(w http.ResponseWriter, r *http.Request) {
 		if manage {
 			profiles := []familyProfile{}
 			for _, p := range db.Profiles {
-				profiles = append(profiles, publicProfile(p, db))
+				profiles = append(profiles, publicProfile(p))
 			}
 			sort.Slice(profiles, func(i, j int) bool {
 				return strings.ToLower(profiles[i].Nickname) < strings.ToLower(profiles[j].Nickname)
@@ -687,7 +738,7 @@ func handleProfiles(w http.ResponseWriter, r *http.Request) {
 			for action := range accessActions {
 				groups[action] = accessGroup(action)
 			}
-			profileReply(w, map[string]any{"enabled": db.Enabled, "profiles": profiles, "roles": db.Roles, "profileGroups": db.Groups, "roleDefaults": defaultProfileDB().Roles, "groupDefaults": defaultProfileGroups(), "libraries": profileLibraries(), "actions": accessActions, "levels": accessDefaultLevels, "groups": groups, "pinProtectedActions": profileAdministrativeActions, "guardians": publicGuardians(), "guardianConfigured": guardianAvailable()})
+			profileReply(w, map[string]any{"enabled": db.Enabled, "profiles": profiles, "roles": db.Roles, "roleDefaults": defaultProfileDB().Roles, "libraries": profileLibraries(), "actions": accessActions, "levels": accessDefaultLevels, "groups": groups, "pinProtectedActions": profileAdministrativeActions, "guardians": publicGuardians(), "guardianConfigured": guardianAvailable()})
 			return
 		}
 		roleNames := map[string]string{}
@@ -699,13 +750,13 @@ func handleProfiles(w http.ResponseWriter, r *http.Request) {
 			if p.Hidden {
 				continue
 			}
-			profiles = append(profiles, map[string]any{"id": p.ID, "nickname": p.Nickname, "avatar": p.Avatar, "pinRequired": profileRequiresPIN(p), "roles": effectiveProfileRoles(db, p), "groups": p.Groups, "usesGuardianPIN": p.UsesGuardianPIN, "guardianID": p.GuardianID})
+			profiles = append(profiles, map[string]any{"id": p.ID, "nickname": p.Nickname, "avatar": p.Avatar, "pinRequired": profileRequiresPIN(p), "roles": p.Roles, "usesGuardianPIN": p.UsesGuardianPIN, "guardianID": p.GuardianID})
 		}
 		sort.Slice(profiles, func(i, j int) bool { return profiles[i]["nickname"].(string) < profiles[j]["nickname"].(string) })
 		p, active := currentProfileLocked(r, db)
 		var current any
 		if active && db.Enabled {
-			current = publicProfile(p, db)
+			current = publicProfile(p)
 		}
 		profileReply(w, map[string]any{"enabled": db.Enabled, "needsProfile": db.Enabled && !setupRequired.Load() && !active, "profiles": profiles, "roleNames": roleNames, "roleColors": func() map[string]string {
 			colors := map[string]string{}
@@ -722,10 +773,8 @@ func handleProfiles(w http.ResponseWriter, r *http.Request) {
 	}
 	var body struct {
 		Operation        string
-		Profile          familyProfile
+		Profile          profileWriteInput
 		Role             familyRole
-		Group            familyGroup
-		Members          []string
 		PIN              string
 		ConfirmPIN       string
 		ClearAvatar      bool
@@ -736,6 +785,8 @@ func handleProfiles(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	copy := cloneProfileDB(db)
+	var savedProfile *familyProfile
+	var pinSyncOld, pinSyncNext *pinRecord
 	switch body.Operation {
 	case "configure":
 		if body.Enabled == nil {
@@ -745,7 +796,7 @@ func handleProfiles(w http.ResponseWriter, r *http.Request) {
 		if *body.Enabled {
 			record, err := readPINRecord()
 			if err != nil || record == nil {
-				writeAccessError(w, 428, "pin_setup_required", nil, "Create a Guardian PIN before enabling profiles.")
+				writeAccessError(w, 428, "pin_setup_required", nil, "Create a Guardian profile and PIN before enabling profiles.")
 				return
 			}
 
@@ -754,19 +805,129 @@ func handleProfiles(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 		copy.Enabled = *body.Enabled
+	case "createGuardianProfile", "promoteGuardianProfile":
+		if !validPIN(body.PIN) || body.PIN != body.ConfirmPIN {
+			http.Error(w, "Enter the same 4-digit PIN twice.", 400)
+			return
+		}
+		oldRecord, pinErr := readPINRecord()
+		if pinErr != nil {
+			http.Error(w, "Family controls unavailable.", 503)
+			return
+		}
+		slot, slotErr := nextAvailableGuardianSlot(oldRecord, body.Profile.GuardianID)
+		if slotErr != nil {
+			status := 400
+			if errors.Is(slotErr, errGuardianSlotsFull) {
+				status = 409
+			}
+			http.Error(w, slotErr.Error(), status)
+			return
+		}
+		var p familyProfile
+		if body.Operation == "createGuardianProfile" {
+			if body.Profile.ID != "" {
+				if _, exists := copy.Profiles[body.Profile.ID]; exists {
+					http.Error(w, "Use Guardian promotion for an existing profile.", 400)
+					return
+				}
+			}
+			p = body.Profile.toProfile()
+			key, keyErr := randomKey()
+			if keyErr != nil {
+				http.Error(w, "Could not create profile.", 503)
+				return
+			}
+			p.ID = "p-" + key[:24]
+			p.Nickname = strings.TrimSpace(p.Nickname)
+			avatar, avatarErr := normalizeProfileAvatar(p.Avatar)
+			if avatarErr != nil {
+				http.Error(w, avatarErr.Error(), 400)
+				return
+			}
+			p.Avatar = avatar
+			if p.Preferences == nil {
+				p.Preferences = map[string]string{}
+			}
+			p.Favorites = nil
+		} else {
+			old, exists := copy.Profiles[body.Profile.ID]
+			if !exists {
+				http.Error(w, "Choose an existing profile to promote.", 404)
+				return
+			}
+			if old.UsesGuardianPIN {
+				http.Error(w, "This profile is already a GameShelf Guardian.", 409)
+				return
+			}
+			p = old
+			if trimmed := strings.TrimSpace(body.Profile.Nickname); trimmed != "" {
+				p.Nickname = trimmed
+			}
+			if body.Profile.Avatar != "" || body.ClearAvatar {
+				avatar, avatarErr := normalizeProfileAvatar(body.Profile.Avatar)
+				if avatarErr != nil {
+					http.Error(w, avatarErr.Error(), 400)
+					return
+				}
+				p.Avatar = avatar
+			}
+			if body.Profile.Preferences != nil {
+				merged := map[string]string{}
+				for k, v := range old.Preferences {
+					merged[k] = v
+				}
+				for k, v := range body.Profile.Preferences {
+					merged[k] = v
+				}
+				p.Preferences = merged
+			}
+		}
+		required := true
+		p.GuardianID = slot
+		p.UsesGuardianPIN = true
+		p.Salt = ""
+		p.Hash = ""
+		p.HasSavedPIN = false
+		p.PINRequired = &required
+		p.Roles = []string{"administrator"}
+		p.Groups = nil
+		p.AllowMultipleRoles = false
+		p.AllLibraries = true
+		p.InheritLibraries = false
+		p.Libraries = nil
+		p.AllGames = true
+		p.Games = nil
+		p.ForcePINChange = false
+		p.UnprotectedAdmin = false
+		if body.Enabled != nil && *body.Enabled {
+			copy.Enabled = true
+		}
+		copy.Profiles[p.ID] = p
+		if err := validateProfileDB(copy); err != nil {
+			http.Error(w, err.Error(), 400)
+			return
+		}
+		nextRecord, recErr := prepareGuardianPINRecord(oldRecord, slot, body.PIN, p.Nickname)
+		if recErr != nil {
+			http.Error(w, recErr.Error(), 400)
+			return
+		}
+		commitGuardianProfileWrite(w, r, db, copy, oldRecord, nextRecord, slot, p, body.Operation)
+		return
 	case "profile", "linkGuardian", "unlinkGuardian":
-		p := body.Profile
+		p := body.Profile.toProfile()
 		old, exists := copy.Profiles[p.ID]
 		if body.Operation == "profile" && (p.UsesGuardianPIN != old.UsesGuardianPIN || p.UsesGuardianPIN && guardianID(p.GuardianID) != guardianID(old.GuardianID)) {
-			http.Error(w, "Use Manage Guardians to link or unlink a Guardian profile.", 400)
+			http.Error(w, "Use Guardian promotion or removal to change a profile's Guardian status.", 400)
 			return
 		}
 		if body.Operation == "linkGuardian" && !p.UsesGuardianPIN || body.Operation == "unlinkGuardian" && (!exists || !old.UsesGuardianPIN || p.UsesGuardianPIN) {
 			http.Error(w, "Choose a valid Guardian profile link.", 400)
 			return
 		}
-		if !p.UsesGuardianPIN && containsProfileID(effectiveProfileRoles(copy, p), "administrator") {
-			http.Error(w, "The Guardian role and Guardians group are assigned through Manage Guardians.", 400)
+		if !p.UsesGuardianPIN && containsProfileID(p.Roles, "administrator") {
+			http.Error(w, "The Guardian role requires a Guardian PIN.", 400)
 			return
 		}
 		if !exists {
@@ -785,7 +946,6 @@ func handleProfiles(w http.ResponseWriter, r *http.Request) {
 		}
 		p.Salt = old.Salt
 		p.Hash = old.Hash
-		p.EffectiveRoles = nil
 		p.HasSavedPIN = false
 		if p.Preferences == nil {
 			p.Preferences = old.Preferences
@@ -819,7 +979,7 @@ func handleProfiles(w http.ResponseWriter, r *http.Request) {
 			required := true
 			p.PINRequired = &required
 			p.Roles = []string{"administrator"}
-			p.Groups = []string{"g-guardians"}
+			p.Groups = nil
 			p.AllowMultipleRoles = false
 			p.AllLibraries = true
 			p.InheritLibraries = false
@@ -865,14 +1025,23 @@ func handleProfiles(w http.ResponseWriter, r *http.Request) {
 		if old.UsesGuardianPIN && !p.UsesGuardianPIN && p.Avatar == "builtin:ember-knight" {
 			p.Avatar = "builtin:moonlit-knight"
 		}
-		if p.Avatar == "builtin:ember-knight" && !containsProfileID(effectiveProfileRoles(db, p), "administrator") {
+		if p.Avatar == "builtin:ember-knight" && !containsProfileID(p.Roles, "administrator") {
 			http.Error(w, "The GameShelf Guardian portrait belongs to the Guardian role.", 400)
 			return
 		}
 		copy.Profiles[p.ID] = p
+		savedCopy := p
+		savedProfile = &savedCopy
+		if p.UsesGuardianPIN {
+			if rec, recErr := readPINRecord(); recErr == nil && rec != nil && guardianSlotName(rec, p.GuardianID) != p.Nickname {
+				pinSyncOld = rec
+				pinSyncNext = clonePINRecord(rec)
+				setGuardianSlotName(pinSyncNext, p.GuardianID, p.Nickname)
+			}
+		}
 	case "deleteProfile":
 		if copy.Profiles[body.Profile.ID].UsesGuardianPIN {
-			http.Error(w, "Use Manage Guardians to remove this profile's Guardian link before deleting it.", 409)
+			http.Error(w, "Use Remove Guardian to demote or delete a Guardian profile.", 409)
 			return
 		}
 		if _, ok := copy.Profiles[body.Profile.ID]; !ok {
@@ -932,115 +1101,6 @@ func handleProfiles(w http.ResponseWriter, r *http.Request) {
 			defaults.Name = old.Name
 		}
 		copy.Roles[old.ID] = defaults
-	case "group":
-		group := body.Group
-		group.Name = strings.TrimSpace(group.Name)
-		if group.ID == "g-guardians" {
-			// Membership and permissions belong to the Guardian linking workflow.
-			group.Roles = []string{"administrator"}
-			group.Color = ""
-			group.Rules = nil
-			if !validProfileName(group.Name) {
-				http.Error(w, "Choose a group name.", 400)
-				return
-			}
-			copy.Groups[group.ID] = group
-			break
-		}
-		if containsProfileID(group.Roles, "administrator") {
-			http.Error(w, "Use Manage Guardians to assign Guardian membership.", 400)
-			return
-		}
-		// Evaluate the exact effective group permissions, including custom rules.
-		probe := cloneProfileDB(copy)
-		probe.Groups["group-preview"] = group
-		if profileHasAdministrativeActions(probe, familyProfile{Groups: []string{"group-preview"}}) && !body.AcknowledgeAdmin {
-			http.Error(w, "Acknowledge the group's administrative permissions before saving.", 400)
-			return
-		}
-		if group.ID == "" {
-			key, err := randomKey()
-			if err != nil {
-				http.Error(w, "Could not create group.", 503)
-				return
-			}
-			group.ID = "g-" + key[:24]
-		}
-		if len(group.Rules) != 0 {
-			wipe := group.Rules["wipe"]
-			wipe.Mode = "guardian"
-			group.Rules["wipe"] = wipe
-		}
-		copy.Groups[group.ID] = group
-		for _, id := range body.Members {
-			if _, ok := copy.Profiles[id]; !ok {
-				http.Error(w, "A selected profile is unavailable.", 400)
-				return
-			}
-		}
-		for id, p := range copy.Profiles {
-			old := p
-			out := []string{}
-			for _, g := range p.Groups {
-				if g != group.ID {
-					out = append(out, g)
-				}
-			}
-			if containsProfileID(body.Members, id) {
-				if p.UsesGuardianPIN {
-					http.Error(w, "Guardian-linked profiles keep their full administrative role.", 400)
-					return
-				}
-				out = append(out, group.ID)
-				if !p.AllowMultipleRoles {
-					p.Roles = nil
-					out = []string{group.ID}
-				}
-			}
-			p.Groups = out
-			if len(p.Groups)+len(p.Roles) == 0 {
-				p.Roles = []string{"child"}
-			}
-			if profileHasAdministrativeActions(copy, p) && (!profileHasAdministrativeActions(db, old) || !profileRequiresPIN(p) && !p.UnprotectedAdmin) {
-				if !body.AcknowledgeAdmin {
-					http.Error(w, "Acknowledge the group's administrative permissions before saving.", 400)
-					return
-				}
-				if !profileRequiresPIN(p) {
-					p.UnprotectedAdmin = true
-				}
-			}
-			copy.Profiles[id] = p
-		}
-	case "resetGroup":
-		defaults, ok := defaultProfileGroups()[body.Group.ID]
-		if !ok {
-			http.Error(w, "Choose a default group.", 400)
-			return
-		}
-		copy.Groups[defaults.ID] = defaults
-		for _, p := range copy.Profiles {
-			if containsProfileID(p.Groups, defaults.ID) && profileHasAdministrativeActions(copy, p) && !profileRequiresPIN(p) && !p.UnprotectedAdmin {
-				http.Error(w, "Set a PIN for group members before restoring administrative permissions.", 400)
-				return
-			}
-		}
-	case "deleteGroup":
-		if _, ok := defaultProfileGroups()[body.Group.ID]; ok {
-			http.Error(w, "Default groups can be renamed or reset, but not removed.", 409)
-			return
-		}
-		if _, ok := copy.Groups[body.Group.ID]; !ok {
-			http.NotFound(w, r)
-			return
-		}
-		for _, p := range copy.Profiles {
-			if containsProfileID(p.Groups, body.Group.ID) {
-				http.Error(w, "Move profiles out of this group before removing it.", 409)
-				return
-			}
-		}
-		delete(copy.Groups, body.Group.ID)
 	case "deleteRole":
 		if body.Role.ID == "child" || body.Role.ID == "adult" || body.Role.ID == "elevated" || body.Role.ID == "administrator" {
 			http.Error(w, "Starter roles can be edited, but not removed.", 409)
@@ -1052,23 +1112,34 @@ func handleProfiles(w http.ResponseWriter, r *http.Request) {
 				return
 			}
 		}
-		for _, g := range copy.Groups {
-			if containsProfileID(g.Roles, body.Role.ID) {
-				http.Error(w, "Remove this role from its groups first.", 409)
-				return
-			}
-		}
 		delete(copy.Roles, body.Role.ID)
 	default:
 		http.Error(w, "Unknown profile change.", 400)
 		return
 	}
+	if err := validateProfileDB(copy); err != nil {
+		http.Error(w, err.Error(), 400)
+		return
+	}
+	if pinSyncNext != nil {
+		if err := saveJSONFile(pinPath(), pinSyncNext, 0600); err != nil {
+			http.Error(w, "Could not update Guardian name.", 503)
+			return
+		}
+	}
 	if err := saveProfileDBLocked(copy, true); err != nil {
+		if pinSyncOld != nil {
+			saveJSONFile(pinPath(), pinSyncOld, 0600)
+		}
 		http.Error(w, err.Error(), 400)
 		return
 	}
 	auditProfile(r, "Family profile configuration changed ("+body.Operation+")")
-	profileReply(w, map[string]any{"saved": true})
+	reply := map[string]any{"saved": true}
+	if savedProfile != nil {
+		reply["profile"] = publicProfile(*savedProfile)
+	}
+	profileReply(w, reply)
 }
 func allowProfileAttempt(r *http.Request) bool {
 	ip, _, err := net.SplitHostPort(r.RemoteAddr)
@@ -1152,7 +1223,16 @@ func handleProfileLogin(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 	if p.ForcePINChange {
-		if err := issueProfileEdit(w, r, p.ID, true, db.Epoch); err != nil {
+		old := profileCookie(r)
+		if old != "" {
+			delete(profileSessions, old)
+		}
+		clearProfileEditLocked(nil, r, old)
+		http.SetCookie(w, &http.Cookie{Name: "gameshelf-profile", Value: "", Path: "/", MaxAge: -1, HttpOnly: true, SameSite: http.SameSiteStrictMode, Secure: r.TLS != nil})
+		accessMu.Lock()
+		delete(accessSessions, pinCookie(r))
+		accessMu.Unlock()
+		if err := issueProfileEdit(w, r, p.ID, "", true, db.Epoch); err != nil {
 			http.Error(w, err.Error(), 503)
 			return
 		}
@@ -1174,9 +1254,11 @@ func handleProfileLogin(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, "Could not open profile.", 503)
 		return
 	}
-	if old := profileCookie(r); old != "" {
+	old := profileCookie(r)
+	if old != "" {
 		delete(profileSessions, old)
 	}
+	clearProfileEditLocked(w, r, old)
 	showTour := p.TourPending
 	if showTour && p.ID != "guardian" {
 		copy := cloneProfileDB(db)
@@ -1194,7 +1276,7 @@ func handleProfileLogin(w http.ResponseWriter, r *http.Request) {
 	accessMu.Lock()
 	delete(accessSessions, pinCookie(r))
 	accessMu.Unlock()
-	profileReply(w, map[string]any{"profile": publicProfile(p, db), "showTour": showTour})
+	profileReply(w, map[string]any{"profile": publicProfile(p), "showTour": showTour})
 	logEvent("profile", "%s signed in", p.Nickname)
 }
 func handleProfileLogout(w http.ResponseWriter, r *http.Request) {
@@ -1203,11 +1285,9 @@ func handleProfileLogout(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	profileMu.Lock()
-	if c, e := r.Cookie("gameshelf-profile-edit"); e == nil {
-		delete(profileEdits, c.Value)
-	}
-	http.SetCookie(w, &http.Cookie{Name: "gameshelf-profile-edit", Value: "", Path: "/api/profiles", MaxAge: -1, HttpOnly: true, SameSite: http.SameSiteStrictMode, Secure: r.TLS != nil})
-	delete(profileSessions, profileCookie(r))
+	old := profileCookie(r)
+	clearProfileEditLocked(w, r, old)
+	delete(profileSessions, old)
 	profileMu.Unlock()
 	accessMu.Lock()
 	delete(accessSessions, pinCookie(r))
@@ -1312,30 +1392,135 @@ func profileVisibleMounts(r *http.Request) []string {
 	return readableLibraryMounts()
 }
 
-func migrateFamilyRoles(db *profileDatabase) {
-	if db.Groups == nil {
-		db.Groups = map[string]familyGroup{}
-	}
-	for id, group := range db.Groups {
-		if len(group.Rules) != 0 {
-			wipe := group.Rules["wipe"]
-			wipe.Mode = "guardian"
-			group.Rules["wipe"] = wipe
-			db.Groups[id] = group
+func normalizeElevatedRoles(roles []string) []string {
+	out := make([]string, 0, len(roles))
+	for _, role := range roles {
+		if role == "elevated" {
+			role = "adult"
+		}
+		if !containsProfileID(out, role) {
+			out = append(out, role)
 		}
 	}
-	if db.GroupDefaultsVersion == 0 {
-		for id, group := range defaultProfileGroups() {
-			if _, exists := db.Groups[id]; !exists {
-				db.Groups[id] = group
+	return out
+}
+
+func resolveLegacyGroupLibraries(db *profileDatabase, p familyProfile) familyProfile {
+	if !p.InheritLibraries || p.UsesGuardianPIN {
+		p.InheritLibraries = false
+		return p
+	}
+	all := false
+	granted := map[string]bool{}
+	for _, id := range p.Groups {
+		group, exists := db.Groups[id]
+		if !exists {
+			continue
+		}
+		switch group.LibraryPolicy {
+		case "all":
+			all = true
+		case "selected":
+			for _, library := range group.Libraries {
+				granted[library] = true
 			}
 		}
-		db.GroupDefaultsVersion = 1
 	}
-	if group, ok := db.Groups["g-guardians"]; ok {
-		group.Roles = []string{"administrator"}
-		group.Color = ""
-		db.Groups[group.ID] = group
+	p.InheritLibraries = false
+	if all {
+		return p
+	}
+	allowed := []string{}
+	for library := range granted {
+		if p.AllLibraries || containsProfileID(p.Libraries, library) {
+			allowed = append(allowed, library)
+		}
+	}
+	sort.Strings(allowed)
+	p.AllLibraries = false
+	p.Libraries = allowed
+	return p
+}
+
+func migratedGroupRoleID(existing map[string]familyRole, groupID string) string {
+	base := "r-group-" + groupID
+	if len(base) > 128 {
+		sum := sha256.Sum256([]byte(groupID))
+		base = fmt.Sprintf("r-group-%x", sum[:16])
+	}
+	if _, clash := existing[base]; !clash {
+		return base
+	}
+	sum := sha256.Sum256([]byte(groupID))
+	for i := 2; ; i++ {
+		suffix := fmt.Sprintf("-%d", i)
+		candidate := base + suffix
+		if len(candidate) > 128 {
+			candidate = fmt.Sprintf("r-group-%x%s", sum[:16], suffix)
+		}
+		if _, clash := existing[candidate]; !clash {
+			return candidate
+		}
+	}
+}
+
+func migratedGroupRoleName(existing map[string]familyRole, baseName string) string {
+	base := strings.TrimSpace(baseName)
+	if base == "" {
+		base = "Group Role"
+	}
+	taken := func(candidate string) bool {
+		for _, r := range existing {
+			if strings.EqualFold(strings.TrimSpace(r.Name), candidate) {
+				return true
+			}
+		}
+		return false
+	}
+	if !taken(base) {
+		return base
+	}
+	fit := func(stem, suffix string) string {
+		runes := []rune(stem)
+		suffixLen := utf8.RuneCountInString(suffix)
+		if len(runes)+suffixLen > 60 {
+			runes = runes[:max(1, 60-suffixLen)]
+		}
+		return strings.TrimSpace(string(runes)) + suffix
+	}
+	if candidate := fit(base, " (Group)"); !taken(candidate) {
+		return candidate
+	}
+	for i := 2; ; i++ {
+		if candidate := fit(base, fmt.Sprintf(" (Group %d)", i)); !taken(candidate) {
+			return candidate
+		}
+	}
+}
+
+func normalizePreMigrationFields(db *profileDatabase) {
+	if role, ok := db.Roles["administrator"]; ok && role.Name == "Administrator" {
+		role.Name = "Guardian"
+		db.Roles[role.ID] = role
+	}
+	_, hasElevated := db.Roles["elevated"]
+	_, hasAdult := db.Roles["adult"]
+	if hasElevated {
+		delete(db.Roles, "elevated")
+	}
+	if hasElevated || hasAdult {
+		for id, g := range db.Groups {
+			if containsProfileID(g.Roles, "elevated") {
+				g.Roles = normalizeElevatedRoles(g.Roles)
+				db.Groups[id] = g
+			}
+		}
+		for id, p := range db.Profiles {
+			if containsProfileID(p.Roles, "elevated") {
+				p.Roles = normalizeElevatedRoles(p.Roles)
+				db.Profiles[id] = p
+			}
+		}
 	}
 	if db.SelectionVersion == 0 {
 		for id, p := range db.Profiles {
@@ -1344,6 +1529,22 @@ func migrateFamilyRoles(db *profileDatabase) {
 		}
 		db.SelectionVersion = 1
 	}
+}
+
+func prepareProfileDB(db *profileDatabase) error {
+	if db == nil || db.Version != 1 || db.Roles == nil || db.Profiles == nil {
+		return errors.New("Invalid family profile data")
+	}
+	normalizePreMigrationFields(db)
+	if err := validateLegacyProfileDB(db); err != nil {
+		return err
+	}
+	migrateFamilyRoles(db)
+	return validateProfileDB(db)
+}
+
+func migrateFamilyRoles(db *profileDatabase) {
+	normalizePreMigrationFields(db)
 	for id, role := range db.Roles {
 		if role.Rules == nil {
 			role.Rules = map[string]accessRule{}
@@ -1360,32 +1561,90 @@ func migrateFamilyRoles(db *profileDatabase) {
 		}
 		db.Roles[id] = role
 	}
-	if _, ok := db.Roles["elevated"]; ok {
-		delete(db.Roles, "elevated")
-		for id, p := range db.Profiles {
-			out := []string{}
-			for _, role := range p.Roles {
-				if role == "elevated" {
-					role = "adult"
-				}
-				if !containsProfileID(out, role) {
-					out = append(out, role)
+	migratedGroupRoles := map[string]string{}
+	if len(db.Groups) > 0 {
+		groupIDs := make([]string, 0, len(db.Groups))
+		for id := range db.Groups {
+			groupIDs = append(groupIDs, id)
+		}
+		sort.Strings(groupIDs)
+		for _, id := range groupIDs {
+			group := db.Groups[id]
+			if id == "g-guardians" || len(group.Rules) == 0 {
+				continue
+			}
+			rules := mergedProfileRules(db, familyProfile{Roles: group.Roles})
+			for action, rule := range group.Rules {
+				rules[action] = rule
+			}
+			// The legacy read migration inserted Wipe into every custom group.
+			// Omitted Wipe therefore reset presentation instead of inheriting it.
+			wipe := group.Rules["wipe"]
+			wipe.Mode = "guardian"
+			rules["wipe"] = wipe
+			template := ""
+			if len(group.Roles) > 0 {
+				base := db.Roles[group.Roles[0]]
+				if base.Template != "" && base.Template != "administrator" {
+					template = base.Template
+				} else if group.Roles[0] == "child" || group.Roles[0] == "adult" {
+					template = group.Roles[0]
 				}
 			}
-			p.Roles = out
-			db.Profiles[id] = p
+			roleID := migratedGroupRoleID(db.Roles, id)
+			roleName := migratedGroupRoleName(db.Roles, group.Name)
+			db.Roles[roleID] = familyRole{
+				ID:       roleID,
+				Name:     roleName,
+				Color:    group.Color,
+				Template: template,
+				Rules:    rules,
+			}
+			migratedGroupRoles[id] = roleID
 		}
 	}
 	for id, p := range db.Profiles {
+		p = resolveLegacyGroupLibraries(db, p)
 		if p.UsesGuardianPIN {
 			p.GuardianID = guardianID(p.GuardianID)
 			p.Roles = []string{"administrator"}
-			p.Groups = []string{"g-guardians"}
+			p.Groups = nil
 			p.AllowMultipleRoles = false
+		} else {
+			if len(p.Groups) > 0 {
+				expanded := make([]string, 0, len(p.Roles)+len(p.Groups))
+				for _, roleID := range p.Roles {
+					if !containsProfileID(expanded, roleID) {
+						expanded = append(expanded, roleID)
+					}
+				}
+				for _, groupID := range p.Groups {
+					if customRoleID, ok := migratedGroupRoles[groupID]; ok {
+						if !containsProfileID(expanded, customRoleID) {
+							expanded = append(expanded, customRoleID)
+						}
+						continue
+					}
+					if group, ok := db.Groups[groupID]; ok {
+						for _, roleID := range group.Roles {
+							if !containsProfileID(expanded, roleID) {
+								expanded = append(expanded, roleID)
+							}
+						}
+					}
+				}
+				p.Roles = expanded
+				if len(p.Roles) > 1 {
+					p.AllowMultipleRoles = true
+				}
+			}
+			p.Groups = nil
 		}
-		if p.Avatar == "builtin:ember-knight" && !containsProfileID(effectiveProfileRoles(db, p), "administrator") {
+		if p.Avatar == "builtin:ember-knight" && !containsProfileID(p.Roles, "administrator") {
 			p.Avatar = "builtin:moonlit-knight"
 		}
 		db.Profiles[id] = p
 	}
+	db.Groups = nil
+	db.GroupDefaultsVersion = groupMigrationVersion
 }

@@ -11,7 +11,7 @@
     ['#view-toggle', 'See it your way', 'Switch between cover cards and a compact list. Your preference is remembered.'],
     ['#random-game', 'Let the dice choose', 'Roll for a random game when you want a little inspiration. Roll again or return to your library.'],
     ['#open-cart', 'Build a Playlist', 'Use + on a game to collect it here, then download the selection together in one ZIP.','playlistFeature'],
-    ['#profile-switcher','Your Own Shelf','Choose a Family Profile to use its games, favorites, and appearance. Guardian Controls can manage the shared shelf.'],
+    ['#profile-switcher','Your Own Shelf','Open Personal Preferences to update your name, photo, theme, or PIN, or switch to another Family Profile.'],
     ['#build-info', 'Make yourself at home', 'Change themes and library options, manage sources, or replay this tour from Settings.','settings']
   ];
   let steps=[],index=0,highlighted=null,frame=null,revealTimer=null,stepVersion=0,popoverMotion=null;

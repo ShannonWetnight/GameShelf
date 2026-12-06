@@ -170,14 +170,13 @@ These checks use the local Codex workflow and existing Edge tooling. They do not
 
 ### Family profiles and sharing
 - [x] Optional Family Controls initialization during setup: local nickname/PIN profiles, without sign-in accounts.
-- [x] Starter permission roles (Child, Adult, Guardian) plus custom roles/groups. Support as many profiles as available storage permits, with sensible management and abuse safeguards.
-- [x] Assign libraries and individual games per profile; combine role/group permissions and retain each profile's preferences and favorites.
+- [x] Starter permission roles (Child, Adult, Guardian) plus custom roles, with optional multiple direct roles per profile. Support as many profiles as available storage permits, with sensible management and abuse safeguards.
+- [x] Assign libraries and individual games per profile; combine direct role permissions and retain each profile's preferences and favorites.
 - [x] Optional per-profile PIN entry for non-administrative shelves; require an explicit waiver for administrative access without a personal PIN, while retaining Guardian-only locks.
 - [x] Square profile photo cards, 50 original game-inspired portraits and an exclusive Guardian portrait, cropped uploads, and shared minimal PIN sign-in. Include photos in protected profile backups.
-- [x] Portable profile backups: nicknames, settings, roles, group memberships, permissions, library grants, and salted PIN verifiers (never plaintext). Require Guardian approval when protected and offer an optional separate passphrase for AES-GCM profile exports/restores; keep imported profiles disabled on a fresh server until a new Guardian PIN is created.
+- [x] Portable profile backups: nicknames, settings, roles, permissions, library/game limits, and salted PIN verifiers (never plaintext), with lossless migration for legacy group-era backups. Require Guardian approval when protected and offer an optional separate passphrase for AES-GCM profile exports/restores; keep imported profiles disabled on a fresh server until a new Guardian PIN is created.
 - [ ] **Next major release companion:** Anonymous public live demo for the GameShelf website: isolated visitor sessions, disposable state, generic sample games, download/network limits, and abuse controls so visitors cannot collide or persist changes globally. No live online artwork lookup or game-provider downloads; use approved bundled sample artwork and files.
 - [x] Compact settings with themed help, menu-scoped PIN approval, a separate PIN configurator, and release-only UI scaling with resolution-aware defaults.
-- [x] Shared library assignments for role-backed groups, with opt-in inheritance and individual library/game limits.
 - [x] Optional Guardian profile creation and PIN association, three-column full-photo profiles, role tooltips and colors, and three built-in role choices.
 - [x] Built-in and uploaded profile photo zoom/tilt tools, theme preview, explicit library access choices, and one-time permission-aware profile tours.
 - [x] Game Over: complete application-state Wipe with Export Data in its backup reminder, typed Game Over confirmation, one fresh approval at entry when protected, and confined deletion that preserves original game files.
@@ -187,8 +186,7 @@ These checks use the local Codex workflow and existing Edge tooling. They do not
 - [x] Optional backup passphrases with generation, copy/show controls and explicit acknowledgment for unencrypted profile exports.
 - [x] Stage setup libraries for profile assignments, retain completed setup state, and highlight unfinished setup.
 - [x] Separate personal Require PIN and Guardian PIN authority, with Guardian-only Wipe.
-- [x] Real groups with shared role assignments and profile memberships; single membership by default with optional multiple Roles and Groups.
+- [x] Simplified roles-only permissions (membership groups removed in [#122](https://github.com/ShannonWetnight/GameShelf/issues/122), with deterministic on-read/import migration for existing profiles and backups; see [permissions-model.md](permissions-model.md)).
 - [x] Built-in role reset, editable Guardian nicknames, linked-profile migration, and safe last-Guardian removal with a replacement option.
 - [x] Guided Guardian creation with an optional second PIN, consistent setup/dropdown/help geometry, and live server-enforced Backup Passphrase complexity for new encrypted exports (legacy restores preserved).
-- [x] Separate Roles and Groups managers, photo-based group membership choices, and conditional administrative permission warnings.
-- [x] Theme-aware nickname dice, neutral photo-free profiles, consistent profile help controls, and role/group-aware Guardian migration confirmations.
+- [x] Theme-aware nickname dice, neutral photo-free profiles, consistent profile help controls, and role-aware Guardian migration confirmations.

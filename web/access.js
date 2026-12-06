@@ -61,6 +61,9 @@
        const detail = await ctx.readJSON(response);
        if (detail?.code === 'pin_required') {
          permit = null;
+         if (menuLease && Array.isArray(detail.actions)) {
+           for (const action of detail.actions) delete menuLease.gates?.[action];
+         }
          await refresh();
          const actions = detail.actions || [];
          if (await ask(actions, actions.includes('wipe'))) return { retry: true };
@@ -92,7 +95,7 @@
   for(const link of document.querySelectorAll('a[href^="/download"],a[href^="/api/game-file/"]'))setAction(link,'downloads');
  }
  function refreshUI(){
-  if(!loaded)return;bindUI();const familyName=$('open-family-controls')?.closest('.gs-settings-backup')?.querySelector('strong');if(familyName)familyName.dataset.tooltip=window.GameShelfProfiles?.isEnabled?.()?'Manage profiles, roles, groups, and GameShelf Guardians.':'Choose which actions need a PIN, stay available, or are disabled.';
+  if(!loaded)return;bindUI();const familyName=$('open-family-controls')?.closest('.gs-settings-backup')?.querySelector('strong');if(familyName)familyName.dataset.tooltip=window.GameShelfProfiles?.isEnabled?.()?'Manage profiles, roles, and GameShelf Guardians.':'Choose which actions need a PIN, stay available, or are disabled.';
   for(const element of document.querySelectorAll('[data-access-action],[data-access-setting]')){
    const action=element.dataset.accessAction||element.dataset.accessSetting,blocked=disabled(action),hidden=rule(action).hidden;
    if(blocked)element.dataset.guardianTooltip='This option has been disabled by a GameShelf Guardian.';else delete element.dataset.guardianTooltip;
@@ -301,7 +304,36 @@
  }
  async function prepareFamily(){if(state.configured&&!await enter('admin'))return false;await refresh(true);const remember=state.policy.remember||{enabled:true,minutes:5};$('family-remember-enabled').checked=remember.enabled;$('family-remember-minutes').value=remember.minutes;$('family-remember-minutes').disabled=!remember.enabled;$('family-new-pin').value='';$('family-confirm-pin').value='';$('family-pin-label').textContent=state.configured?'New PIN':'PIN';$('family-status').textContent='';$('family-remove').hidden=!state.configured;$('family-open-pin').textContent='PIN Settings';$('family-open-pin').hidden=!state.configured;policyRows();return true;}
  async function openFamily(){if(await prepareFamily()){await window.GameShelfProfiles?.refreshControls?.();openModal($('family-controls-dialog'));}}
- async function openPIN(selectedGuardian){if(pinSettingsResolve)return false;if(!$('family-dialog').open&&!await prepareFamily())return false;guardianProfiles=(await (await window.fetch('/api/profiles?manage=1')).json()).profiles||[];$('family-new-pin').value='';$('family-confirm-pin').value='';$('family-pin-title').textContent=state.configured?'Guardian PINs':'Create Guardian PIN';$('family-pin-intro').textContent=state.configured?'Manage the PINs that approve protected actions. GameShelf supports up to two Guardians.':'A Guardian PIN protects shared settings and approves restricted changes. Family Profiles requires at least one Guardian PIN to keep profile management in trusted hands.';$('family-guardian-field').hidden=!state.configured;$('family-guardian-select').value=selectedGuardian||state.guardians?.[0]?.id||'guardian-1';$('family-guardian-select').options[1].textContent=state.guardians?.some(g=>g.id==='guardian-2')?'Guardian 2':'Add Another Guardian PIN';$('family-auto-profile').checked=false;syncGuardianName();$('family-pin-label').textContent=state.configured?'New PIN':'PIN';pinSettingsSaved=false;openModal($('family-pin-dialog'));return new Promise(resolve=>pinSettingsResolve=resolve);}
+ async function openPIN(selectedGuardian){
+  if(pinSettingsResolve)return false;
+  if(!$('family-dialog').open&&!await prepareFamily())return false;
+  const profileData=await (await window.fetch('/api/profiles?manage=1')).json();
+  guardianProfiles=profileData.profiles||[];
+  const profilesEnabled=!!(profileData.enabled||window.GameShelfProfiles?.isEnabled?.());
+  const select=$('family-guardian-select');
+  select.replaceChildren();
+  const existing=state.guardians||[];
+  const slots=state.configured&&profilesEnabled
+   ?(existing.length?existing.map(g=>g.id):['guardian-1'])
+   :['guardian-1','guardian-2'];
+  for(const slot of slots){
+   const g=existing.find(item=>item.id===slot);
+   const option=document.createElement('option');
+   option.value=slot;
+   option.textContent=g?.name||(slot==='guardian-2'?'Add Another Guardian PIN':'Guardian 1');
+   select.append(option);
+  }
+  $('family-new-pin').value='';$('family-confirm-pin').value='';
+  $('family-pin-title').textContent=state.configured?'Guardian PIN Settings':'Create Guardian PIN';
+  $('family-pin-intro').textContent=state.configured?'Change a Guardian’s PIN or configure PIN remembrance. To add a new Guardian profile, use Add Profile or Promote to Guardian in Profile Manager.':'A Guardian PIN protects shared settings and approves restricted changes. Family Profiles requires at least one Guardian profile and PIN.';
+  $('family-guardian-field').hidden=!state.configured||select.options.length<=1;
+  select.value=(selectedGuardian&&[...select.options].some(o=>o.value===selectedGuardian))?selectedGuardian:(select.options[0]?.value||'guardian-1');
+  syncGuardianName();
+  $('family-pin-label').textContent=state.configured?'New PIN':'PIN';
+  pinSettingsSaved=false;
+  openModal($('family-pin-dialog'));
+  return new Promise(resolve=>pinSettingsResolve=resolve);
+ }
  for(const id of ['open-family-controls'])$(id).addEventListener('click',()=>openFamily().catch(error=>showNotification(error.message)));
  $('family-controls-close').addEventListener('click',()=>$('family-controls-dialog').close());
  $('family-configure').addEventListener('click',async()=>{try{if(await prepareFamily())openModal($('family-dialog'));}catch(error){showNotification(error.message,'error');}});
@@ -323,7 +355,6 @@
          currentPin: button.id === 'family-pin-save' ? $('family-current-pin').value : undefined,
          guardianID: $('family-guardian-select').value || 'guardian-1',
          guardianName: button.id === 'family-pin-save' ? $('family-guardian-name').value.trim() : undefined,
-         autoProfile: $('family-auto-profile').checked && !$('family-auto-profile').disabled,
          policy: { rules, remember }
        })
      });
@@ -358,24 +389,42 @@
    }
  }
  $('family-save').addEventListener('click',async()=>{if(await savePolicy('',state.policy.remember||{enabled:true,minutes:5},$('family-save')))$('family-dialog').close();});
- function syncGuardianName(){$('family-current-pin').value='';const id=$('family-guardian-select').value||'guardian-1',linked=guardianProfiles.some(p=>p.usesGuardianPIN&&(p.guardianID||'guardian-1')===id);$('family-current-pin-field').hidden=!state.guardians?.some(g=>g.id===id);$('family-auto-profile').checked=linked;$('family-auto-profile').disabled=linked;$('family-auto-profile-option').dataset.tooltip=linked?'A Guardian profile is already associated with the selected PIN. Manage its link in Manage Guardians.':'Create a GameShelf Guardian profile linked to this PIN. Leave unchecked to link a profile later in Manage Guardians.';$('family-guardian-name').value=state.guardians?.find(g=>g.id===id)?.name||'';$('family-guardian-remove').hidden=!state.guardians?.some(g=>g.id===id);$('family-guardian-name').placeholder=id==='guardian-2'?'Guardian 2':'Guardian 1';for(const option of $('family-guardian-select').options){const g=state.guardians?.find(g=>g.id===option.value);option.textContent=g?.name||'Add Another Guardian PIN';}}
+ function syncGuardianName(){
+  $('family-current-pin').value='';
+  const id=$('family-guardian-select').value||'guardian-1';
+  const exists=!!state.guardians?.some(g=>g.id===id);
+  const linked=guardianProfiles.find(p=>p.usesGuardianPIN&&(p.guardianID||'guardian-1')===id);
+  $('family-current-pin-field').hidden=!exists;
+  $('family-guardian-name').value=linked?.nickname||state.guardians?.find(g=>g.id===id)?.name||'';
+  $('family-guardian-name').disabled=!!linked;
+  $('family-guardian-name').closest('label').dataset.tooltip=linked?'Rename this Guardian by editing its profile in Profile Manager.':'';
+  $('family-guardian-remove').hidden=!exists;
+  $('family-guardian-name').placeholder=id==='guardian-2'?'Guardian 2':'Guardian 1';
+  for(const option of $('family-guardian-select').options){
+   const g=state.guardians?.find(item=>item.id===option.value);
+   const lp=guardianProfiles.find(p=>p.usesGuardianPIN&&(p.guardianID||'guardian-1')===option.value);
+   option.textContent=lp?.nickname||g?.name||'Add Another Guardian PIN';
+  }
+ }
  $('family-guardian-select').addEventListener('change',()=>{syncGuardianName();$('family-new-pin').value='';$('family-confirm-pin').value='';});
  $('family-guardian-remove').addEventListener('click',()=>GameShelfProfiles.removeGuardian($('family-guardian-select').value));
  $('family-open-pin').addEventListener('click',()=>openPIN().catch(error=>showNotification(error.message,'error')));
  for(const id of ['family-pin-close','family-pin-cancel'])$(id).addEventListener('click',()=>$('family-pin-dialog').close());
  $('family-pin-save').addEventListener('click',async()=>{
-  const setupFirst=!state.configured&&document.body.classList.contains('gs-needs-setup'),autoProfile=$('family-auto-profile').checked&&!$('family-auto-profile').disabled,guardianID=$('family-guardian-select').value||'guardian-1',wasConfigured=state.configured,pin=$('family-new-pin').value,minutes=Number($('family-remember-minutes').value);
+  const guardianID=$('family-guardian-select').value||'guardian-1',wasConfigured=state.configured,pin=$('family-new-pin').value,minutes=Number($('family-remember-minutes').value);
   if((!state.configured||pin||!state.guardians?.some(g=>g.id===guardianID))&&(!/^\d{4}$/.test(pin)||pin!==$('family-confirm-pin').value)){showNotification('Enter the same 4-digit PIN twice.','error');return;}
   if(!Number.isInteger(minutes)||minutes<1||minutes>60){showNotification('Choose 1–60 minutes.','error');return;}
-  if(await savePolicy(pin,{enabled:$('family-remember-enabled').checked,minutes},$('family-pin-save'))){pinSettingsSaved=true;$('family-pin-dialog').close();policyRows();if(pin&&wasConfigured)$('family-dialog').close();if(setupFirst)offerSecondGuardian(autoProfile,guardianID);else if(autoProfile)dispatchEvent(new CustomEvent('gameshelf:create-guardian-profile',{detail:{guardianID}}));}
+  if(await savePolicy(pin,{enabled:$('family-remember-enabled').checked,minutes},$('family-pin-save'))){pinSettingsSaved=true;$('family-pin-dialog').close();policyRows();if(pin&&wasConfigured)$('family-dialog').close();}
  });
- function offerSecondGuardian(autoProfile,guardianID){
-  const offer=()=>{if(document.body.classList.contains('gs-needs-setup')&&state.guardians?.length===1)openModal($('guardian-second-dialog'));};
-  $('family-pin-dialog').addEventListener('close',()=>{$('family-current-pin').value='';if(autoProfile){$('profile-editor-dialog').addEventListener('close',offer,{once:true});dispatchEvent(new CustomEvent('gameshelf:create-guardian-profile',{detail:{guardianID}}));}else offer();},{once:true});
- }
  $('guardian-second-no').addEventListener('click',()=>$('guardian-second-dialog').close());
- $('guardian-second-yes').addEventListener('click',()=>{$('guardian-second-dialog').addEventListener('close',()=>openPIN(state.guardians?.some(g=>g.id==='guardian-1')?'guardian-2':'guardian-1').catch(error=>showNotification(error.message,'error')),{once:true});$('guardian-second-dialog').close();});
+ $('guardian-second-yes').addEventListener('click',()=>{$('guardian-second-dialog').addEventListener('close',()=>{window.GameShelfProfiles?.createSecondGuardian?.().catch(error=>showNotification(error.message,'error'));},{once:true});$('guardian-second-dialog').close();});
  $('guardian-second-dialog').addEventListener('cancel',event=>{event.preventDefault();$('guardian-second-dialog').close();});
+ async function applyLease(leaseResult){
+  permit=null;
+  if(leaseResult?.lease)menuLease={lease:leaseResult.lease,expiresAt:leaseResult.expiresAt,gates:leaseResult.gates||{admin:true}};
+  else menuLease=null;
+  await refresh();
+ }
  $('family-pin-dialog').addEventListener('close',()=>{$('family-current-pin').value='';$('family-new-pin').value='';$('family-confirm-pin').value='';const resolve=pinSettingsResolve;pinSettingsResolve=null;resolve?.(pinSettingsSaved);});
  addEventListener('DOMContentLoaded',()=>closeOnBackdropClick($('family-pin-dialog')));
  $('family-remove').addEventListener('click',()=>openModal($('family-remove-dialog')));for(const id of ['family-remove-close','family-remove-cancel'])$(id).addEventListener('click',()=>$('family-remove-dialog').close());
@@ -396,7 +445,7 @@
    await http.raw('/api/access/leave', { method: 'POST', headers, body: JSON.stringify({ scope }) });
    refreshUI();
  }
- for(const [id,scope]of [['settings-dialog','settings'],['family-dialog','admin'],['family-controls-dialog','admin'],['library-manager-dialog','libraryManager']])$(id).addEventListener('close',()=>{if(scope==='admin'&&($('profiles-dialog').open||$('family-controls-dialog').open))return;leave(scope).catch(()=>{});});
+ for(const [id,scope]of [['settings-dialog','settings'],['family-dialog','admin'],['family-controls-dialog','admin'],['library-manager-dialog','libraryManager']])$(id).addEventListener('close',()=>{if(scope==='admin'&&($('profiles-dialog').open||$('family-controls-dialog').open||$('profile-wizard-dialog')?.open))return;leave(scope).catch(()=>{});});
 
  for(const [id,scope,dialog]of [['open-reset-settings','wipe','reset-settings-dialog'],['open-server-settings','sources','server-settings-dialog'],['open-refresh-settings','refresh','refresh-settings-dialog'],['configure-logs','logging','logs-settings-dialog'],['view-logs','logs','logs-dialog'],['open-library-health','healthView','health-dialog'],['health-configure','health','health-config-dialog'],['export-library-data','export','export-dialog'],['open-library-restore','restore','restore-dialog'],['edit-game-cover','covers','cover-editor-dialog'],['open-recent-settings','recentRange','recent-settings-dialog']]){if($(id))$(id).dataset.menuScope=scope;if($(dialog)&&scope!=='wipe')$(dialog).addEventListener('close',()=>leave(scope).catch(()=>{}));}
  for(const id of ['reset-settings-dialog','wipe-final-dialog'])$(id).addEventListener('close',()=>setTimeout(()=>{if(!$('reset-settings-dialog').open&&!$('wipe-final-dialog').open)leave('wipe').catch(()=>{});},0));
@@ -420,6 +469,7 @@
    enter,
    openFamily,
    leave,
+   applyLease,
    canUse: action => mode(action) === 'allow' || unlocked(action)
  };
 })();

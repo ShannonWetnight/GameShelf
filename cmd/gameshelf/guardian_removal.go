@@ -25,14 +25,11 @@ func removeGuardianCredential(w http.ResponseWriter, r *http.Request, record *pi
 	if roleID == "" {
 		roleID = "adult"
 	}
-	groupID := r.URL.Query().Get("group")
-	if groupID != "" {
-		group, ok := db.Groups[groupID]
-		if !ok || containsProfileID(group.Roles, "administrator") {
-			http.Error(w, "Choose a replacement group without the Guardian role.", 400)
-			return
-		}
-	} else if _, ok := db.Roles[roleID]; !ok || roleID == "administrator" {
+	if r.URL.Query().Has("group") {
+		http.Error(w, "Group assignments are no longer supported. Choose a replacement role.", 400)
+		return
+	}
+	if _, ok := db.Roles[roleID]; !ok || roleID == "administrator" {
 		http.Error(w, "Choose a replacement role other than Guardian.", 400)
 		return
 	}
@@ -63,10 +60,7 @@ func removeGuardianCredential(w http.ResponseWriter, r *http.Request, record *pi
 			p.GuardianID = ""
 			p.Roles = []string{roleID}
 			p.Groups = nil
-			if groupID != "" {
-				p.Roles = nil
-				p.Groups = []string{groupID}
-			}
+			p.InheritLibraries = false
 			p.AllowMultipleRoles = false
 			p.Salt = ""
 			p.Hash = ""
@@ -117,14 +111,10 @@ func removeGuardianCredential(w http.ResponseWriter, r *http.Request, record *pi
 	accessSessions = map[string]*pinSession{}
 	accessMu.Unlock()
 	http.SetCookie(w, &http.Cookie{Name: "gameshelf-family", Value: "", Path: "/", MaxAge: -1, HttpOnly: true, SameSite: http.SameSiteStrictMode, Secure: r.TLS != nil})
-	assignment := roleID
-	if groupID != "" {
-		assignment = "group " + groupID
-	}
 	if deleteProfile {
 		logEvent("profile", "%s removed; linked Guardian profile deleted", id)
 	} else {
-		logEvent("profile", "%s removed; linked profiles moved to %s", id, assignment)
+		logEvent("profile", "%s removed; linked profiles moved to %s", id, roleID)
 	}
 	profileReply(w, map[string]any{"saved": true, "profilesDisabled": last})
 }

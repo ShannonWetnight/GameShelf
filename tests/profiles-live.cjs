@@ -26,13 +26,33 @@ const assert=require('node:assert/strict'),{spawn}=require('node:child_process')
   await evaluate("document.querySelector('.gs-favorite-star').click()");await waitFor("gamesCache[0].favorite===true&&document.querySelector('#favorite-order-dialog').open");
   await evaluate("document.querySelector('#favorite-order-keep').click()");await waitFor("!document.querySelector('#favorite-order-dialog').open");
   assert.equal(await evaluate("favoritesFirst"),false,'first favorite changed ordering without consent');
-  await evaluate("document.querySelector('#profile-switcher').click()");await waitFor("document.querySelector('#profile-picker').open");
-  await evaluate("document.querySelector('.gs-profile-edit-dots').click()");await waitFor("document.querySelector('#pin-dialog').open");
-  await evaluate("document.querySelector('#pin-entry').value='2468';document.querySelector('#pin-form').requestSubmit()");
-  await waitFor("document.querySelector('#profile-self-dialog').open");
-  await evaluate("document.querySelector('#profile-self-name').value='Jamie Personal';document.querySelector('#profile-self-save').click()");
-  await waitFor("!document.querySelector('#profile-self-dialog').open&&document.querySelector('#profile-picker-list').textContent.includes('Jamie Personal')");
-  assert.equal(await evaluate("fetch('/api/profiles').then(r=>r.json()).then(r=>r.active.nickname)"),'Jamie Personal');
+  await evaluate("document.querySelector('#profile-switcher').click()");await waitFor("document.querySelector('#profile-self-dialog').open&&!document.querySelector('#profile-picker').open");
+  assert.equal(await evaluate("document.querySelector('#profile-self-title').textContent"),'Personal Preferences');
+  assert.equal(await evaluate("document.querySelector('#profile-self-identity').hidden"),false,'personal preferences identity hidden');
+  assert.equal(await evaluate("document.querySelector('#profile-self-pin-section').hidden"),false,'configured PIN section hidden');
+  assert.equal(await evaluate("document.querySelector('#profile-self-dialog').querySelectorAll('select').length"),1,'unexpected extra selects in personal preferences');
+  // Update name, photo, and theme atomically via active session without PIN prompt.
+  await evaluate("document.querySelector('#profile-self-photo').click()");await waitFor("document.querySelector('#avatar-dialog').open");
+  await waitFor("document.querySelector('[data-avatar=\"builtin:star-pilot\"] img').naturalWidth===256");
+  await evaluate("document.querySelector('[data-avatar=\"builtin:star-pilot\"]').click()");
+  await waitFor("!document.querySelector('#avatar-select').disabled");
+  await evaluate("document.querySelector('#avatar-select').click()");
+  await waitFor("!document.querySelector('#avatar-dialog').open&&document.querySelector('#profile-self-image').src.includes('star-pilot')");
+  await evaluate("document.querySelector('#profile-self-name').value='Jamie Personal';document.querySelector('#profile-self-theme').value='rose';document.querySelector('#profile-self-theme').dispatchEvent(new Event('change'));document.querySelector('#profile-self-save').click()");
+  await waitFor("!document.querySelector('#profile-self-dialog').open&&document.documentElement.dataset.theme==='rose'");
+  assert.equal(await evaluate("fetch('/api/profiles').then(r=>r.json()).then(r=>r.active.nickname+'|'+r.active.avatar+'|'+(r.active.preferences?.theme||''))"),'Jamie Personal|builtin:star-pilot|rose');
+  assert.equal(await evaluate("document.querySelector('#profile-switcher img')?.src.includes('star-pilot')"),true,'header avatar did not update');
+  // Wrong current PIN on PIN change is rejected (401) and preserves drafts.
+  await evaluate("document.querySelector('#profile-switcher').click()");await waitFor("document.querySelector('#profile-self-dialog').open");
+  await evaluate("document.querySelector('#profile-self-name').value='Jamie Draft';document.querySelector('#profile-self-current-pin').value='0000';document.querySelector('#profile-self-pin').value='1357';document.querySelector('#profile-self-confirm').value='1357';document.querySelector('#profile-self-save').click()");
+  await waitFor("document.querySelector('#notification-banner').classList.contains('gs-notification-error')&&!document.querySelector('#profile-self-save').disabled");
+  assert.equal(await evaluate("document.querySelector('#profile-self-dialog').open&&document.querySelector('#profile-self-name').value==='Jamie Draft'"),true,'failed PIN reauth lost personal preferences draft');
+  assert.equal(await evaluate("fetch('/api/profiles').then(r=>r.json()).then(r=>r.active.nickname)"),'Jamie Personal','failed PIN reauth leaked nickname write');
+  assert.equal(await evaluate("fetch('/api/profiles/self',{method:'PUT',headers:{'Content-Type':'application/json'},body:JSON.stringify({nickname:'Jamie Personal',newPIN:'1357',confirmPIN:'1357'})}).then(r=>r.status)"),401,'PIN change without current PIN was allowed');
+  // Explicit Switch Profile button opens Whose shelf? without edit controls.
+  await evaluate("document.querySelector('#profile-self-switch').click()");await waitFor("document.querySelector('#profile-picker').open&&!document.querySelector('#profile-self-dialog').open");
+  assert.equal(await evaluate("document.querySelectorAll('#profile-picker .gs-profile-edit-dots, #profile-picker [aria-label*=\"Edit\"]').length"),0,'selector exposed profile edit controls');
+  assert.equal(await evaluate("fetch('/api/profiles/self/open',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({id:'other-profile',pin:''})}).then(r=>r.status)"),403,'cross-profile self edit open was allowed');
   assert.equal(await evaluate("document.querySelector('#family-dialog').open"),false,'personal editor opened shared controls');
   await evaluate("document.querySelector('#profile-guardian').click()");await waitFor("document.querySelector('#pin-dialog').open");
   assert.equal(await evaluate("document.querySelector('#pin-title').textContent"),'PIN Required');
@@ -43,7 +63,31 @@ const assert=require('node:assert/strict'),{spawn}=require('node:child_process')
   await waitFor("document.querySelector('#profiles-dialog').open&&!document.querySelector('#pin-dialog').open&&document.querySelector('#profiles-list').textContent.includes('Jamie Personal')");
   assert.equal(await evaluate("document.querySelector('#family-dialog').open"),false,'enabled profiles opened legacy Family Controls');
   assert.equal(await evaluate("document.querySelector('#pin-dialog').open"),false,'Guardian lease prompted twice');
-  assert.equal(await evaluate("fetch('/api/profiles?manage=1').then(r=>r.json()).then(r=>r.profiles[0].favorites.allowed)"),true);
+  assert.equal(await evaluate("!document.querySelector('#profiles-pin')&&!document.querySelector('#guardians-dialog')"),true,'separate Manage Guardians UI remained present');
+  // Legacy standalone guardian-1 appears in Standalone Guardian PINs panel without eager mutation.
+  assert.equal(await evaluate("!document.querySelector('#unlinked-guardians').hidden&&document.querySelector('#unlinked-guardians-list').textContent.includes('Guardian 1')"),true,'standalone Guardian not surfaced in Profile Manager');
+  // Guided Add Profile walkthrough creates a second Guardian profile atomically against the real Go server.
+  await evaluate("document.querySelector('#profile-add').click()");
+  await waitFor("document.querySelector('#profile-wizard-dialog').open");
+  await evaluate("document.querySelector('#wizard-nickname').value='Sam Second';document.querySelector('#wizard-next').click()");
+  await waitFor("!document.querySelector('#wizard-step-1').hidden");
+  await evaluate("document.querySelector('#wizard-theme').value='cosmos';document.querySelector('#wizard-theme').dispatchEvent(new Event('change'));document.querySelector('#wizard-next').click()");
+  await waitFor("!document.querySelector('#wizard-step-2').hidden");
+  await evaluate("document.querySelector('#wizard-role-choices input[value=\"administrator\"]').click();document.querySelector('#wizard-next').click()");
+  await waitFor("!document.querySelector('#wizard-step-3').hidden&&!document.querySelector('#wizard-pin-fields').hidden");
+  await evaluate("document.querySelector('#wizard-new-pin').value='8642';document.querySelector('#wizard-confirm-pin').value='8642';document.querySelector('#wizard-create').click()");
+  await waitFor("!document.querySelector('#profile-wizard-dialog').open&&document.querySelector('#profiles-list').textContent.includes('Sam Second')");
+  // Remove Sam Second (guardian-2 -> delete profile); real server revokes Guardian approvals so Profile Manager closes cleanly without stale tiles or error banner, and re-entering with guardian-1 PIN confirms Sam Second is gone.
+  await evaluate("document.querySelector('#profiles-list [aria-label=\"Remove Sam Second\"]').click()");
+  await waitFor("document.querySelector('#guardian-unlink-dialog').open");
+  await evaluate("document.querySelector('#guardian-replacement-role').value='delete';document.querySelector('#guardian-replacement-role').dispatchEvent(new Event('change'));document.querySelector('#guardian-unlink-ack').click();document.querySelector('#guardian-unlink-confirm').click()");
+  await waitFor("!document.querySelector('#guardian-unlink-dialog').open&&!document.querySelector('#profiles-dialog').open&&!document.querySelector('#notification-banner').classList.contains('gs-notification-error')");
+  assert.match(await evaluate("document.querySelector('#notification-text').textContent"),/Guardian PIN and linked Guardian profile deleted/);
+  await evaluate("document.querySelector('#family-open-profiles').click()");
+  await waitFor("document.querySelector('#pin-dialog').open");
+  await evaluate("document.querySelector('#pin-entry').value='7392';document.querySelector('#pin-form').requestSubmit()");
+  await waitFor("document.querySelector('#profiles-dialog').open&&!document.querySelector('#pin-dialog').open&&!document.querySelector('#profiles-list').textContent.includes('Sam Second')&&document.querySelector('#profiles-list').textContent.includes('Jamie Personal')");
+  assert.equal(await evaluate("fetch('/api/profiles?manage=1').then(r=>r.json()).then(r=>r.profiles.find(p=>p.nickname==='Jamie Personal').favorites.allowed)"),true);
   await evaluate("document.querySelector('#profiles-list [aria-label=\"Edit Jamie Personal\"]').click()");await waitFor("document.querySelector('#profile-editor-dialog').open");
   await evaluate("document.querySelector('#profile-photo').click()");await waitFor("document.querySelector('#avatar-dialog').open");
   await waitFor("document.querySelector('[data-avatar=\"builtin:cosmic-fox\"] img').naturalWidth===256");
@@ -56,12 +100,14 @@ const assert=require('node:assert/strict'),{spawn}=require('node:child_process')
   assert.equal(await evaluate("document.querySelector('#pin-dialog').open"),false,'save repeated Guardian PIN prompt');
   assert.equal(await evaluate("fetch('/api/profiles').then(r=>r.json()).then(r=>r.needsProfile)"),true,'profile edit failed to revoke login');
   assert.equal(await evaluate("fetch('/api/profiles').then(r=>r.json()).then(r=>r.profiles.find(p=>p.nickname==='Jamie Updated').avatar)"),'builtin:cosmic-fox');
-  // Change shared library grants through the real group editor and exercise fresh sessions.
-  await evaluate("document.querySelector('#profile-editor-dialog').close();[...document.querySelectorAll('#groups-list article')].find(row=>row.textContent.includes('Family Library')).querySelector('button').click()");
-  await waitFor("document.querySelector('#group-editor-dialog').open");
-  assert.equal(await evaluate("document.querySelector('#group-library-policy').value"),'selected');
-  await evaluate("{const input=document.querySelector('#group-library-choices input');input.checked=false;input.dispatchEvent(new Event('change'));document.querySelector('#group-editor-save').click()}");
-  await waitFor("!document.querySelector('#group-editor-dialog').open");
+  // Change individual library grants through the profile editor and exercise fresh sessions.
+  await evaluate("document.querySelector('#profiles-list [aria-label=\"Edit Jamie Updated\"]').click()");
+  await waitFor("document.querySelector('#profile-editor-dialog').open");
+  assert.equal(await evaluate("document.querySelector('#profile-all-libraries').checked"),false);
+  await evaluate("{const input=document.querySelector('#profile-library-choices input');input.checked=false;input.dispatchEvent(new Event('change'));document.querySelector('#profile-editor-save').click()}");
+  await waitFor("document.querySelector('#profile-no-library-dialog').open");
+  await evaluate("document.querySelector('#profile-no-library-save').click()");
+  await waitFor("!document.querySelector('#profile-editor-dialog').open");
   const signIn="fetch('/api/profiles?manage=1').then(r=>r.json()).then(data=>fetch('/api/profiles/login',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({id:data.profiles.find(p=>p.nickname==='Jamie Updated').id,pin:'2468'})})).then(r=>r.status)";
   assert.equal(await evaluate(signIn),200);
   assert.deepEqual(await evaluate("fetch('/api/games').then(r=>r.json())"),[]);
@@ -69,11 +115,11 @@ const assert=require('node:assert/strict'),{spawn}=require('node:child_process')
   assert.equal(await evaluate("fetch('/download/allowed').then(r=>r.status)"),404);
   // Signing in clears prior Guardian approvals; approve management again.
   assert.equal(await evaluate("fetch('/api/access/unlock',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({pin:'7392',actions:['admin'],remember:true})}).then(r=>r.status)"),200);
-  await evaluate("[...document.querySelectorAll('#groups-list article')].find(row=>row.textContent.includes('Family Library')).querySelector('button').click()");
-  await waitFor("document.querySelector('#group-editor-dialog').open");
-  await evaluate("{const input=document.querySelector('#group-library-choices input');input.checked=true;input.dispatchEvent(new Event('change'));document.querySelector('#group-editor-save').click()}");
-  await waitFor("!document.querySelector('#group-editor-dialog').open");
-  assert.equal(await evaluate("fetch('/api/profiles').then(r=>r.json()).then(r=>r.needsProfile)"),true,'group edit failed to revoke login');
+  await evaluate("document.querySelector('#profiles-list [aria-label=\"Edit Jamie Updated\"]').click()");
+  await waitFor("document.querySelector('#profile-editor-dialog').open");
+  await evaluate("{const input=document.querySelector('#profile-library-choices input');input.checked=true;input.dispatchEvent(new Event('change'));document.querySelector('#profile-editor-save').click()}");
+  await waitFor("!document.querySelector('#profile-editor-dialog').open");
+  assert.equal(await evaluate("fetch('/api/profiles').then(r=>r.json()).then(r=>r.needsProfile)"),true,'profile library edit failed to revoke login');
   assert.equal(await evaluate(signIn),200);
   assert.deepEqual(await evaluate("fetch('/api/games').then(r=>r.json()).then(games=>games.map(g=>g.name))"),['Allowed']);
   assert.equal(await evaluate("fetch('/download/hidden').then(r=>r.status)"),404);
@@ -101,6 +147,6 @@ const assert=require('node:assert/strict'),{spawn}=require('node:child_process')
   assert.equal(await evaluate("fetch('/api/profiles').then(r=>r.json()).then(r=>r.profiles.some(p=>p.nickname==='Pat Guardian'))"),false);
   assert.equal(await evaluate("fetch('/api/profiles').then(r=>r.json()).then(r=>r.profiles.some(p=>p.nickname==='Jamie Updated'))"),true);
   assert.equal(await evaluate("localStorage.getItem('gameshelf:theme')"),null);
-  process.stdout.write('Live profile login, group library edits, restricted routes, session revocation, disable recovery, and last-Guardian deletion/reset passed.\n');
+  process.stdout.write('Live profile login, direct library edits, restricted routes, session revocation, disable recovery, and last-Guardian deletion/reset passed.\n');
  }finally{clearTimeout(deadline);command('Browser.close').catch(()=>{});await pause(100);browser.kill();await pause(150);const resolved=path.resolve(profile);if(resolved.startsWith(path.resolve(os.tmpdir())+path.sep)&&path.basename(resolved).startsWith('gs-profile-live-')){try{fs.rmSync(resolved,{recursive:true,force:true});}catch{}}}
 })().catch(error=>{process.stderr.write(error.stack);process.exitCode=1;});

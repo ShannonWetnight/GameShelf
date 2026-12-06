@@ -118,8 +118,7 @@ func decodeProfilesBackup(data []byte, header string) (*profileDatabase, error) 
 		if envelope.Plain == nil {
 			return nil, errors.New("Invalid profile backup")
 		}
-		migrateFamilyRoles(envelope.Plain)
-		if err := validateProfileDB(envelope.Plain); err != nil {
+		if err := prepareProfileDB(envelope.Plain); err != nil {
 			return nil, err
 		}
 		return envelope.Plain, nil
@@ -145,8 +144,7 @@ func decodeProfilesBackup(data []byte, header string) (*profileDatabase, error) 
 	if json.Unmarshal(plain, &db) != nil {
 		return nil, errors.New("Invalid family profile data")
 	}
-	migrateFamilyRoles(&db)
-	if validateProfileDB(&db) != nil {
+	if prepareProfileDB(&db) != nil {
 		return nil, errors.New("Invalid family profile data")
 	}
 	return &db, nil

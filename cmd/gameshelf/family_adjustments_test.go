@@ -5,30 +5,43 @@ import (
 	"testing"
 )
 
-func TestDefaultGroupsMigrateOnceAndPreserveEdits(t *testing.T) {
+func TestGroupMigrationNeverRecreatesDefaultGroupsAndPreservesRoles(t *testing.T) {
 	db := defaultProfileDB()
-	if len(db.Groups) != 3 || db.Groups["g-guardians"].Roles[0] != "administrator" {
-		t.Fatal("missing default groups", db.Groups)
-	}
-	for _, id := range []string{"g-adults", "g-children"} {
-		if db.Groups[id].LibraryPolicy != "all" {
-			t.Fatal("default group should share all libraries", id)
-		}
+	if len(db.Groups) != 0 || db.GroupDefaultsVersion != groupMigrationVersion {
+		t.Fatalf("new profile DB should not create default groups: groups=%v version=%d", db.Groups, db.GroupDefaultsVersion)
 	}
 	db.GroupDefaultsVersion = 0
-	db.Groups = map[string]familyGroup{"club": {ID: "club", Name: "Club", Roles: []string{"child"}}}
-	migrateFamilyRoles(db)
-	if len(db.Groups) != 4 || db.GroupDefaultsVersion != 1 {
-		t.Fatal("default migration lost existing groups", db.Groups)
+	db.Groups = map[string]familyGroup{
+		"club": {
+			ID:    "club",
+			Name:  "Club",
+			Roles: []string{"child"},
+			Rules: map[string]accessRule{"downloads": {Mode: "disable", Hidden: true}},
+		},
 	}
-	g := db.Groups["g-adults"]
-	g.Name = "Household"
-	g.LibraryPolicy = "selected"
-	g.Libraries = []string{"chosen-library"}
-	db.Groups[g.ID] = g
-	migrateFamilyRoles(db)
-	if db.Groups[g.ID].Name != "Household" || db.Groups[g.ID].LibraryPolicy != "selected" || !reflect.DeepEqual(db.Groups[g.ID].Libraries, []string{"chosen-library"}) {
-		t.Fatal("migration replaced a saved group name")
+	if err := prepareProfileDB(db); err != nil {
+		t.Fatal(err)
+	}
+	if len(db.Groups) != 0 || db.GroupDefaultsVersion != groupMigrationVersion {
+		t.Fatalf("migration left groups or wrong version: groups=%v version=%d", db.Groups, db.GroupDefaultsVersion)
+	}
+	for _, id := range []string{"g-guardians", "g-adults", "g-children"} {
+		if _, exists := db.Groups[id]; exists {
+			t.Fatalf("default group %s was recreated", id)
+		}
+	}
+	migrated, ok := db.Roles["r-group-club"]
+	if !ok || migrated.Name != "Club" || migrated.Rules["downloads"].Mode != "disable" || !migrated.Rules["downloads"].Hidden {
+		t.Fatalf("unused custom group rules were not preserved as reusable role: %+v", db.Roles)
+	}
+	// Reloading / re-running migration must remain idempotent and keep saved custom role edits.
+	migrated.Name = "Household Club"
+	db.Roles[migrated.ID] = migrated
+	if err := prepareProfileDB(db); err != nil {
+		t.Fatal(err)
+	}
+	if db.Roles[migrated.ID].Name != "Household Club" || len(db.Groups) != 0 {
+		t.Fatalf("repeated migration mutated saved custom role or recreated groups: %+v", db)
 	}
 }
 
@@ -53,7 +66,7 @@ func TestGuardianMembershipOnlyChangesThroughGuardianWorkflow(t *testing.T) {
 		p = item
 	}
 	profileMu.Unlock()
-	if !reflect.DeepEqual(p.Groups, []string{"g-guardians"}) || !reflect.DeepEqual(p.Roles, []string{"administrator"}) || !profileRequiresPIN(p) {
+	if len(p.Groups) != 0 || p.InheritLibraries || !reflect.DeepEqual(p.Roles, []string{"administrator"}) || !profileRequiresPIN(p) {
 		t.Fatal("Guardian access was not fixed", p)
 	}
 	plain := p
@@ -82,7 +95,7 @@ func TestGuardianMembershipOnlyChangesThroughGuardianWorkflow(t *testing.T) {
 	}
 }
 
-func TestGuardianPermissionsAndGroupMembershipAreImmutable(t *testing.T) {
+func TestGuardianPermissionsAndRoleImmutableWhileGroupWritesRejected(t *testing.T) {
 	setupFreshServer(t)
 	role := defaultProfileDB().Roles["administrator"]
 	role.Name = "Shelf Guardians"
@@ -98,52 +111,48 @@ func TestGuardianPermissionsAndGroupMembershipAreImmutable(t *testing.T) {
 	if saved.Name != role.Name || saved.Rules["settings"].Mode != "allow" {
 		t.Fatal("Guardian permissions changed", saved)
 	}
-	for _, id := range []string{"", "g-adults"} {
-		group := familyGroup{ID: id, Name: "Custom Guardians", Roles: []string{"administrator"}}
-		if w := familyCall(t, handleProfiles, "POST", "/api/profiles", map[string]any{"operation": "group", "group": group, "acknowledgeAdmin": true}, nil); w.Code != 400 {
-			t.Fatal("ordinary group editor assigned Guardian membership", w.Code)
-		}
-	}
-	for _, id := range []string{"g-guardians", "g-adults", "g-children"} {
-		if w := familyCall(t, handleProfiles, "POST", "/api/profiles", map[string]any{"operation": "deleteGroup", "group": familyGroup{ID: id}}, nil); w.Code != 409 {
-			t.Fatal("default group removed", id, w.Code)
+	for _, body := range []map[string]any{
+		{"operation": "group", "group": familyGroup{Name: "Custom", Roles: []string{"child"}}},
+		{"operation": "resetGroup", "group": familyGroup{ID: "g-adults"}},
+		{"operation": "deleteGroup", "group": familyGroup{ID: "g-adults"}},
+	} {
+		if w := familyCall(t, handleProfiles, "POST", "/api/profiles", body, nil); w.Code != 400 {
+			t.Fatalf("group operation %v was not rejected: %d %s", body["operation"], w.Code, w.Body.String())
 		}
 	}
 }
 
-func TestDefaultGroupResetPreservesMembersAndAdminSelectionRequiresConsent(t *testing.T) {
+func TestRoleResetPreservesAssignmentsAndAdminProfileRequiresConsent(t *testing.T) {
 	setupFreshServer(t)
-	p := createProfileForTest(t, "Jamie", []string{"child"})
-	group := familyGroup{ID: "g-adults", Name: "Everyone", Roles: []string{"child"}}
-	w := familyCall(t, handleProfiles, "POST", "/api/profiles", map[string]any{"operation": "group", "group": group, "members": []string{p.ID}}, nil)
-	if w.Code != 200 {
-		t.Fatal(w.Code, w.Body.String())
-	}
-	w = familyCall(t, handleProfiles, "POST", "/api/profiles", map[string]any{"operation": "resetGroup", "group": group}, nil)
-	if w.Code != 200 {
-		t.Fatal(w.Code, w.Body.String())
-	}
+	p := createProfileForTest(t, "Jamie", []string{"adult"})
 	profileMu.Lock()
 	db, _ := readProfileDBLocked()
-	saved, member := db.Groups[group.ID], db.Profiles[p.ID]
+	role := db.Roles["adult"]
 	profileMu.Unlock()
-	if saved.Name != "Adults" || !reflect.DeepEqual(saved.Roles, []string{"adult"}) || !containsProfileID(member.Groups, group.ID) {
-		t.Fatal("reset lost defaults or membership", saved, member)
+	role.Name = "Edited Adult"
+	role.Rules["downloads"] = accessRule{Mode: "disable"}
+	if w := familyCall(t, handleProfiles, "POST", "/api/profiles", map[string]any{"operation": "role", "role": role}, nil); w.Code != 200 {
+		t.Fatal(w.Code, w.Body.String())
 	}
-	// A custom role granting administration requires explicit confirmation even with no members yet.
-	group = familyGroup{Name: "Administrators", Roles: []string{"adult"}}
+	if w := familyCall(t, handleProfiles, "POST", "/api/profiles", map[string]any{"operation": "resetRole", "role": familyRole{ID: "adult"}}, nil); w.Code != 200 {
+		t.Fatal(w.Code, w.Body.String())
+	}
 	profileMu.Lock()
 	db, _ = readProfileDBLocked()
-	copy := cloneProfileDB(db)
-	role := copy.Roles["adult"]
-	role.Rules["admin"] = accessRule{Mode: "allow"}
-	copy.Roles[role.ID] = role
-	err := saveProfileDBLocked(copy, true)
+	saved, member := db.Roles["adult"], db.Profiles[p.ID]
 	profileMu.Unlock()
-	if err != nil {
-		t.Fatal(err)
+	if saved.Name != "Adult" || saved.Rules["downloads"].Mode != "allow" || !containsProfileID(member.Roles, "adult") {
+		t.Fatal("reset lost defaults or profile role assignment", saved, member)
 	}
-	if w := familyCall(t, handleProfiles, "POST", "/api/profiles", map[string]any{"operation": "group", "group": group}, nil); w.Code != 400 {
-		t.Fatal("administrative group skipped confirmation", w.Code)
+	// An unprotected profile with an administrative custom role requires explicit acknowledgment.
+	custom := familyRole{ID: "r-admin-helper", Name: "Helper", Template: "child", Rules: defaultProfileDB().Roles["child"].Rules}
+	custom.Rules["admin"] = accessRule{Mode: "allow"}
+	if w := familyCall(t, handleProfiles, "POST", "/api/profiles", map[string]any{"operation": "role", "role": custom}, nil); w.Code != 200 {
+		t.Fatal(w.Code, w.Body.String())
+	}
+	required := false
+	openProfile := familyProfile{Nickname: "Open Helper", Roles: []string{custom.ID}, PINRequired: &required, AllLibraries: true, AllGames: true}
+	if w := familyCall(t, handleProfiles, "POST", "/api/profiles", map[string]any{"operation": "profile", "profile": openProfile}, nil); w.Code != 400 {
+		t.Fatal("administrative profile without PIN skipped confirmation", w.Code)
 	}
 }

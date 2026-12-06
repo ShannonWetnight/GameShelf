@@ -13,12 +13,14 @@ test('family policy greys actions, explains disabled controls with themed toolti
  `,{rules:{favoriteAdd:{mode:'disable',hidden:false},sources:{mode:'allow',hidden:true},covers:{mode:'pin',hidden:false}}});
  assert.equal(r.loaded,1);assert.equal(r.disabled,true);assert.equal(r.tooltipVisible,true);assert.match(r.tooltipText,/disabled by a GameShelf Guardian/);assert.equal(r.hidden,true);assert.equal(r.prompt,true);assert.equal(r.editorClosed,true);assert.match(r.wrong,/did not match/);assert.equal(r.errorBanner,true);assert.equal(r.editor,true);assert.equal(r.parent,true);assert.deepEqual(r.scopes,['covers']);assert.equal(r.stretchMoved,true);assert.equal(r.enabled,'true');assert.equal(r.slash,false);
 });
-test('family hub enables profiles through PIN creation, exposes focused submenus, saves granular modes, and requires PIN to reopen management',()=>{
+test('family hub enables profiles through guided Guardian creation, exposes focused submenus, saves granular modes, and requires PIN to reopen management',()=>{
  const r=fullUI(`
   await GameShelfAccess.openFamily();result.hub=$('family-controls-dialog').open;result.hubDisabled=$('family-open-profiles').disabled&&$('family-configure').disabled;
-  $('profiles-enabled').click();await pause(100);result.pin=$('family-pin-dialog').open;
-  $('family-new-pin').value='7392';$('family-confirm-pin').value='7392';$('family-pin-save').click();await pause(300);
+  $('profiles-enabled').click();await pause(100);result.wizard=$('profile-wizard-dialog').open;
+  $('wizard-nickname').value='Pat';$('wizard-next').click();$('wizard-next').click();$('wizard-next').click();
+  $('wizard-new-pin').value='7392';$('wizard-confirm-pin').value='7392';$('wizard-create').click();await pause(300);
   result.enabled=profileState.enabled;result.checked=$('profiles-enabled').checked;result.available=!$('family-open-profiles').disabled&&!$('family-configure').disabled;
+  result.guardianCreated=profileState.profiles.some(p=>p.nickname==='Pat'&&p.usesGuardianPIN);
   $('family-configure').click();await pause(100);result.beforeCancel=$('family-dialog').open;$('family-cancel').click();await pause(200);result.cancelled=!$('family-dialog').open;
   $('family-open-profiles').click();await pause(100);result.manager=$('profiles-dialog').open;result.noToggle=!$('profiles-dialog').contains($('profiles-enabled'));
   $('profiles-close').click();await pause(200);
@@ -29,7 +31,7 @@ test('family hub enables profiles through PIN creation, exposes focused submenus
   const priorFetch=window.fetch;window.fetch=async(url,options)=>{if(url==='/api/access/enter')await pause(120);return priorFetch(url,options);};
   $('open-family-controls').click();await pause(180);result.asked=$('pin-dialog').open;$('pin-cancel').click();await pause(200);result.notReopened=!$('family-controls-dialog').open;
  `,{configured:false,withProfiles:true,profilesEnabled:false,live:true});
- assert.equal(r.hub,true);assert.equal(r.hubDisabled,true);assert.equal(r.pin,true);assert.equal(r.enabled,true);assert.equal(r.checked,true);assert.equal(r.available,true);assert.equal(r.beforeCancel,true);assert.equal(r.cancelled,true);assert.equal(r.manager,true);assert.equal(r.noToggle,true);assert.equal(r.open,true);assert.equal(r.hint,'');assert.equal(r.saved,true);assert.deepEqual(r.rule,{mode:'disable',hidden:true,level:'basic'});assert.equal(r.disabled,true);assert.equal(r.asked,true);assert.equal(r.notReopened,true);
+ assert.equal(r.hub,true);assert.equal(r.hubDisabled,true);assert.equal(r.wizard,true);assert.equal(r.enabled,true);assert.equal(r.checked,true);assert.equal(r.available,true);assert.equal(r.guardianCreated,true);assert.equal(r.beforeCancel,true);assert.equal(r.cancelled,true);assert.equal(r.manager,true);assert.equal(r.noToggle,true);assert.equal(r.open,true);assert.equal(r.hint,'');assert.equal(r.saved,true);assert.deepEqual(r.rule,{mode:'disable',hidden:true,level:'basic'});assert.equal(r.disabled,true);assert.equal(r.asked,true);assert.equal(r.notReopened,true);
 });
 
 test('health shows themed statuses and saves monitoring separately from viewing status',()=>{

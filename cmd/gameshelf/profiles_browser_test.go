@@ -31,11 +31,9 @@ func TestFamilyProfilesLiveBrowser(t *testing.T) {
 	profileMu.Lock()
 	db, _ := readProfileDBLocked()
 	copy := cloneProfileDB(db)
-	p.InheritLibraries = true
-	p.Groups = []string{"g-live"}
-	p.Roles = nil
+	p.AllLibraries = false
+	p.Libraries = []string{localLibraryID(root)}
 	p.AllGames = true
-	copy.Groups["g-live"] = familyGroup{ID: "g-live", Name: "Family Library", Roles: []string{"child"}, LibraryPolicy: "selected", Libraries: []string{localLibraryID(root)}}
 	copy.Profiles[p.ID] = p
 	saveProfileDBLocked(copy, true)
 	profileMu.Unlock()
