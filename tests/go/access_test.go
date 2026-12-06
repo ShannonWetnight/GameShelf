@@ -318,8 +318,12 @@ func TestFamilyRejectsAmbiguousJSONBeforeAuthorization(t *testing.T) {
 		{"/api/settings-events", `{"theme":"light"}` + strings.Repeat(" ", 8192)},
 	} {
 		called = false
+		method := http.MethodPut
+		if value.path == "/api/settings-events" {
+			method = http.MethodPost
+		}
 		response := httptest.NewRecorder()
-		accessGate(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) { called = true })).ServeHTTP(response, httptest.NewRequest("PUT", value.path, strings.NewReader(value.body)))
+		accessGate(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) { called = true })).ServeHTTP(response, httptest.NewRequest(method, value.path, strings.NewReader(value.body)))
 		if called || response.Code != 403 {
 			t.Fatalf("padded JSON bypassed its action policy: path=%s called=%v code=%d", value.path, called, response.Code)
 		}

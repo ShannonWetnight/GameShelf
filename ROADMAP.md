@@ -129,6 +129,11 @@ GameShelf currently limits network library access to read operations, but a netw
 
 Security is an ongoing product requirement, including server-enforced access rules, safe storage, read-only boundaries, recovery, and automated vulnerability checks.
 
+* [ ] Before the next stable promotion, use Codex-assisted source review to check PIN/profile ownership, authorization, session invalidation, input validation, path/URL/command handling, and secret storage/logging. Reproduce confirmed findings, fix them, and retain focused behavior regressions with commit-specific evidence.
+* [ ] Complete the existing security verification on the release candidate: Go vet and backend checks, browser permission flows, real network-containment/SMB fixtures, restricted-container checks, and current Trivy scans of both builder and runtime images. Keep scanner failures and HIGH/CRITICAL findings blocking; inspect lower-severity findings and record disposition.
+
+These checks use the local Codex workflow and existing Edge tooling. They do not require Daybreak or Codex Security Cloud access. Daybreak tooling is deferred: do not invoke it unless the maintainer explicitly requests it after gaining access. It is not a prerequisite for completing these roadmap items. Verification commands and release gates are maintained in [.github/RELEASING.md](.github/RELEASING.md).
+
 * [x] Add Family Controls with a four-digit PIN, individual Allow / Require PIN / Disable policies and visibility, server-side action enforcement, scoped browser unlocks, and attempt limits.
 * [x] Preserve family protection during restore, export rules without Guardian PIN secrets, and require a new PIN on fresh restores. Full Game Over Wipe requires fresh approval, a backup reminder with Export Data, and two confirmations.
 * [x] Add Library Health with readable/degraded/critical states, bounded connection checks, monitor configuration, and backup/restore of recent history.

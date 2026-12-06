@@ -79,5 +79,5 @@ These are planned changes, not current behavior. Resolve authorization before se
 - [#123 Guided profile creation and unified Guardian setup](https://github.com/ShannonWetnight/GameShelf/issues/123)
 - [#124 Use the avatar without a duplicate fallback icon](https://github.com/ShannonWetnight/GameShelf/issues/124)
 - [#125 Make authorized edit controls readable](https://github.com/ShannonWetnight/GameShelf/issues/125)
-- [#126 Investigate cross-profile PIN changes and remove selector editing](https://github.com/ShannonWetnight/GameShelf/issues/126) ? takes precedence over #125 on the selector.
+- [#126 Investigate cross-profile PIN changes and remove selector editing](https://github.com/ShannonWetnight/GameShelf/issues/126); this takes precedence over #125 on the selector.
 - [#127 Open personal preferences from the active avatar](https://github.com/ShannonWetnight/GameShelf/issues/127)

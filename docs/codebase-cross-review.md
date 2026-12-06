@@ -17,7 +17,13 @@ Broad formatting and namespacing remain separate follow-ups.
 
 ## Spec axis
 
-AGY4's independent backend cross-review is pending. It checks behavior preservation for authorization, backups/restore, persistence, cloning, and Wipe against the original implementation and documented contracts.
+AGY4 independently reviewed initial head `4b6e199906989dd8c2141e5c4d5f2485e76bb1cf`, then confirmed the padded-JSON fix on `568fe98476d423d4d71d296276860be8f1d62d3e`. Three findings were reported:
+
+1. **P0 on the initial reviewed head, resolved in 568fe98:** Independently reproduced all three padded-JSON authorization bypasses against real handlers, verified the baseline denied them, and confirmed the fix denies them. This is the same defect found and fixed by the coordinator; the severity labels reflect the independent reviews. The settings-event regression now uses POST, matching its real handler.
+2. **P3, Wipe coverage:** Seed health sources/events in memory before Wipe, then assert their removal, cache-home reset, and generation change. The check no longer passes on an initially empty fixture.
+3. **P3, documentation encoding:** Corrected punctuation and a corrupted issue-range separator in the index/cross-review record.
+
+No additional backend behavioral regression or unasked feature scope was found. AGY4 verified route/member-policy parity, atomic persistence/restore rollback, backup-selection semantics, deep-clone/default-rule parity, Wipe confinement/lock order, and build-input coverage. Intended route/Wipe/formatting deferrals remain documented.
 
 AGY2 also reported four frontend functional findings; all are addressed:
 
@@ -37,9 +43,18 @@ Frontend verification: all 15 focused HTTP/Guardian browser checks passed, with 
 
 - Focused padded-JSON denial regression: failed before the fix, passed after it.
 - Non-root fixture-builder overlay Go vet and full Go test: passed (`ok gameshelf 55.276s`).
+- Final backend review follow-ups: non-root fixture-builder overlay Go vet and full Go test passed (`ok gameshelf 58.698s`), including the seeded Wipe health-state check and POST settings-event regression. Command: `docker run --rm --user 10002:10003 --env HOME=/tmp --env GOCACHE=/tmp/gocache --env GOMODCACHE=/tmp/gomodcache --mount "type=bind,src=C:\Users\ShannonWetnight\Documents\GameShelf,dst=/src,readonly" --workdir /src --entrypoint sh gameshelf:containment-test-builder -ec 'sh scripts/go-test.sh vet ./...; sh scripts/go-test.sh test -count=1 ./...'`.
 - Python verification-runner suite: all 5 tests passed on Linux, including missing/empty backend-suite coverage.
-- Initial PR selective production build: passed; full PR verification and independent cross-review remain pending on the updated head.
+- Initial PR selective production build: passed; independent cross-review is complete; full PR verification must pass on the updated head.
 - Live Go/Chrome profile journey, full frontend suite, production image build/startup, and initial promotion validation are recorded in the backend/frontend implementation reports and the codebase-review status.
+
+## Roadmap security checks
+
+The roadmap had no explicit Daybreak dependency. Its open security work now names checks available through Codex and the existing Edge harness: source review with reproducible behavior regressions, Go/browser permission checks, network/SMB containment, restricted containers, and Trivy builder/runtime scans. Daybreak/Codex Security Cloud is deferred until the maintainer has access and explicitly requests its use. No hosted scan was requested or run.
+
+## Review summary
+
+Standards axis: 4 AGY2 findings (worst P2), addressed. Spec/functional axis: 4 AGY2 frontend findings and 3 AGY4 backend findings (worst P0 on the initial head), addressed. Coordinator: 2 confirmed findings, fixed and regression-checked. The independent backend P0 report duplicates the coordinator's padded-JSON finding rather than identifying a new unresolved defect.
 
 ## Integration gates
 

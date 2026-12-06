@@ -63,6 +63,14 @@ func TestGameOverClearsOwnedDataAndSessionsButPreservesOriginals(t *testing.T) {
 	manualRefreshMu.Lock()
 	manualRefreshActive = true
 	manualRefreshMu.Unlock()
+	healthMu.Lock()
+	healthHome = home
+	healthData = healthArchive{Version: 1, Sources: []libraryHealth{{ID: "stale", State: "critical"}}, Events: []healthEvent{{ID: "stale", State: "critical"}}}
+	healthBeforeWipe := healthGeneration
+	healthMu.Unlock()
+	if len(healthSnapshot().Sources) != 1 {
+		t.Fatal("health fixture was not seeded")
+	}
 	if r := wipeWithPIN(t, cookie, map[string]any{"confirm": "Game Over", "acknowledgeBackup": true}); r.Code != 200 {
 		t.Fatal(r.Code, r.Body.String())
 	}
@@ -76,6 +84,12 @@ func TestGameOverClearsOwnedDataAndSessionsButPreservesOriginals(t *testing.T) {
 	}
 	if _, err := os.Stat(filepath.Join(home, "unrelated.txt")); err != nil {
 		t.Fatal("unowned file removed", err)
+	}
+	healthMu.Lock()
+	healthReset := healthHome == "" && len(healthData.Sources) == 0 && len(healthData.Events) == 0 && healthGeneration == healthBeforeWipe+1
+	healthMu.Unlock()
+	if !healthReset {
+		t.Fatal("health state was not reset")
 	}
 	if !setupRequired.Load() || configuredSettings.SetupStatus != "pending" || configuredSettings.Access != nil || len(profileSessions) != 0 || len(accessSessions) != 0 || len(gamesMap) != 0 || len(snapshotSources()) != 0 || manualRefreshActive || len(healthSnapshot().Sources) != 0 {
 		t.Fatal("state was not reset")
