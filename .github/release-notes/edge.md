@@ -62,6 +62,7 @@
 
 ## Security
 
+- Personal profile editing requires the active profile's session and PIN approval; switching profiles revokes edit access, and Whose shelf? only selects profiles.
 - Network locations pause until their server-side library boundary and link policy are confirmed in Library Sources; restored settings require fresh confirmation.
 - Isolated six-protocol tests now distinguish server-enforced boundaries from deliberately uncontained sources.
 - Remote downloads and cached folder artwork are bound to the indexed location and account so source edits cannot reuse an earlier read allowlist or another account's cached cover.

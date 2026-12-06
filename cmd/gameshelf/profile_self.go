@@ -12,18 +12,39 @@ import (
 )
 
 type profileEditSession struct {
-	Home, Profile string
-	Epoch         uint64
-	Until         time.Time
-	ChangeOnly    bool
+	Home, Profile, Session string
+	Epoch                  uint64
+	Until                  time.Time
+	ChangeOnly             bool
 }
 
 var profileEdits = map[string]profileEditSession{}
 
+// Caller must hold profileMu.
+func clearProfileEditLocked(w http.ResponseWriter, r *http.Request, oldSession string) {
+	if c, err := r.Cookie("gameshelf-profile-edit"); err == nil {
+		delete(profileEdits, c.Value)
+	}
+	if oldSession != "" {
+		for k, s := range profileEdits {
+			if s.Session == oldSession {
+				delete(profileEdits, k)
+			}
+		}
+	}
+	if w != nil {
+		http.SetCookie(w, &http.Cookie{Name: "gameshelf-profile-edit", Value: "", Path: "/api/profiles", MaxAge: -1, HttpOnly: true, SameSite: http.SameSiteStrictMode, Secure: r.TLS != nil})
+	}
+}
+
 // Profile edits never inherit Guardian privileges and cannot change assignments,
-// roles, visibility, or any shared setting. A separate short-lived cookie keeps
-// editing another profile from switching the active shelf.
-func issueProfileEdit(w http.ResponseWriter, r *http.Request, id string, changeOnly bool, epoch uint64) error {
+// roles, visibility, or any shared setting. Normal self-edits are bound to the
+// active signed-in profile session; forced PIN changes are change-only and
+// require no other active profile session.
+func issueProfileEdit(w http.ResponseWriter, r *http.Request, id, sessionToken string, changeOnly bool, epoch uint64) error {
+	if c, err := r.Cookie("gameshelf-profile-edit"); err == nil {
+		delete(profileEdits, c.Value)
+	}
 	key, err := randomKey()
 	if err != nil {
 		return err
@@ -36,7 +57,7 @@ func issueProfileEdit(w http.ResponseWriter, r *http.Request, id string, changeO
 	if len(profileEdits) >= 1024 {
 		return errors.New("Too many profile editors. Try again later.")
 	}
-	profileEdits[key] = profileEditSession{settingsHome, id, epoch, time.Now().Add(5 * time.Minute), changeOnly}
+	profileEdits[key] = profileEditSession{Home: settingsHome, Profile: id, Session: sessionToken, Epoch: epoch, Until: time.Now().Add(5 * time.Minute), ChangeOnly: changeOnly}
 	http.SetCookie(w, &http.Cookie{Name: "gameshelf-profile-edit", Value: key, Path: "/api/profiles", MaxAge: 300, HttpOnly: true, SameSite: http.SameSiteStrictMode, Secure: r.TLS != nil})
 	return nil
 }
@@ -94,13 +115,25 @@ func handleProfileSelf(w http.ResponseWriter, r *http.Request) {
 		if !decodeProfileBody(w, r, &value) {
 			return
 		}
-		p, ok := db.Profiles[value.ID]
+		sessionToken := profileCookie(r)
+		current, active := currentProfileLocked(r, db)
+		if !active || sessionToken == "" {
+			logEvent("profile", "Profile edit rejected without active session")
+			http.Error(w, "Sign in to your profile before editing it.", 401)
+			return
+		}
+		if value.ID != "" && value.ID != current.ID {
+			logEvent("profile", "%s attempted to open another profile's editor", current.Nickname)
+			http.Error(w, "You can only edit your own active profile.", 403)
+			return
+		}
+		p, ok := db.Profiles[current.ID]
 		if !ok || (isShelfMember(r) && p.UsesGuardianPIN) || !profilePINMatches(p, value.PIN) {
 			logEvent("profile", "Profile edit authentication rejected")
 			http.Error(w, "Profile or PIN did not match.", 401)
 			return
 		}
-		if issueProfileEdit(w, r, p.ID, false, db.Epoch) != nil {
+		if issueProfileEdit(w, r, p.ID, sessionToken, false, db.Epoch) != nil {
 			http.Error(w, "Could not open profile editor.", 503)
 			return
 		}
@@ -118,6 +151,25 @@ func handleProfileSelf(w http.ResponseWriter, r *http.Request) {
 	if !ok || !exists || (isShelfMember(r) && p.UsesGuardianPIN) || session.Home != settingsHome || session.Epoch != db.Epoch || time.Now().After(session.Until) {
 		http.Error(w, "Profile approval expired. Open the editor again.", 401)
 		return
+	}
+	sessionToken := profileCookie(r)
+	current, active := currentProfileLocked(r, db)
+	if session.ChangeOnly {
+		if active || session.Session != "" || !p.ForcePINChange || p.UsesGuardianPIN {
+			logEvent("profile", "Forced PIN change rejected due to active or invalid session")
+			http.Error(w, "Sign out of the active profile and sign in again to change this PIN.", 403)
+			return
+		}
+	} else {
+		if !active || sessionToken == "" {
+			http.Error(w, "Sign in to your profile again.", 401)
+			return
+		}
+		if current.ID != session.Profile || session.Session == "" || sessionToken != session.Session {
+			logEvent("profile", "%s attempted to use another profile's edit session", current.Nickname)
+			http.Error(w, "You can only edit your own active profile.", 403)
+			return
+		}
 	}
 	if r.Method == "GET" {
 		profileReply(w, map[string]any{"profile": publicProfile(p, db), "changeOnly": session.ChangeOnly})
@@ -209,6 +261,10 @@ func handleProfileSelf(w http.ResponseWriter, r *http.Request) {
 		if edit.Profile == p.ID || record != oldRecord {
 			delete(profileEdits, token)
 		}
+	}
+	http.SetCookie(w, &http.Cookie{Name: "gameshelf-profile-edit", Value: "", Path: "/api/profiles", MaxAge: -1, HttpOnly: true, SameSite: http.SameSiteStrictMode, Secure: r.TLS != nil})
+	if value.NewPIN != "" {
+		http.SetCookie(w, &http.Cookie{Name: "gameshelf-profile", Value: "", Path: "/", MaxAge: -1, HttpOnly: true, SameSite: http.SameSiteStrictMode, Secure: r.TLS != nil})
 	}
 	if record != oldRecord {
 		accessMu.Lock()

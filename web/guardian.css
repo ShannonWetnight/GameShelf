@@ -29,11 +29,7 @@
 .gs-profile-entry.is-hidden-profile{opacity:.6;}
 .gs-guardian-mark{display:inline-flex;align-items:center;gap:5px;font-size:.7rem;color:#ffc34f;}
 .gs-guardian-mark svg{width:15px;height:15px;fill:none;stroke:currentColor;stroke-width:1.7;}
-.gs-picker-entry{position:relative;min-width:0;}
-.gs-picker-entry .gs-profile-tile{width:100%;}
-.gs-profile-edit-dots{position:absolute;top:5px;right:5px;z-index:2;width:36px;height:36px;display:grid;place-items:center;background:#080d1680!important;border-color:transparent!important;color:#fff!important;border-radius:8px;}
-.gs-profile-edit-dots:hover{color:var(--accent)!important;transform:scale(1.08);}
-.gs-profile-edit-dots svg{width:22px;height:22px;fill:currentColor;stroke:none;}
+#profile-picker-list .gs-profile-tile{width:100%;}
 .gs-cover-workspace{display:grid;grid-template-columns:44px minmax(0,280px) 44px;gap:18px;align-items:center;justify-content:center;margin-inline:auto;}
 :root #cover-preview{width:100%;margin:0;}
 .gs-cover-workspace .gs-avatar-side input[type="range"]{height:180px;}

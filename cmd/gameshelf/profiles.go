@@ -1152,7 +1152,16 @@ func handleProfileLogin(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 	if p.ForcePINChange {
-		if err := issueProfileEdit(w, r, p.ID, true, db.Epoch); err != nil {
+		old := profileCookie(r)
+		if old != "" {
+			delete(profileSessions, old)
+		}
+		clearProfileEditLocked(nil, r, old)
+		http.SetCookie(w, &http.Cookie{Name: "gameshelf-profile", Value: "", Path: "/", MaxAge: -1, HttpOnly: true, SameSite: http.SameSiteStrictMode, Secure: r.TLS != nil})
+		accessMu.Lock()
+		delete(accessSessions, pinCookie(r))
+		accessMu.Unlock()
+		if err := issueProfileEdit(w, r, p.ID, "", true, db.Epoch); err != nil {
 			http.Error(w, err.Error(), 503)
 			return
 		}
@@ -1174,9 +1183,11 @@ func handleProfileLogin(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, "Could not open profile.", 503)
 		return
 	}
-	if old := profileCookie(r); old != "" {
+	old := profileCookie(r)
+	if old != "" {
 		delete(profileSessions, old)
 	}
+	clearProfileEditLocked(w, r, old)
 	showTour := p.TourPending
 	if showTour && p.ID != "guardian" {
 		copy := cloneProfileDB(db)
@@ -1203,11 +1214,9 @@ func handleProfileLogout(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	profileMu.Lock()
-	if c, e := r.Cookie("gameshelf-profile-edit"); e == nil {
-		delete(profileEdits, c.Value)
-	}
-	http.SetCookie(w, &http.Cookie{Name: "gameshelf-profile-edit", Value: "", Path: "/api/profiles", MaxAge: -1, HttpOnly: true, SameSite: http.SameSiteStrictMode, Secure: r.TLS != nil})
-	delete(profileSessions, profileCookie(r))
+	old := profileCookie(r)
+	clearProfileEditLocked(w, r, old)
+	delete(profileSessions, old)
 	profileMu.Unlock()
 	accessMu.Lock()
 	delete(accessSessions, pinCookie(r))

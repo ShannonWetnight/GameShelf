@@ -27,11 +27,9 @@ const assert=require('node:assert/strict'),{spawn}=require('node:child_process')
   await evaluate("document.querySelector('#favorite-order-keep').click()");await waitFor("!document.querySelector('#favorite-order-dialog').open");
   assert.equal(await evaluate("favoritesFirst"),false,'first favorite changed ordering without consent');
   await evaluate("document.querySelector('#profile-switcher').click()");await waitFor("document.querySelector('#profile-picker').open");
-  await evaluate("document.querySelector('.gs-profile-edit-dots').click()");await waitFor("document.querySelector('#pin-dialog').open");
-  await evaluate("document.querySelector('#pin-entry').value='2468';document.querySelector('#pin-form').requestSubmit()");
-  await waitFor("document.querySelector('#profile-self-dialog').open");
-  await evaluate("document.querySelector('#profile-self-name').value='Jamie Personal';document.querySelector('#profile-self-save').click()");
-  await waitFor("!document.querySelector('#profile-self-dialog').open&&document.querySelector('#profile-picker-list').textContent.includes('Jamie Personal')");
+  assert.equal(await evaluate("document.querySelectorAll('#profile-picker .gs-profile-edit-dots, #profile-picker [aria-label*=\"Edit\"]').length"),0,'selector exposed profile edit controls');
+  assert.equal(await evaluate("fetch('/api/profiles/self/open',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({id:'other-profile',pin:''})}).then(r=>r.status)"),403,'cross-profile self edit open was allowed');
+  assert.equal(await evaluate("fetch('/api/profiles').then(r=>r.json()).then(async s=>{const open=await fetch('/api/profiles/self/open',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({id:s.active.id,pin:'2468'})});if(open.status!==200)return open.status;const put=await fetch('/api/profiles/self',{method:'PUT',headers:{'Content-Type':'application/json'},body:JSON.stringify({nickname:'Jamie Personal',avatar:s.active.avatar||'',clearAvatar:false,newPIN:'',confirmPIN:''})});return put.status;})"),200,'active profile self edit failed');
   assert.equal(await evaluate("fetch('/api/profiles').then(r=>r.json()).then(r=>r.active.nickname)"),'Jamie Personal');
   assert.equal(await evaluate("document.querySelector('#family-dialog').open"),false,'personal editor opened shared controls');
   await evaluate("document.querySelector('#profile-guardian').click()");await waitFor("document.querySelector('#pin-dialog').open");

@@ -296,6 +296,12 @@ between a personal PIN and Guardian authority. Menu approval and separate action
 approval have different scopes. Greying or hiding a button is not authorization;
 the enforcing server route must still deny an unauthorized operation.
 
+The Whose shelf? selector only switches profiles. Personal profile editing must
+verify the active profile on the server and bind approval to that sign-in session.
+Switching or signing out revokes its edit approval. Required PIN changes use a
+separate change-only approval after clearing the prior sign-in; cancellation
+revokes that approval and returns to profile selection.
+
 Desktop permission editors retain comparable columns. Narrow editors use explicit
 Access/Category field labels and Show controls, readable options, and simpler
 group boundaries. Keep every rule, assignment, and administrative warning.
