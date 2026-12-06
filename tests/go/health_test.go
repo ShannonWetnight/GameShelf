@@ -173,7 +173,7 @@ func TestHealthBackupRestoreAndFinalLogExportEntry(t *testing.T) {
 	resetHealthCache()
 	runHealthCheck()
 	var backup bytes.Buffer
-	if err := writeLibraryBackupWithHealth(&backup, false, true, true, map[string]bool{}, nil, true); err != nil {
+	if err := writeLibraryBackup(&backup, backupOptions{IncludeLogs: true, IncludeSettings: true, IncludeHealth: true, SelectedCovers: map[string]bool{}}); err != nil {
 		t.Fatal(err)
 	}
 	archive, err := parseRestoreArchive(backup.Bytes())

@@ -10,7 +10,9 @@ from pathlib import Path
 import subprocess
 import tempfile
 
-REQUIRED = {'Dockerfile', 'main.go', 'go.mod', 'docker-compose.yml'}
+PROMOTED_PUBLIC_FILES = {'README.md', 'LICENSE'}
+RETIRED_MAIN_FILES = {'ROADMAP.md'}
+REQUIRED = {'Dockerfile', 'main.go', 'go.mod', 'docker-compose.yml', 'LICENSE', 'README.md'}
 
 
 def git(root, *args):
@@ -42,8 +44,15 @@ def is_application_path(path):
                 and Path(path).suffix.lower() in {'.js', '.css', '.html', '.png', '.jpg', '.jpeg', '.svg', '.gif', '.webp', '.ico', '.woff', '.woff2'})
 
 
+def is_promoted_path(path):
+    """Approved application paths plus public README and LICENSE promoted to main."""
+    if path.startswith('.github/') or path == '.gitignore':
+        return False
+    return is_application_path(path) or path in PROMOTED_PUBLIC_FILES
+
+
 def production(path, guard):
-    return is_application_path(path)
+    return is_promoted_path(path)
 
 
 def plan(main, edge, version, guard):
@@ -55,7 +64,8 @@ def plan(main, edge, version, guard):
     if note in main:
         raise ValueError('These version notes already exist on main; choose a new version.')
     selected = {path for path in edge if production(path, guard)}
-    removed = {path for path in main if production(path, guard) and path not in edge}
+    removed = {path for path in main if (production(path, guard) and path not in edge)
+               or path in RETIRED_MAIN_FILES}
     final_paths = (set(main) - removed) | selected | {note}
     guard.validate_public_paths(sorted(final_paths))
     for path in selected:
@@ -134,9 +144,10 @@ def main():
     paths = '\n'.join(f'- `{entry["path"]}`' for entry in changes)
     body = (f'Promote the application tested at Edge commit `{source}` for planned GameShelf {version}. '
             'This does not create a version tag or publish a release.\n\n'
-            'This branch starts from main, copies approved application paths, and creates draft stable release notes from main’s template. '
-            "Main's README, roadmap, workflows, and release helpers are retained. Tests, fixtures, Edge notes, "
-            'and top-level docs/scripts are excluded.\n\nChanged paths:\n\n' + paths + '\n\n'
+            'This branch starts from main, copies approved application paths, Docker Compose, README.md, and LICENSE, '
+            'and creates draft stable release notes from main’s template. '
+            "Main's workflows, release helpers, and existing release notes are retained. Tests, fixtures, Edge notes, "
+            'roadmap, and top-level docs/scripts are excluded.\n\nChanged paths:\n\n' + paths + '\n\n'
             f'Edge verification: https://github.com/{repo}/actions/runs/{os.environ["GITHUB_RUN_ID"]}\n\n'
             f'Complete `{note}` on this draft branch, review the application changes, then merge. '
             'The stable release Action will reject unfinished notes. After merge, run it from main with this version.')

@@ -3,6 +3,7 @@ package main
 import (
 	"bytes"
 	"encoding/json"
+	"io"
 	"net/http"
 	"net/http/httptest"
 	"os"
@@ -176,7 +177,7 @@ func TestFamilyBackupRulesWithoutSecretsAndFreshRestoreRequiresNewPIN(t *testing
 	setupFreshServer(t)
 	familyCreate(t, map[string]accessRule{"wipe": {"pin", false, ""}, "downloads": {"pin", false, ""}})
 	var backup bytes.Buffer
-	if err := writeLibraryBackupWithHealth(&backup, false, true, true, map[string]bool{}, nil, true); err != nil {
+	if err := writeLibraryBackup(&backup, backupOptions{IncludeLogs: true, IncludeSettings: true, IncludeHealth: true, SelectedCovers: map[string]bool{}}); err != nil {
 		t.Fatal(err)
 	}
 	archive, err := parseRestoreArchive(backup.Bytes())
@@ -285,6 +286,46 @@ func TestFamilyRejectsAmbiguousJSONBeforeAuthorization(t *testing.T) {
 		accessGate(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) { called = true })).ServeHTTP(response, httptest.NewRequest("PUT", value.path, strings.NewReader(value.body)))
 		if called || response.Code != 400 {
 			t.Fatal("ambiguous JSON reached handler", value.path, response.Code)
+		}
+	}
+	oversized := `{"pad":"` + strings.Repeat("a", 524288) + `"}`
+	for _, path := range []string{"/api/server-settings", "/api/favorite/game", "/api/metadata-reset/game", "/api/settings-events"} {
+		called := false
+		response := httptest.NewRecorder()
+		accessGate(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) { called = true })).ServeHTTP(response, httptest.NewRequest("PUT", path, strings.NewReader(oversized)))
+		if called || response.Code != 413 {
+			t.Fatal("oversized JSON reached handler", path, response.Code)
+		}
+	}
+	var gotBody []byte
+	response := httptest.NewRecorder()
+	accessGate(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		gotBody, _ = io.ReadAll(r.Body)
+		w.WriteHeader(204)
+	})).ServeHTTP(response, httptest.NewRequest("PUT", "/api/favorite/game", strings.NewReader(`{"favorite":false}`)))
+	if response.Code != 204 || string(gotBody) != `{"favorite":false}` {
+		t.Fatalf("allowed buffered body was altered: code=%d body=%q", response.Code, string(gotBody))
+	}
+	denied := httptest.NewRecorder()
+	called := false
+	accessGate(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) { called = true })).ServeHTTP(denied, httptest.NewRequest("PUT", "/api/favorite/game", strings.NewReader(`{"favorite":true}`)))
+	if called || denied.Code != 403 {
+		t.Fatalf("disabled favoriteAdd bypassed gate: called=%v code=%d", called, denied.Code)
+	}
+	for _, value := range []struct{ path, body string }{
+		{"/api/favorite/game", `{"favorite":true}` + strings.Repeat(" ", 4096)},
+		{"/api/metadata-reset/game", `{"title":true}` + strings.Repeat(" ", 4096)},
+		{"/api/settings-events", `{"theme":"light"}` + strings.Repeat(" ", 8192)},
+	} {
+		called = false
+		method := http.MethodPut
+		if value.path == "/api/settings-events" {
+			method = http.MethodPost
+		}
+		response := httptest.NewRecorder()
+		accessGate(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) { called = true })).ServeHTTP(response, httptest.NewRequest(method, value.path, strings.NewReader(value.body)))
+		if called || response.Code != 403 {
+			t.Fatalf("padded JSON bypassed its action policy: path=%s called=%v code=%d", value.path, called, response.Code)
 		}
 	}
 }

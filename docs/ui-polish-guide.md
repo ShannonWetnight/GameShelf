@@ -91,6 +91,8 @@ automatic instructions to remove established branding.
 | `web/guardian.css` | Family/profile refinements and existing shared refinements owned there |
 | `web/app.js` | Library behavior, common modal/notification helpers, preferences, UI scaling and motion timing |
 | `web/selects.js` | Shared custom-select interaction, positioning, selection, and focus recovery |
+| `web/http.js` | Single fetch interception owner; preserves Request bodies/headers, bounded approval retries, and profile-session recovery |
+| `web/access.js` | Shared permission-table rendering/reading and access approval handling |
 | `web/tooltips.js` | Shared hint display, accessible descriptions, migration, and lifecycle cleanup |
 | `web/settings-ui.js` | Compact settings descriptions and contextual control names |
 | `web/motion.js` | Shared surface resizing, details expansion, interrupted-motion recovery |
@@ -320,6 +322,8 @@ Protect profile/theme drafts during cancellation, failed saves, and switching
 between editors. Preserve required PIN changes, last-Guardian rules, and the
 existing safe replacement/confirmation paths.
 
+Use `GameShelfHTTP` for shared HTTP interception rather than stacking new `window.fetch` wrappers. Internal approval requests must use the explicit bypass where required to prevent recursive prompts. Preserve same-origin credential headers, replayable request bodies, single-use permit handling, and profile-required recovery. Family, role, and group editors share `GameShelfAccess.renderRules` / `readRules`; retain their distinct enforcement rules and controls.
+
 ### Network locations
 
 The server-boundary confirmation remains explicit, initially unchecked for a new
@@ -462,7 +466,7 @@ python3 scripts/network-containment.py gameshelf:candidate --server-boundary --r
 Select checks according to changed behavior; network checks are not required for
 a prose-only or isolated visual change. Some harnesses use Linux permissions,
 symlinks, and extended attributes and must run in the supported Linux environment.
-Production connectors deliberately omit fixture server commands. Root Go
+Production connectors deliberately omit fixture server commands. Backend Go
 integration tests that launch protocol servers need the Edge fixture connector,
 not a production rclone binary with its read-only command set expanded.
 
@@ -520,3 +524,7 @@ Make reversible improvements within the agreed scope and record meaningful
 design decisions and verification gaps. Treat a redesign, changed product
 promise, or changed data/permission boundary as a scope decision, not a polish
 shortcut.
+
+### Backend test location
+
+Backend tests live in `tests/go/`. Run them with `sh scripts/go-test.sh test ./...`; the wrapper uses Go overlays to retain access to the root package. Bare `go test ./...` does not run those relocated tests. See [the test harness guide](../tests/README.md).

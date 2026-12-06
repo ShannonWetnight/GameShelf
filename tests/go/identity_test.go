@@ -50,6 +50,11 @@ func TestCertificateAccess(t *testing.T) {
 		{member, "GET", "/api/profiles?manage=1", 403}, {member, "GET", "/api/library-backup", 403},
 		{member, "POST", "/api/setup", 403}, {member, "POST", "/api/server-settings/reset", 403},
 		{member, "GET", "/api/new-admin-route", 403}, {owner, "POST", "/api/setup", 204},
+		{member, "GET", "/api/profiles/self", 204}, {member, "PUT", "/api/profiles/self", 204},
+		{member, "DELETE", "/api/profiles/self", 403}, {member, "POST", "/api/profiles/self/open", 204},
+		{member, "GET", "/api/access", 204}, {member, "GET", "/api/access?manage=1", 403},
+		{member, "PUT", "/api/access", 403}, {member, "POST", "/api/access/unlock", 204},
+		{member, "GET", "/api/server-settings", 403}, {member, "PUT", "/api/server-settings", 403},
 	} {
 		r := httptest.NewRequest(tc.method, tc.path, nil)
 		r.Header.Set("X-Forwarded-Client-Cert", "owner")

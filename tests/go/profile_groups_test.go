@@ -121,7 +121,7 @@ func TestRemoveGuardianPreservesOtherIdentityAndLastRemovalNeedsConsent(t *testi
 	}
 	record.GuardianName = "Pat"
 	record.Secondary.Name = "Sam"
-	if err := savePrivateJSON(pinPath(), record); err != nil {
+	if err := saveJSONFile(pinPath(), record, 0600); err != nil {
 		t.Fatal(err)
 	}
 	if err := autoGuardianProfile("guardian-1"); err != nil {

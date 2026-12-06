@@ -177,21 +177,12 @@ func stageRestoreFile(destination string, contents []byte) (restoreFile, error) 
 	} else if !os.IsNotExist(err) {
 		return item, err
 	}
-	file, err := os.CreateTemp(filepath.Dir(destination), ".restore-*.tmp")
+	staged, err := writeTempFile(filepath.Dir(destination), ".restore-*.tmp", contents, 0600)
 	if err != nil {
 		return item, err
 	}
-	item.staged = file.Name()
-	if err = file.Chmod(0600); err == nil {
-		_, err = file.Write(contents)
-	}
-	if err == nil {
-		err = file.Sync()
-	}
-	if closeErr := file.Close(); err == nil {
-		err = closeErr
-	}
-	return item, err
+	item.staged = staged
+	return item, nil
 }
 
 func applyRestoreFiles(files []restoreFile) error {
@@ -372,13 +363,13 @@ func handleLibraryRestore(w http.ResponseWriter, r *http.Request) {
 		err = add(profilePath(), contents)
 	}
 	if err == nil && selection.State && len(archive.state) > 0 {
-		err = add(filepath.Join(dataDir, "library-state.json"), archive.state)
+		err = add(filepath.Join(dataDir, libraryStateFilename), archive.state)
 	}
 	if err == nil && writeSettings {
 		err = add(settingsFile(), archive.settings)
 	}
 	if err == nil && selection.Health && len(archive.health) > 0 {
-		err = add(filepath.Join(dataDir, "library-health.json"), archive.health)
+		err = add(filepath.Join(dataDir, libraryHealthFilename), archive.health)
 	}
 	if err == nil && selection.Covers {
 		names := make([]string, 0, len(archive.covers))

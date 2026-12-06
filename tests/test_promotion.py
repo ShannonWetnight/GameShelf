@@ -21,14 +21,15 @@ def entry(path, sha='a' * 40):
 class PromotionTests(unittest.TestCase):
     def setUp(self):
         self.note = '.github/release-notes/v2.2.0.md'
-        self.main = {p: entry(p) for p in [*promote.REQUIRED, 'README.md', '.github/RELEASING.md',
+        self.main = {p: entry(p) for p in [*promote.REQUIRED, '.github/RELEASING.md',
                     '.github/scripts/release.py', '.github/scripts/publish.sh', '.github/workflows/edge.yml',
-                    '.github/workflows/release.yml', 'web/app.js', 'web/old.png']}
+                    '.github/workflows/release.yml', 'ROADMAP.md', 'web/app.js', 'web/old.png']}
         self.edge = {p: entry(p, 'b'*40) for p in [*promote.REQUIRED, self.note,
                     '.github/release-notes/v9.9.9.md', '.github/release-notes/edge.md',
-                    'README.md', 'docs/RELEASING.md', 'scripts/release.py', 'scripts/docker-smoke.py',
-                    'main_test.go', 'tests/example.py', '.github/actions/verify/action.yml',
-                    '.github/scripts/promote.py', 'web/app.js', 'web/app.test.js', 'web/fixtures/test.png']}
+                    'ROADMAP.md', 'AGENTS.md', 'docs/RELEASING.md', 'scripts/release.py', 'scripts/docker-smoke.py',
+                    'tests/go/main_test.go', 'tests/go/go.mod', 'tests/example.py', '.github/actions/verify/action.yml',
+                    '.github/scripts/promote.py', 'web/app.js', 'web/app.test.js', 'web/fixtures/test.png',
+                    'images/SETUP-ART.md']}
         self.checked = []
         def validate(paths):
             self.checked.extend(paths)
@@ -40,11 +41,20 @@ class PromotionTests(unittest.TestCase):
 
     def test_only_application_and_selected_notes_are_changed(self):
         changes = promote.plan(self.main, self.edge, 'v2.2.0', self.guard)
-        expected = set(promote.REQUIRED) | {'web/app.js', 'web/old.png'}
+        expected = set(promote.REQUIRED) | {'web/app.js', 'web/old.png', 'ROADMAP.md'}
         self.assertEqual({e['path'] for e in changes}, expected)
         self.assertEqual(next(e for e in changes if e['path']=='web/old.png')['sha'], None)
         self.assertIn('.github/scripts/release.py', self.checked)
         self.assertIn('README.md', self.checked)
+        self.assertIn('LICENSE', self.checked)
+        self.assertEqual(next(e for e in changes if e['path'] == 'README.md')['sha'], 'b' * 40)
+        self.assertEqual(next(e for e in changes if e['path'] == 'LICENSE')['sha'], 'b' * 40)
+        self.assertIsNone(next(e for e in changes if e['path'] == 'ROADMAP.md')['sha'])
+        self.assertNotIn('ROADMAP.md', self.checked)
+        self.assertNotIn('AGENTS.md', self.checked)
+        self.assertNotIn('images/SETUP-ART.md', self.checked)
+        self.assertNotIn('tests/go/main_test.go', self.checked)
+        self.assertNotIn('tests/go/go.mod', self.checked)
         self.assertNotIn('scripts/release.py', self.checked)
         self.assertNotIn('web/app.test.js', self.checked)
         self.assertNotIn('.github/release-notes/edge.md', self.checked)
@@ -92,14 +102,21 @@ class ProductionContractTests(unittest.TestCase):
                 self.assertTrue(promote.is_application_path(path))
 
     def test_development_and_unapproved_paths_are_excluded(self):
-        for path in ('network_test.go', 'connectors/rclone/cat_test.go',
-                     'connectors/rclone/servers.go', 'connectors/rclone/notices/main_test.go',
-                     'connectors/rclone/fixtures/main.go', 'connectors/other/main.go',
-                     'native/test.c', 'native/network-nfs-test.c', 'scripts/helper.go',
-                     'web/test.js', 'web/foo.spec.js', 'images/fixtures/a.png',
+        for path in ('network_test.go', 'tests/go/main_test.go', 'tests/go/go.mod',
+                     'connectors/rclone/cat_test.go', 'connectors/rclone/servers.go',
+                     'connectors/rclone/notices/main_test.go', 'connectors/rclone/fixtures/main.go',
+                     'connectors/other/main.go', 'native/test.c', 'native/network-nfs-test.c',
+                     'scripts/helper.go', 'web/test.js', 'web/foo.spec.js', 'images/fixtures/a.png',
+                     'images/SETUP-ART.md', 'docs/ui-polish-guide.md', 'ROADMAP.md', 'AGENTS.md',
+                     '.github/workflows/edge.yml', '.github/scripts/release.py', '.gitignore',
                      '../main.go', 'web/../main.go', '/main.go', 'web//app.js'):
             with self.subTest(path=path):
                 self.assertFalse(promote.is_application_path(path))
+                self.assertFalse(promote.is_promoted_path(path))
+        for path in ('README.md', 'LICENSE'):
+            with self.subTest(path=path):
+                self.assertFalse(promote.is_application_path(path))
+                self.assertTrue(promote.is_promoted_path(path))
 
     def test_deleted_modules_and_connectors_are_removed(self):
         test = PromotionTests()
@@ -107,7 +124,7 @@ class ProductionContractTests(unittest.TestCase):
         deleted = {'obsolete.go', 'connectors/rclone/obsolete.go'}
         test.main.update({p: entry(p) for p in deleted})
         changes = promote.plan(test.main, test.edge, 'v2.2.0', test.guard)
-        self.assertEqual({e['path'] for e in changes if e['sha'] is None}, deleted | {'web/old.png'})
+        self.assertEqual({e['path'] for e in changes if e['sha'] is None}, deleted | {'web/old.png', 'ROADMAP.md'})
 
     def test_missing_docker_inputs_fail_before_promotion(self):
         root = Path(__file__).parents[1]
@@ -129,6 +146,37 @@ class ProductionContractTests(unittest.TestCase):
                 promote.plan(test.main, test.edge, 'v2.2.0', test.guard)
 
 
+    def test_verification_overlay_copies_edge_harness_without_touching_promoted_files(self):
+        root = Path(__file__).parents[1]
+        spec = importlib.util.spec_from_file_location('stage_verification', root / 'scripts/stage-verification.py')
+        stage = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(stage)
+        with TemporaryDirectory() as folder:
+            base = Path(folder)
+            tooling, output = base / 'tooling', base / 'verify'
+            (tooling / 'tests/go').mkdir(parents=True)
+            (tooling / 'tests/network-fixture').mkdir(parents=True)
+            (tooling / 'scripts').mkdir(parents=True)
+            (tooling / 'connectors/rclone').mkdir(parents=True)
+            (tooling / 'tests/go/main_test.go').write_text('package main\n')
+            (tooling / 'tests/network-fixture/Dockerfile').write_text('FROM scratch\n')
+            (tooling / 'scripts/verify.py').write_text('print("ok")\n')
+            (tooling / 'connectors/rclone/cat_test.go').write_text('package main\n')
+            (output / 'connectors/rclone').mkdir(parents=True)
+            (output / 'main.go').write_text('candidate main\n')
+            copied = stage.overlay_harness(tooling, output, promote=promote)
+            self.assertIn('tests/go/main_test.go', copied)
+            self.assertIn('tests/network-fixture/Dockerfile', copied)
+            self.assertIn('scripts/verify.py', copied)
+            self.assertIn('connectors/rclone/cat_test.go', copied)
+            self.assertEqual((output / 'main.go').read_text(), 'candidate main\n')
+            # A promoted file mistakenly placed inside an overlay list must be rejected.
+            with patch.object(stage, 'OVERLAY_FILES', ('README.md',)):
+                (tooling / 'README.md').write_text('edge readme\n')
+                with self.assertRaisesRegex(ValueError, 'never overwrite promoted path'):
+                    stage.overlay_harness(tooling, output, promote=promote)
+
+
 @unittest.skipUnless(Path(os.environ.get('PUBLIC_RELEASE_SCRIPT', '')).is_file(),
                      'Requires an existing main release guard checkout')
 class ProjectedTreeTests(unittest.TestCase):
@@ -146,12 +194,18 @@ class ProjectedTreeTests(unittest.TestCase):
             expected = {p for p in tracked if '/' not in p and p.endswith('.go') and not p.endswith('_test.go')}
             expected |= {'connectors/rclone/main.go', 'connectors/rclone/cat.go',
                          'connectors/rclone/go.mod', 'connectors/rclone/go.sum',
-                         'connectors/rclone/notices/main.go', 'native/network-nfs.c'}
+                         'connectors/rclone/notices/main.go', 'native/network-nfs.c',
+                         'Dockerfile', 'docker-compose.yml', 'go.mod', 'README.md', 'LICENSE'}
             self.assertTrue(expected <= paths, sorted(expected - paths))
-            self.assertFalse(any(p.endswith('_test.go') or p.startswith(('tests/', 'scripts/', 'reports/')) for p in paths))
+            self.assertFalse(any(p.endswith('_test.go') or p.startswith(('tests/', 'scripts/', 'reports/', 'docs/')) or p == 'AGENTS.md' for p in paths))
             self.assertNotIn('connectors/rclone/servers.go', paths)
-            for path in ('README.md', 'ROADMAP.md', '.github/scripts/release.py', '.github/workflows/edge.yml'):
-                self.assertEqual((output / path).read_bytes(), (public / path).read_bytes())
+            self.assertNotIn('images/SETUP-ART.md', paths)
+            self.assertNotIn('ROADMAP.md', paths)
+            for path in ('README.md', 'LICENSE'):
+                self.assertEqual((output / path).read_bytes(), (root / path).read_bytes())
+            for path in ('.github/scripts/release.py', '.github/scripts/publish.sh', '.github/workflows/edge.yml', '.github/workflows/release.yml'):
+                if (public / path).is_file():
+                    self.assertEqual((output / path).read_bytes(), (public / path).read_bytes())
             guard = check.load('candidate_guard', output / '.github/scripts/release.py')
             guard.validate_public_paths(paths)
             for path in tracked:

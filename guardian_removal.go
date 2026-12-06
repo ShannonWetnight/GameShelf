@@ -85,14 +85,14 @@ func removeGuardianCredential(w http.ResponseWriter, r *http.Request, record *pi
 		return
 	}
 	if !last {
-		if err := savePrivateJSON(pinPath(), &next); err != nil {
+		if err := saveJSONFile(pinPath(), &next, 0600); err != nil {
 			http.Error(w, "Could not remove Guardian PIN.", 503)
 			return
 		}
 	}
 	if err := saveProfileDBLocked(copy, true); err != nil {
 		if !last {
-			savePrivateJSON(pinPath(), record)
+			saveJSONFile(pinPath(), record, 0600)
 		}
 		http.Error(w, err.Error(), 503)
 		return

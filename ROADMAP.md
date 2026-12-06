@@ -9,6 +9,8 @@ GameShelf is intentionally minimalist: no required accounts, no databases, no ex
   - First shared pass: dropdown focus recovery, accessible control descriptions, contextual Configure labels, larger narrow/coarse-pointer targets, persistent long-form actions, and readable mobile permission fields. Regression checks cover all 14 explicit palettes. Remaining live-server coverage is tracked in the [UI audit](docs/ui-polish-audit.md).
   - Library-flow pass: live details/files, artwork selection/upload/transforms/save/cancel, and Playlist review/confirmations/ZIP downloads; shared dialog focus recovery, correct Playlist action names, visible upload focus, and mobile file targets. Mobile layouts remove desktop scrollbar gutters and visible scrollbars while retaining touch scrolling. See the [library-flow review](docs/ui-library-flow-review.md).
   - Administration-flow pass: live Library Manager, Sources, Health/history, monitoring, logs, export/restore previews, source-removal and Wipe confirmations; fixes for stale history/logs, restored profile backups without a passphrase, and narrow restore input overflow. See the [administration-flow review](docs/ui-admin-flow-review.md) for tested states and remaining release checks.
+  - Settings/Family Controls & Guardian passes: streamlined Family Controls hub, Library Health centering/intervals, top-layer log-source checklist, independent Guardian credentials, current-PIN checks, last-Guardian removal/recovery, custom group rule bundles, and themed paint alignment. See the [settings-regressions review](docs/ui-polish-settings-regressions.md) and [Guardian security review](docs/family-controls-review.md).
+  - Documentation & codebase index: Edge design specs, historical reviews, and low-risk code-walk findings are indexed in [docs/README.md](docs/README.md).
   - Next, in order:
     1. Live profile picker, PIN flows, profile photos, and guided tour; preserve the same shared layout and theme contracts.
     2. Release acceptance: 200% browser zoom, short viewports/on-screen keyboards, reduced motion, physical screen-reader checks, remaining state contrast, and large-library performance. Keep the polish phase open until these checks are recorded.
@@ -127,6 +129,11 @@ GameShelf currently limits network library access to read operations, but a netw
 
 Security is an ongoing product requirement, including server-enforced access rules, safe storage, read-only boundaries, recovery, and automated vulnerability checks.
 
+* [ ] Before the next stable promotion, use Codex-assisted source review to check PIN/profile ownership, authorization, session invalidation, input validation, path/URL/command handling, and secret storage/logging. Reproduce confirmed findings, fix them, and retain focused behavior regressions with commit-specific evidence.
+* [ ] Complete the existing security verification on the release candidate: Go vet and backend checks, browser permission flows, real network-containment/SMB fixtures, restricted-container checks, and current Trivy scans of both builder and runtime images. Keep scanner failures and HIGH/CRITICAL findings blocking; inspect lower-severity findings and record disposition.
+
+These checks use the local Codex workflow and existing Edge tooling. They do not require Daybreak or Codex Security Cloud access. Daybreak tooling is deferred: do not invoke it unless the maintainer explicitly requests it after gaining access. It is not a prerequisite for completing these roadmap items. Verification commands and release gates are maintained in [.github/RELEASING.md](.github/RELEASING.md).
+
 * [x] Add Family Controls with a four-digit PIN, individual Allow / Require PIN / Disable policies and visibility, server-side action enforcement, scoped browser unlocks, and attempt limits.
 * [x] Preserve family protection during restore, export rules without Guardian PIN secrets, and require a new PIN on fresh restores. Full Game Over Wipe requires fresh approval, a backup reminder with Export Data, and two confirmations.
 * [x] Add Library Health with readable/degraded/critical states, bounded connection checks, monitor configuration, and backup/restore of recent history.
@@ -169,25 +176,19 @@ Security is an ongoing product requirement, including server-enforced access rul
 - [x] Square profile photo cards, 50 original game-inspired portraits and an exclusive Guardian portrait, cropped uploads, and shared minimal PIN sign-in. Include photos in protected profile backups.
 - [x] Portable profile backups: nicknames, settings, roles, group memberships, permissions, library grants, and salted PIN verifiers (never plaintext). Require Guardian approval when protected and offer an optional separate passphrase for AES-GCM profile exports/restores; keep imported profiles disabled on a fresh server until a new Guardian PIN is created.
 - [ ] **Next major release companion:** Anonymous public live demo for the GameShelf website: isolated visitor sessions, disposable state, generic sample games, download/network limits, and abuse controls so visitors cannot collide or persist changes globally. No live online artwork lookup or game-provider downloads; use approved bundled sample artwork and files.
-
 - [x] Compact settings with themed help, menu-scoped PIN approval, a separate PIN configurator, and release-only UI scaling with resolution-aware defaults.
 - [x] Shared library assignments for role-backed groups, with opt-in inheritance and individual library/game limits.
-
 - [x] Optional Guardian profile creation and PIN association, three-column full-photo profiles, role tooltips and colors, and three built-in role choices.
 - [x] Built-in and uploaded profile photo zoom/tilt tools, theme preview, explicit library access choices, and one-time permission-aware profile tours.
 - [x] Game Over: complete application-state Wipe with Export Data in its backup reminder, typed Game Over confirmation, one fresh approval at entry when protected, and confined deletion that preserves original game files.
-
 - [x] Two independent Guardian credentials (PIN values may match), with unique profile associations and approval restricted to the signed-in Guardian.
 - [x] Personal profile information editor, hidden profiles, required PIN change at next sign-in, and Profile audit logs.
 - [x] Additive role permissions with an administrative-access warning; preserve global Family Controls.
 - [x] Optional backup passphrases with generation, copy/show controls and explicit acknowledgment for unencrypted profile exports.
 - [x] Stage setup libraries for profile assignments, retain completed setup state, and highlight unfinished setup.
-
 - [x] Separate personal Require PIN and Guardian PIN authority, with Guardian-only Wipe.
 - [x] Real groups with shared role assignments and profile memberships; single membership by default with optional multiple Roles and Groups.
 - [x] Built-in role reset, editable Guardian nicknames, linked-profile migration, and safe last-Guardian removal with a replacement option.
-
 - [x] Guided Guardian creation with an optional second PIN, consistent setup/dropdown/help geometry, and live server-enforced Backup Passphrase complexity for new encrypted exports (legacy restores preserved).
-
 - [x] Separate Roles and Groups managers, photo-based group membership choices, and conditional administrative permission warnings.
 - [x] Theme-aware nickname dice, neutral photo-free profiles, consistent profile help controls, and role/group-aware Guardian migration confirmations.

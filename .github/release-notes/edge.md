@@ -43,6 +43,9 @@
 
 ## Fixed
 
+- Guardian removal uses the correct close icon, and group resets identify the correct operation.
+- Protected browser requests retain their headers and body when retried after PIN approval.
+
 - Profile backups exported without a passphrase can be submitted for restore with the passphrase field left blank.
 - Health history and application logs no longer expose stale exports during reload or after a failed load; dismissed history requests cannot overwrite a newer result. Health recovery clears its error and labels cached status when unavailable.
 - The restore file input stays clipped at narrow widths, with visible keyboard focus on its file picker.

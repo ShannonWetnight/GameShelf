@@ -47,7 +47,7 @@ func TestGuardianRemovalCanMigrateLinkedProfileToCustomGroup(t *testing.T) {
 	if err := setGuardianCredential(record, "guardian-2", "8642"); err != nil {
 		t.Fatal(err)
 	}
-	if err := savePrivateJSON(pinPath(), record); err != nil {
+	if err := saveJSONFile(pinPath(), record, 0600); err != nil {
 		t.Fatal(err)
 	}
 	if err := autoGuardianProfile("guardian-1"); err != nil {

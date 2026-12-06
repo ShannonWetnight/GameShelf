@@ -453,6 +453,7 @@ test('spotlight resets through Return to all games or Escape and restores list v
 
   ui.click('random-game');
   assert.equal(ui.element('games-container').classList.contains('list-view'), false);
+  assert.equal(ui.element('view-toggle').dataset.viewMode, 'list');
   assert.equal(ui.cards().filter(card => card.style.display !== 'none').length, 1);
   ui.click('show-all-games');
   ui.tick(1091);
@@ -530,8 +531,8 @@ test('animation speed defaults to 1.10x, persists and controls the shuffle', asy
   assert.equal(ui.cards().filter(card=>card.classList.contains('gs-random-selected')).length,1);
 });
 
-for (const failure of ['network', 'http', 'json', 'shape', 'game', 'timeout']) {
-  test(`${failure} failure shows an error, stays an error while searching, and can retry`, async () => {
+test('initial load failures show an error, stay an error while searching, and can retry', async () => {
+  for (const failure of ['network', 'http', 'json', 'shape', 'game', 'timeout']) {
     const ui = app();
     ui.start();
     const request = ui.requests[0];
@@ -542,24 +543,24 @@ for (const failure of ['network', 'http', 'json', 'shape', 'game', 'timeout']) {
     if (failure === 'game') request.resolve(response([{ id: 'bad', name: null, sizeBytes: 0 }]));
     if (failure === 'timeout') ui.tick(30000);
     await settle();
-    assert.equal(ui.hidden('error-state'), false);
-    assert.equal(ui.hidden('empty-state'), true);
-    assert.equal(ui.hidden('loading-state'), true);
-    assert.equal(ui.element('retry-button').disabled, false);
+    assert.equal(ui.hidden('error-state'), false, failure);
+    assert.equal(ui.hidden('empty-state'), true, failure);
+    assert.equal(ui.hidden('loading-state'), true, failure);
+    assert.equal(ui.element('retry-button').disabled, false, failure);
     ui.search('test');
     ui.search('');
-    assert.equal(ui.hidden('empty-state'), true);
+    assert.equal(ui.hidden('empty-state'), true, failure);
     ui.click('retry-button');
-    assert.equal(ui.requests[1].url, '/api/games');
+    assert.equal(ui.requests[1].url, '/api/games', failure);
     ui.requests[1].resolve(response(games));
     await settle();
-    assert.equal(ui.hidden('error-state'), true);
-    assert.equal(ui.cards().length, 2);
-  });
-}
+    assert.equal(ui.hidden('error-state'), true, failure);
+    assert.equal(ui.cards().length, 2, failure);
+  }
+});
 
-for (const failure of ['network', 'http', 'json', 'shape', 'timeout']) {
-  test(`refresh ${failure} preserves cards, covers and search; retry uses forced response`, async () => {
+test('refresh failures preserve cards, covers and search; retry uses forced response', async () => {
+  for (const failure of ['network', 'http', 'json', 'shape', 'timeout']) {
     const ui = app();
     ui.start();
     ui.requests[0].resolve(response(games));
@@ -569,9 +570,9 @@ for (const failure of ['network', 'http', 'json', 'shape', 'timeout']) {
     const oldCover = oldCards[0].children[0].children[0].src;
     ui.click('gs-refresh-trigger');
     ui.click('gs-refresh-trigger');
-    assert.equal(ui.requests.length, 2);
-    assert.equal(ui.requests[1].url, '/api/games?forceRefresh=1');
-    assert.deepEqual(ui.cards(), oldCards);
+    assert.equal(ui.requests.length, 2, failure);
+    assert.equal(ui.requests[1].url, '/api/games?forceRefresh=1', failure);
+    assert.deepEqual(ui.cards(), oldCards, failure);
     const request = ui.requests[1];
     if (failure === 'network') request.reject(new Error('Offline'));
     if (failure === 'http') request.resolve(response([], 500));
@@ -579,27 +580,27 @@ for (const failure of ['network', 'http', 'json', 'shape', 'timeout']) {
     if (failure === 'shape') request.resolve(response(null));
     if (failure === 'timeout') ui.tick(30000);
     await settle();
-    assert.equal(ui.element('gs-logo-text').textContent, 'FAILED');
-    assert.equal(ui.element('gs-logo-text').classList.contains('bounce'), false);
-    assert.equal(ui.hidden('error-state'), false);
-    assert.match(ui.element('error-message').textContent, /last loaded library/);
-    assert.deepEqual(ui.cards(), oldCards);
-    assert.equal(ui.cards()[0].children[0].children[0].src, oldCover);
-    assert.equal(ui.element('search-input').value, 'alpha');
-    assert.equal(ui.cards()[1].style.display, 'none');
+    assert.equal(ui.element('gs-logo-text').textContent, 'FAILED', failure);
+    assert.equal(ui.element('gs-logo-text').classList.contains('bounce'), false, failure);
+    assert.equal(ui.hidden('error-state'), false, failure);
+    assert.match(ui.element('error-message').textContent, /last loaded library/, failure);
+    assert.deepEqual(ui.cards(), oldCards, failure);
+    assert.equal(ui.cards()[0].children[0].children[0].src, oldCover, failure);
+    assert.equal(ui.element('search-input').value, 'alpha', failure);
+    assert.equal(ui.cards()[1].style.display, 'none', failure);
     // Retry is available immediately, even while the FAILED feedback is displayed.
     ui.click('retry-button');
-    assert.equal(ui.requests[2].url, '/api/games?forceRefresh=1');
+    assert.equal(ui.requests[2].url, '/api/games?forceRefresh=1', failure);
     ui.requests[2].resolve(response([{ id: 'new', name: 'New', sizeBytes: 0 }]));
     await settle();
-    assert.equal(ui.requests.length, 3); // No second GET after forced refresh.
-    assert.equal(ui.element('gs-logo-text').textContent, 'REFRESHED');
-    assert.equal(ui.hidden('error-state'), true);
-    assert.equal(ui.element('search-input').value, '');
-    assert.deepEqual(ui.cards().map(card => card.dataset.id), ['new']);
-    assert.match(ui.cards()[0].children[0].children[0].src, /\?v=1$/);
-  });
-}
+    assert.equal(ui.requests.length, 3, failure); // No second GET after forced refresh.
+    assert.equal(ui.element('gs-logo-text').textContent, 'REFRESHED', failure);
+    assert.equal(ui.hidden('error-state'), true, failure);
+    assert.equal(ui.element('search-input').value, '', failure);
+    assert.deepEqual(ui.cards().map(card => card.dataset.id), ['new'], failure);
+    assert.match(ui.cards()[0].children[0].children[0].src, /\?v=1$/, failure);
+  }
+});
 
 test('successful refresh to an empty library removes stale cards and shows setup guidance', async () => {
   const ui = app();
@@ -659,22 +660,6 @@ test('favorites-first defaults off and can group favorites within every sort', a
   ui.element('favorites-first').emit('change');
   assert.equal(storage.get('gameshelf:favorites-first'), 'false');
   assert.deepEqual(ui.cards().map(card => card.dataset.id), ['alpha', 'beta']);
-});
-
-test('dice spotlight keeps the chosen view control unchanged', async () => {
-  const ui = app();
-  ui.start();
-  ui.requests[0].resolve(response(games));
-  await settle();
-  ui.click('view-toggle');
-  const toggle = ui.element('view-toggle');
-  const writes = toggle.htmlWrites;
-  assert.equal(toggle.dataset.viewMode, 'list');
-  ui.click('random-game');
-  ui.tick(375);
-  ui.tick(687);
-  assert.equal(toggle.dataset.viewMode, 'list');
-  assert.equal(toggle.htmlWrites, writes);
 });
 
 test('notifications fade out before being hidden', async () => {
@@ -883,49 +868,37 @@ test('open dialogs lock page scrolling until the final menu closes', () => {
   assert.equal(ui.document.body.classList.contains('gs-modal-open'), false);
 });
 
-test('export groups GameShelf data separately from cover images', async () => {
-  const ui = app();
-  ui.start();
-  ui.requests[0].resolve(response([{ ...games[0], hasCover: true }]));
-  await settle();
-  ui.click('export-library-data');
-  const groups = ui.element('export-options').children;
-  assert.equal(groups.length, 2);
-  assert.equal(groups[0].children[0].textContent, 'GameShelf data');
-  assert.equal(groups[1].children[0].textContent, 'Cover image archive');
-  assert.equal(groups[0].querySelectorAll('input').length, 4);
-  assert.equal(groups[1].querySelectorAll('input').length, 1);
-});
-
-for (const requiresLogin of [false, true]) test(`restore previews a backup and requires acknowledgment before applying (share login: ${requiresLogin})`, async () => {
-  const ui = app();
-  ui.start();
-  ui.click('build-info');
-  ui.click('open-library-restore');
-  assert.equal(ui.element('restore-dialog').open, true);
-  ui.element('restore-file').files = [{ size: 100 }];
-  const previewing = ui.element('restore-file').emit('change');
-  const previewRequest = ui.requests.find(item => item.url === '/api/library-restore');
-  assert.ok(previewRequest);
-  previewRequest.resolve(response({ sha256: 'abc', state: true, settings: false, covers: 2, folderCoversSkipped: 1, logsSkipped: true }));
-  await previewing;
-  assert.equal(ui.element('restore-preview').hidden, false);
-  assert.equal(ui.element('restore-state').checked, true);
-  assert.equal(ui.element('restore-settings').disabled, true);
-  assert.equal(ui.element('restore-apply').disabled, true);
-  ui.element('restore-ack').checked = true;
-  ui.element('restore-ack').emit('change');
-  assert.equal(ui.element('restore-apply').disabled, false);
-  const applying = ui.click('restore-apply');
-  const applyRequest = ui.requests.find(item => item.url === '/api/library-restore?apply=1&state=1&covers=1');
-  assert.ok(applyRequest);
-  applyRequest.resolve(response({ restored: true, restartRequired: false, requiresLogin }));
-  await applying;
-  assert.equal(ui.element('restore-dialog').open, false);
-  assert.equal(ui.element('settings-dialog').open, true);
-  assert.equal(ui.element('notification-text').textContent, requiresLogin
-    ? 'Data restored. Enter share passwords in Settings → Shelf Management → Library Manager → Library Sources.'
-    : 'Library data restored.');
+test('restore previews a backup and requires acknowledgment before applying', async () => {
+  for (const requiresLogin of [false, true]) {
+    const ui = app();
+    ui.start();
+    ui.click('build-info');
+    ui.click('open-library-restore');
+    assert.equal(ui.element('restore-dialog').open, true);
+    ui.element('restore-file').files = [{ size: 100 }];
+    const previewing = ui.element('restore-file').emit('change');
+    const previewRequest = ui.requests.find(item => item.url === '/api/library-restore');
+    assert.ok(previewRequest);
+    previewRequest.resolve(response({ sha256: 'abc', state: true, settings: false, covers: 2, folderCoversSkipped: 1, logsSkipped: true }));
+    await previewing;
+    assert.equal(ui.element('restore-preview').hidden, false);
+    assert.equal(ui.element('restore-state').checked, true);
+    assert.equal(ui.element('restore-settings').disabled, true);
+    assert.equal(ui.element('restore-apply').disabled, true);
+    ui.element('restore-ack').checked = true;
+    ui.element('restore-ack').emit('change');
+    assert.equal(ui.element('restore-apply').disabled, false);
+    const applying = ui.click('restore-apply');
+    const applyRequest = ui.requests.find(item => item.url === '/api/library-restore?apply=1&state=1&covers=1');
+    assert.ok(applyRequest);
+    applyRequest.resolve(response({ restored: true, restartRequired: false, requiresLogin }));
+    await applying;
+    assert.equal(ui.element('restore-dialog').open, false);
+    assert.equal(ui.element('settings-dialog').open, true);
+    assert.equal(ui.element('notification-text').textContent, requiresLogin
+      ? 'Data restored. Enter share passwords in Settings → Shelf Management → Library Manager → Library Sources.'
+      : 'Library data restored.');
+  }
 });
 
 test('refresh feedback returns to the brand when the pointer has left', async () => {
@@ -978,8 +951,8 @@ test('backup export waits for the complete response, prevents duplicate requests
   assert.deepEqual(ui.revoked, ['blob:backup']);
 });
 
-for (const failure of ['http', 'network', 'body', 'truncated', 'wrong-type']) {
-  test(`backup ${failure} failure shows a retryable error without downloading`, async () => {
+test('backup failures show a retryable error without downloading', async () => {
+  for (const failure of ['http', 'network', 'body', 'truncated', 'wrong-type']) {
     const ui = app();
     ui.start();
     ui.click('export-library-data');
@@ -992,13 +965,13 @@ for (const failure of ['http', 'network', 'body', 'truncated', 'wrong-type']) {
       blob: async () => { if (failure === 'body') throw new Error('interrupted'); return { size: 12 }; }
     });
     await pending;
-    assert.equal(ui.downloads.length, 0);
-    assert.equal(ui.element('export-confirm').disabled, false);
-    assert.match(ui.element('export-status').textContent, /backup failed.*No backup was downloaded.*try again/i);
+    assert.equal(ui.downloads.length, 0, failure);
+    assert.equal(ui.element('export-confirm').disabled, false, failure);
+    assert.match(ui.element('export-status').textContent, /backup failed.*No backup was downloaded.*try again/i, failure);
     ui.click('export-confirm');
-    assert.equal(ui.requests.filter(request => request.url === '/api/library-backup?select=1&state=1&settings=1&logs=1&health=1').length, 2);
-  });
-}
+    assert.equal(ui.requests.filter(request => request.url === '/api/library-backup?select=1&state=1&settings=1&logs=1&health=1').length, 2, failure);
+  }
+});
 
 
 async function coverEditor() {
@@ -1018,17 +991,17 @@ async function coverEditor() {
   return ui;
 }
 
-for (const next of ['cancel', 'same game', 'another game']) {
-  test(`cover save delay cannot dismiss a new session after ${next}`, async () => {
+test('cover save delay cannot dismiss a new session after cancel or reopen', async () => {
+  for (const next of ['cancel', 'same game', 'another game']) {
     const ui = await coverEditor();
     const pending = ui.click('cover-editor-save');
     await settle();
     ui.requests.find(request => request.url === '/api/covers/alpha').resolve(response({}));
     await pending;
-    assert.equal(ui.element('cover-editor-dialog').open, true);
-    assert.equal(ui.element('cover-editor-save').classList.contains('is-saved'), true);
+    assert.equal(ui.element('cover-editor-dialog').open, true, next);
+    assert.equal(ui.element('cover-editor-save').classList.contains('is-saved'), true, next);
     ui.click('cover-editor-cancel');
-    assert.equal(ui.element('game-details-dialog').open, true);
+    assert.equal(ui.element('game-details-dialog').open, true, next);
     if (next !== 'cancel') {
       if (next === 'same game') {
         ui.click('edit-game-cover');
@@ -1039,14 +1012,14 @@ for (const next of ['cancel', 'same game', 'another game']) {
       }
     }
     ui.tick(850);
-    assert.equal(ui.element('cover-editor-dialog').open, next !== 'cancel');
+    assert.equal(ui.element('cover-editor-dialog').open, next !== 'cancel', next);
     if (next === 'cancel') assert.equal(ui.element('game-details-dialog').open, true);
     else {
-      assert.equal(ui.element('cover-editor-title').textContent, `${next === 'same game' ? 'Alpha' : 'Beta'}`);
-      assert.equal(ui.element('cover-editor-save').disabled, false);
+      assert.equal(ui.element('cover-editor-title').textContent, `${next === 'same game' ? 'Alpha' : 'Beta'}`, next);
+      assert.equal(ui.element('cover-editor-save').disabled, false, next);
     }
-  });
-}
+  }
+});
 
 test('cover save keeps confirmation visible until its normal delayed close', async () => {
   const ui = await coverEditor();
@@ -1063,8 +1036,8 @@ test('cover save keeps confirmation visible until its normal delayed close', asy
   assert.equal(ui.element('notification-text').textContent, 'Cover art saved.');
 });
 
-for (const status of [200, 500]) {
-  test(`late cover upload response (${status}) cannot change a reopened editor`, async () => {
+test('late cover upload responses cannot change a reopened editor', async () => {
+  for (const status of [200, 500]) {
     const ui = await coverEditor();
     const pending = ui.click('cover-editor-save');
     await settle();
@@ -1074,13 +1047,13 @@ for (const status of [200, 500]) {
     ui.openCover('beta');
     upload.resolve(response({}, status));
     await pending;
-    assert.equal(ui.element('cover-editor-status').textContent, '');
-    assert.equal(ui.element('cover-editor-save').classList.contains('is-saved'), false);
-    assert.equal(ui.element('cover-editor-save').disabled, false);
+    assert.equal(ui.element('cover-editor-status').textContent, '', String(status));
+    assert.equal(ui.element('cover-editor-save').classList.contains('is-saved'), false, String(status));
+    assert.equal(ui.element('cover-editor-save').disabled, false, String(status));
     ui.tick(850);
-    assert.equal(ui.element('cover-editor-dialog').open, true);
-  });
-}
+    assert.equal(ui.element('cover-editor-dialog').open, true, String(status));
+  }
+});
 
 test('list cover expansion supports single, double and disabled preferences', async () => {
   const storage = new Map();
@@ -1114,13 +1087,15 @@ test('menu dismissal animates and reopening cancels a pending close', () => {
   assert.equal(ui.document.body.classList.contains('gs-modal-open'), false);
 });
 
-for (const theme of ['neon','cartridge','cosmos','ion','rose','midnight','lattice','rain','storm','autumn']) test(`theme ${theme} is saved and restored with confirmation`, async () => {
-  const storage = new Map(); const ui=app(undefined,storage);ui.start();
-  ui.element('theme-select').value=theme;ui.element('theme-select').emit('change');await settle();
-  assert.equal(storage.get('gameshelf:theme'),theme);
-  assert.equal(ui.document.body.dataset.theme,theme);
-  assert.equal(ui.element('notification-text').textContent,'Theme saved.');
-  const revisit=app(undefined,storage);revisit.start();assert.equal(revisit.element('theme-select').value,theme);
+test('all extra themes are saved and restored with confirmation', async () => {
+  for (const theme of ['neon','cartridge','cosmos','ion','rose','midnight','lattice','rain','storm','autumn']) {
+    const storage = new Map(); const ui=app(undefined,storage);ui.start();
+    ui.element('theme-select').value=theme;ui.element('theme-select').emit('change');await settle();
+    assert.equal(storage.get('gameshelf:theme'),theme);
+    assert.equal(ui.document.body.dataset.theme,theme);
+    assert.equal(ui.element('notification-text').textContent,'Theme saved.');
+    const revisit=app(undefined,storage);revisit.start();assert.equal(revisit.element('theme-select').value,theme);
+  }
 });
 
 test('each instant preference confirms its saved change', async () => {

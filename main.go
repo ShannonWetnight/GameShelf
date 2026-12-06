@@ -102,49 +102,11 @@ func main() {
 
 	mux := http.NewServeMux()
 
-	// API endpoints
-	mux.HandleFunc("/api/profiles", handleProfiles)
-	mux.HandleFunc("/api/profiles/login", handleProfileLogin)
-	mux.HandleFunc("/api/profiles/logout", handleProfileLogout)
-	mux.HandleFunc("/api/profiles/catalog", handleProfileCatalog)
- mux.HandleFunc("/api/profiles/self",handleProfileSelf)
- mux.HandleFunc("/api/profiles/self/open",handleProfileSelf)
-	mux.HandleFunc("/api/access", handleAccess)
-	mux.HandleFunc("/api/access/leave", handleAccessLeave)
-	mux.HandleFunc("/api/access/unlock", handleAccessUnlock)
- mux.HandleFunc("/api/access/enter",handleAccessEnter)
-	mux.HandleFunc("/api/health", handleHealth)
-	mux.HandleFunc("/api/health/check", handleHealth)
-	mux.HandleFunc("/api/games", handleGames)
-	mux.HandleFunc("/api/stats", handleStats)
-	mux.HandleFunc("/api/game-files/", handleGameFiles)
-	mux.HandleFunc("/api/game-file/", handleGameFileDownload)
-	mux.HandleFunc("/api/version", handleVersion)
-	mux.HandleFunc("/api/library-backup", handleLibraryBackup)
-	mux.HandleFunc("/api/library-restore", handleLibraryRestore)
-	mux.HandleFunc("/api/covers/", handleCoverUpload)
-	mux.HandleFunc("/api/cover-source/", handleCoverSource)
-	mux.HandleFunc("/api/game-title/", handleGameTitle)
-	mux.HandleFunc("/api/favorite/", handleFavorite)
-	mux.HandleFunc("/api/cover-fit/", handleCoverFit)
-	mux.HandleFunc("/api/settings-events", handleSettingsEvent)
-	mux.HandleFunc("/api/setup/restart", handleSetupRestart)
-	mux.HandleFunc("/api/metadata-reset/", handleMetadataReset)
-	mux.HandleFunc("/api/setup", handleSetup)
-	mux.HandleFunc("/api/network-test", handleNetworkTest)
-	mux.HandleFunc("/api/source-status", handleSourceStatus)
-	mux.HandleFunc("/api/libraries", handleLibraryView)
-	mux.HandleFunc("/api/library-folders", handleLibraryFolders)
-	mux.HandleFunc("/api/server-settings", handleServerSettings)
-	mux.HandleFunc("/api/server-settings/reset", handleResetServerSettings)
-	mux.HandleFunc("/api/logs", handleLogs)
-	mux.HandleFunc("/download/", handleDownload)
-	mux.HandleFunc("/download-cart", handleDownloadCart)
-	mux.HandleFunc("/download-playlist", handleDownloadCart)
-	mux.HandleFunc("/covers/", handleCover)
+	// API, download, and cover endpoints
+	registerAppRoutes(mux)
 
 	// Static frontend
-	sub, err := embedSubFS(webFS, "web")
+	sub, err := fs.Sub(webFS, "web")
 	if err != nil {
 		log.Fatalf("static FS error: %v", err)
 	}
@@ -181,11 +143,6 @@ func frontendAssets(next http.Handler) http.Handler {
 		}
 		next.ServeHTTP(w, r)
 	})
-}
-
-// embedSubFS gets a subdirectory from an embed.FS
-func embedSubFS(fsys embed.FS, dir string) (fs.FS, error) {
-	return fs.Sub(fsys, dir)
 }
 
 func loggingMiddleware(next http.Handler) http.Handler {
@@ -236,7 +193,7 @@ type libraryState struct {
 }
 
 func readLibraryMetadata() (libraryState, error) {
-	contents, err := os.ReadFile(filepath.Join(dataDir, "library-state.json"))
+	contents, err := os.ReadFile(filepath.Join(dataDir, libraryStateFilename))
 	if os.IsNotExist(err) {
 		return libraryState{Version: 1, FirstSeen: make(map[string]string), Titles: make(map[string]string), Favorites: make(map[string]bool)}, nil
 	}
@@ -287,49 +244,11 @@ func parseLibraryMetadata(contents []byte) (libraryState, error) {
 	return state, nil
 }
 
-func readLibraryState() (map[string]string, error) {
-	state, err := readLibraryMetadata()
-	return state.FirstSeen, err
-}
-
 func writeLibraryMetadata(state libraryState) error {
 	if err := os.MkdirAll(dataDir, 0700); err != nil {
 		return err
 	}
-	contents, err := json.MarshalIndent(state, "", "  ")
-	if err != nil {
-		return err
-	}
-	file, err := os.CreateTemp(dataDir, ".library-state-*.tmp")
-	if err != nil {
-		return err
-	}
-	defer os.Remove(file.Name())
-	if err := file.Chmod(0600); err != nil {
-		file.Close()
-		return err
-	}
-	if _, err := file.Write(append(contents, '\n')); err != nil {
-		file.Close()
-		return err
-	}
-	if err := file.Sync(); err != nil {
-		file.Close()
-		return err
-	}
-	if err := file.Close(); err != nil {
-		return err
-	}
-	return os.Rename(file.Name(), filepath.Join(dataDir, "library-state.json"))
-}
-
-func writeLibraryState(firstSeen map[string]string) error {
-	state, err := readLibraryMetadata()
-	if err != nil {
-		return err
-	}
-	state.FirstSeen = firstSeen
-	return writeLibraryMetadata(state)
+	return saveJSONFile(filepath.Join(dataDir, libraryStateFilename), state, 0600)
 }
 
 func validGameTitle(title string) bool {
@@ -340,7 +259,7 @@ func validGameTitle(title string) bool {
 }
 
 func customCoverPath(dirName string) string {
-	return filepath.Join(dataDir, "covers", dirName, "cover.png")
+	return filepath.Join(dataDir, coversDirName, dirName, "cover.png")
 }
 
 func entryRootDir(entry *gameEntry) string {
@@ -361,7 +280,7 @@ func sourceCoverKey(source, name string) string {
 
 func legacyCustomCoverPath(dirName string) string {
 	hash := sha256.Sum256([]byte(dirName))
-	return filepath.Join(dataDir, "covers", fmt.Sprintf("%x.png", hash))
+	return filepath.Join(dataDir, coversDirName, fmt.Sprintf("%x.png", hash))
 }
 
 // assignGameIDs preserves saved assignments, including absent folders, so an old
@@ -793,48 +712,58 @@ func handleVersion(w http.ResponseWriter, r *http.Request) {
 	}
 }
 
+type backupOptions struct {
+	IncludeState    bool
+	IncludeLogs     bool
+	IncludeSettings bool
+	IncludeHealth   bool
+	SelectedCovers  map[string]bool // nil includes all covers; non-nil restricts to listed IDs
+	Preferences     map[string]string
+	ProfileArchive  []byte
+}
+
 func handleLibraryBackup(w http.ResponseWriter, r *http.Request) {
 	if r.Method != http.MethodGet {
 		http.Error(w, "method not allowed", http.StatusMethodNotAllowed)
 		return
 	}
 	w.Header().Set("Cache-Control", "no-store")
-	var selected map[string]bool
-	includeState := true
-	includeLogs := false
-	includeSettings := false
-	includeHealth := r.URL.Query().Get("health") == "1"
-	var profileArchive []byte
+	opts := backupOptions{
+		IncludeState:  true,
+		IncludeHealth: r.URL.Query().Get("health") == "1",
+	}
 	if r.URL.Query().Get("profiles") == "1" {
-if strings.TrimSpace(r.Header.Get("X-GameShelf-Backup-Key"))==""&&r.URL.Query().Get("unprotected")!="1" {http.Error(w,"Confirm that profile data will be backed up without a passphrase.",400);return}
+		if strings.TrimSpace(r.Header.Get("X-GameShelf-Backup-Key")) == "" && r.URL.Query().Get("unprotected") != "1" {
+			http.Error(w, "Confirm that profile data will be backed up without a passphrase.", 400)
+			return
+		}
 		var err error
-		profileArchive, err = encodeProfilesBackup(r.Header.Get("X-GameShelf-Backup-Key"))
+		opts.ProfileArchive, err = encodeProfilesBackup(r.Header.Get("X-GameShelf-Backup-Key"))
 		if err != nil {
 			http.Error(w, err.Error(), 400)
 			return
 		}
 	}
 	if r.URL.Query().Has("select") {
-		includeState = r.URL.Query().Get("state") == "1"
-		includeLogs = r.URL.Query().Get("logs") == "1"
-		includeSettings = r.URL.Query().Get("settings") == "1"
-		selected = make(map[string]bool)
+		opts.IncludeState = r.URL.Query().Get("state") == "1"
+		opts.IncludeLogs = r.URL.Query().Get("logs") == "1"
+		opts.IncludeSettings = r.URL.Query().Get("settings") == "1"
+		opts.SelectedCovers = make(map[string]bool)
 		for _, id := range r.URL.Query()["cover"] {
-			selected[id] = true
+			opts.SelectedCovers[id] = true
 		}
-		if !includeState && !includeLogs && !includeSettings && !includeHealth && len(profileArchive) == 0 && len(selected) == 0 {
+		if !opts.IncludeState && !opts.IncludeLogs && !opts.IncludeSettings && !opts.IncludeHealth && len(opts.ProfileArchive) == 0 && len(opts.SelectedCovers) == 0 {
 			http.Error(w, "select at least one item", http.StatusBadRequest)
 			return
 		}
 	}
-	var preferences map[string]string
 	if raw := r.Header.Get("X-GameShelf-Preferences"); raw != "" {
-		if len(raw) > 8192 || json.Unmarshal([]byte(raw), &preferences) != nil || validatePreferences(preferences) != nil {
+		if len(raw) > 8192 || json.Unmarshal([]byte(raw), &opts.Preferences) != nil || validatePreferences(opts.Preferences) != nil {
 			http.Error(w, "invalid appearance preferences", http.StatusBadRequest)
 			return
 		}
 	}
-	file, size, err := prepareLibraryBackupWithHealth(includeState, includeLogs, includeSettings, selected, preferences, includeHealth, profileArchive)
+	file, size, err := prepareLibraryBackup(opts)
 	if err != nil {
 		logEvent("errors", "library backup unavailable: %v", err)
 		http.Error(w, "Library backup failed. No backup was downloaded. Check the container logs and try again.", http.StatusServiceUnavailable)
@@ -856,20 +785,7 @@ if strings.TrimSpace(r.Header.Get("X-GameShelf-Backup-Key"))==""&&r.URL.Query().
 
 // Stage a complete ZIP on disk, keeping memory usage independent of artwork size.
 // Serialize with scans, title edits and uploads only until the snapshot is ready.
-func prepareLibraryBackup() (*os.File, int64, error) {
-	return prepareLibraryBackupSelection(true, nil)
-}
-
-func prepareLibraryBackupSelection(includeState bool, selected map[string]bool) (*os.File, int64, error) {
-	return prepareLibraryBackupSelectionExtra(includeState, false, false, selected)
-}
-
-func prepareLibraryBackupSelectionExtra(includeState, includeLogs, includeSettings bool, selected map[string]bool, preferences ...map[string]string) (*os.File, int64, error) {
-	var value map[string]string
-	if len(preferences) > 0 { value = preferences[0] }
-	return prepareLibraryBackupWithHealth(includeState, includeLogs, includeSettings, selected, value, false)
-}
-func prepareLibraryBackupWithHealth(includeState, includeLogs, includeSettings bool, selected map[string]bool, preferences map[string]string, includeHealth bool, profiles ...[]byte) (*os.File, int64, error) {
+func prepareLibraryBackup(opts backupOptions) (*os.File, int64, error) {
 	refreshMu.Lock()
 	defer refreshMu.Unlock()
 
@@ -888,7 +804,7 @@ func prepareLibraryBackupWithHealth(includeState, includeLogs, includeSettings b
 			os.Remove(file.Name())
 		}
 	}()
-	if err := writeLibraryBackupWithHealth(file, includeState, includeLogs, includeSettings, selected, preferences, includeHealth, profiles...); err != nil {
+	if err := writeLibraryBackup(file, opts); err != nil {
 		return nil, 0, err
 	}
 	info, err := file.Stat()
@@ -936,32 +852,19 @@ func openFolderCoverForBackup(entry gameEntry) (*os.File, error) {
 }
 
 // The caller serializes metadata and artwork changes with refreshMu.
-func writeLibraryBackup(dst io.Writer) error {
-	return writeLibraryBackupSelection(dst, true, nil)
-}
-
-func writeLibraryBackupSelection(dst io.Writer, includeState bool, selected map[string]bool) error {
-	return writeLibraryBackupSelectionExtra(dst, includeState, false, false, selected)
-}
-
-func writeLibraryBackupSelectionExtra(dst io.Writer, includeState, includeLogs, includeSettings bool, selected map[string]bool, preferences ...map[string]string) error {
-	var value map[string]string
-	if len(preferences) > 0 { value = preferences[0] }
-	return writeLibraryBackupWithHealth(dst, includeState, includeLogs, includeSettings, selected, value, false)
-}
-func writeLibraryBackupWithHealth(dst io.Writer, includeState, includeLogs, includeSettings bool, selected map[string]bool, preferences map[string]string, includeHealth bool, profiles ...[]byte) error {
+func writeLibraryBackup(dst io.Writer, opts backupOptions) error {
 	archive := zip.NewWriter(dst)
 	var err error
-	if len(profiles) > 0 && len(profiles[0]) > 0 {
+	if len(opts.ProfileArchive) > 0 {
 		member, e := archive.Create("family-profiles.enc.json")
 		if e != nil {
 			return e
 		}
-		if _, e = member.Write(profiles[0]); e != nil {
+		if _, e = member.Write(opts.ProfileArchive); e != nil {
 			return e
 		}
 	}
-	if includeState {
+	if opts.IncludeState {
 		state, readErr := readLibraryMetadata()
 		if readErr != nil {
 			return readErr
@@ -970,18 +873,18 @@ func writeLibraryBackupWithHealth(dst io.Writer, includeState, includeLogs, incl
 		if marshalErr != nil {
 			return marshalErr
 		}
-		stateFile, createErr := archive.Create("library-state.json")
+		stateFile, createErr := archive.Create(libraryStateFilename)
 		err = createErr
 		if err == nil {
 			_, err = stateFile.Write(append(contents, '\n'))
 		}
 	}
-	if err == nil && includeSettings {
+	if err == nil && opts.IncludeSettings {
 		settingsMu.RLock()
 		settings := configuredSettings
 		settingsMu.RUnlock()
-		if preferences != nil {
-			settings.Preferences = preferences
+		if opts.Preferences != nil {
+			settings.Preferences = opts.Preferences
 		}
 		if err := validatePreferences(settings.Preferences); err != nil {
 			return err
@@ -994,7 +897,7 @@ func writeLibraryBackupWithHealth(dst io.Writer, includeState, includeLogs, incl
 		if marshalErr != nil {
 			err = marshalErr
 		} else {
-			member, createErr := archive.Create("server-settings.json")
+			member, createErr := archive.Create(serverSettingsFilename)
 			if createErr != nil {
 				err = createErr
 			} else {
@@ -1002,7 +905,7 @@ func writeLibraryBackupWithHealth(dst io.Writer, includeState, includeLogs, incl
 			}
 		}
 	}
-	if err == nil && includeLogs {
+	if err == nil && opts.IncludeLogs {
 		member, createErr := archive.Create("logs.txt")
 		if createErr != nil {
 			err = createErr
@@ -1010,12 +913,12 @@ func writeLibraryBackupWithHealth(dst io.Writer, includeState, includeLogs, incl
 			_, err = member.Write(logSnapshotForExport("Application logs included in library backup export"))
 		}
 	}
-	if err == nil && includeHealth {
+	if err == nil && opts.IncludeHealth {
 		contents, readErr := healthArchiveBytes()
 		if readErr != nil {
 			err = readErr
 		} else {
-			member, createErr := archive.Create("library-health.json")
+			member, createErr := archive.Create(libraryHealthFilename)
 			if createErr != nil {
 				err = createErr
 			} else {
@@ -1026,7 +929,7 @@ func writeLibraryBackupWithHealth(dst io.Writer, includeState, includeLogs, incl
 	gamesMu.RLock()
 	covers := make([]gameEntry, 0)
 	for id, entry := range gamesMap {
-		if entry.Game.HasCover && entry.CoverPath != "" && entry.Game.CoverSource != "placeholder" && (selected == nil || selected[id]) {
+		if entry.Game.HasCover && entry.CoverPath != "" && entry.Game.CoverSource != "placeholder" && (opts.SelectedCovers == nil || opts.SelectedCovers[id]) {
 			covers = append(covers, *entry)
 		}
 	}
@@ -1818,6 +1721,26 @@ func (b *boundedLog) Snapshot() []byte {
 	return bytes.Clone(b.data)
 }
 
+func (b *boundedLog) Clear() {
+	b.mu.Lock()
+	b.data = nil
+	b.mu.Unlock()
+}
+
+// Caller must hold libraryRuntimeMu and refreshMu.
+func resetLibraryRuntimeLocked(home string) {
+	rootDir = ""
+	rootDirs = nil
+	dataDir = home
+	cachedIDs = nil
+	cachedIDRoot = ""
+	cachedIDData = ""
+	gamesMu.Lock()
+	gamesMap = map[string]*gameEntry{}
+	lastIndexedAt = time.Time{}
+	gamesMu.Unlock()
+}
+
 func defaultServerSettings() serverSettings {
 	root := os.Getenv("GAMESHELF_ROOT")
 	data := os.Getenv("GAMESHELF_DATA_DIR")
@@ -1827,7 +1750,7 @@ func defaultServerSettings() serverSettings {
 	return serverSettings{RootDir: root, DataDir: data, RefreshInterval: interval, Verbose:true, LogOptions: defaultLogOptions()}
 }
 
-func settingsFile() string { return filepath.Join(settingsHome, "server-settings.json") }
+func settingsFile() string { return filepath.Join(settingsHome, serverSettingsFilename) }
 
 func pathInside(base, candidate string) bool {
 	baseAbs, err := filepath.EvalSymlinks(base)
@@ -1907,19 +1830,18 @@ func initializeServerSettings() serverSettings {
 }
 
 func saveServerSettings(value serverSettings) error {
-	var secretsErr error;value,secretsErr=prepareNetworkSecrets(value);if secretsErr!=nil{return secretsErr}
+	var secretsErr error
+	value, secretsErr = prepareNetworkSecrets(value)
+	if secretsErr != nil {
+		return secretsErr
+	}
 	value.LogOptions = normalizeLogOptions(value.LogOptions)
-	if err := validateServerSettings(value); err != nil { return err }
-	contents, err := json.MarshalIndent(value, "", "  ")
-	if err != nil { return err }
-	file, err := os.CreateTemp(settingsHome, ".server-settings-*.tmp")
-	if err != nil { return err }
-	defer os.Remove(file.Name())
-	if err = file.Chmod(0600); err == nil { _, err = file.Write(append(contents, '\n')) }
-	if err == nil { err = file.Sync() }
-	if closeErr := file.Close(); err == nil { err = closeErr }
-	if err != nil { return err }
-	if err := os.Rename(file.Name(), settingsFile()); err != nil { return err }
+	if err := validateServerSettings(value); err != nil {
+		return err
+	}
+	if err := saveJSONFile(settingsFile(), value, 0600); err != nil {
+		return err
+	}
 	settingsMu.Lock()
 	configuredSettings = value
 	settingsMu.Unlock()

@@ -67,33 +67,19 @@ func (ids shelfIdentities) role(state *tls.ConnectionState) string {
 	return ids[sha256.Sum256(cert.Raw)]
 }
 
-// Explicitly enumerate member API operations so new management routes default
-// to owner-only. The underlying profile and Family Controls gates still run.
+// Explicitly enumerate member API operations in appRoutes so new management
+// routes default to owner-only. The underlying profile and Family Controls gates still run.
 func memberRoute(r *http.Request) bool {
-	p := r.URL.Path
-	if p == "/api/profiles/self" && r.Method == http.MethodPut {
-		return true
-	}
-	if r.Method == http.MethodPost {
-		return p == "/api/profiles/login" || p == "/api/profiles/logout" || p == "/api/access/unlock" || p == "/api/profiles/self/open"
+	if route, ok := lookupRoute(r.URL.Path); ok {
+		return route.memberAllowed(r)
 	}
 	if r.Method != http.MethodGet && r.Method != http.MethodHead {
 		return false
 	}
-	switch p {
-	case "/", "/api/profiles/self", "/api/libraries", "/api/stats", "/api/version", "/api/setup", "/download-cart", "/download-playlist":
+	if r.URL.Path == "/" {
 		return true
-	case "/api/games":
-		return !r.URL.Query().Has("forceRefresh")
-	case "/api/profiles", "/api/access":
-		return r.URL.RawQuery == ""
 	}
-	for _, prefix := range []string{"/api/game-files/", "/api/game-file/", "/covers/", "/download/"} {
-		if strings.HasPrefix(p, prefix) {
-			return true
-		}
-	}
-	info, err := fs.Stat(webFS, "web"+p)
+	info, err := fs.Stat(webFS, "web"+r.URL.Path)
 	return err == nil && info.Mode().IsRegular()
 }
 

@@ -485,3 +485,42 @@ func TestFamilyProfileConfigurationShowsFullSnapshotOnlyAfterGuardianApproval(t 
 		t.Fatal("expired configuration approval leaked snapshot")
 	}
 }
+
+func TestCloneProfileDBDeepCopiesNestedState(t *testing.T) {
+	db := defaultProfileDB()
+	if db.Roles["adult"].Rules["storage"].Mode != "guardian" || db.Roles["adult"].Rules["wipe"].Mode != "guardian" || db.Roles["child"].Rules["settings"].Mode != "disable" || !db.Roles["child"].Rules["settings"].Hidden || db.Roles["child"].Rules["wipe"].Mode != "guardian" || db.Roles["administrator"].Rules["wipe"].Mode != "guardian" {
+		t.Fatalf("unexpected default role rules: %#v", db.Roles)
+	}
+	req := true
+	db.GuardianNames = map[string]string{"guardian-1": "Owner"}
+	db.Profiles["p-1"] = familyProfile{
+		ID:          "p-1",
+		Nickname:    "Alex",
+		PINRequired: &req,
+		Roles:       []string{"adult"},
+		Groups:      []string{"g-adults"},
+		Libraries:   []string{"lib-1"},
+		Games:       []string{"game-1"},
+		Preferences: map[string]string{"theme": "classic"},
+		Favorites:   map[string]bool{"game-1": true},
+	}
+	cloned := cloneProfileDB(db)
+	*cloned.Profiles["p-1"].PINRequired = false
+	cloned.Profiles["p-1"].Roles[0] = "child"
+	cloned.Profiles["p-1"].Groups[0] = "g-children"
+	cloned.Profiles["p-1"].Libraries[0] = "lib-2"
+	cloned.Profiles["p-1"].Games[0] = "game-2"
+	cloned.Profiles["p-1"].Preferences["theme"] = "dark"
+	cloned.Profiles["p-1"].Favorites["game-1"] = false
+	cloned.Roles["adult"].Rules["downloads"] = accessRule{Mode: "disable"}
+	cloned.Groups["g-adults"].Roles[0] = "child"
+	cloned.GuardianNames["guardian-1"] = "Mutated"
+
+	orig := db.Profiles["p-1"]
+	if !*orig.PINRequired || orig.Roles[0] != "adult" || orig.Groups[0] != "g-adults" || orig.Libraries[0] != "lib-1" || orig.Games[0] != "game-1" || orig.Preferences["theme"] != "classic" || !orig.Favorites["game-1"] || db.Roles["adult"].Rules["downloads"].Mode != "allow" || db.Groups["g-adults"].Roles[0] != "adult" || db.GuardianNames["guardian-1"] != "Owner" {
+		t.Fatal("mutating cloned profileDatabase modified original")
+	}
+	if empty := cloneProfileDB(nil); empty == nil || empty.Groups == nil {
+		t.Fatal("nil clone did not return initialized database")
+	}
+}

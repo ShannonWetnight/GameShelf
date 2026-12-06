@@ -79,6 +79,15 @@ func setActiveSources(sources []networkSource) {
 	activeNetworkSources = append([]networkSource(nil), sources...)
 	networkSourcesMu.Unlock()
 }
+
+func resetNetworkRuntimeState() {
+	setActiveSources(nil)
+	scanProgressMu.Lock()
+	connectionStates = make(map[string]connectionState)
+	scanBusy, scanMessage = false, ""
+	scanProgressMu.Unlock()
+	nfsVersions.Clear()
+}
 func snapshotSources() []networkSource {
 	networkSourcesMu.RLock()
 	defer networkSourcesMu.RUnlock()
@@ -243,7 +252,7 @@ func savedSourceByID(id string) (networkSource, bool) {
 	return networkSource{}, false
 }
 func networkKey() ([]byte, error) {
-	filename := filepath.Join(settingsHome, ".network-key")
+	filename := filepath.Join(settingsHome, networkKeyFilename)
 	contents, err := os.ReadFile(filename)
 	if err == nil {
 		if len(contents) != 32 {
@@ -780,7 +789,7 @@ func remoteCoverFile(ctx context.Context, entry *gameEntry, relative string) (*o
 		return nil, err
 	}
 	sum := sha256.Sum256([]byte(strings.Join([]string{entry.NetworkID, entry.NetworkIdentity, entry.DirName, relative, item.ModTime, strconv.FormatInt(item.Size, 10)}, "\x00")))
-	directory := filepath.Join(dataDir, "network-covers")
+	directory := filepath.Join(dataDir, networkCoversDirName)
 	filename := filepath.Join(directory, hex.EncodeToString(sum[:]))
 	if err := os.MkdirAll(directory, 0700); err != nil {
 		return nil, err
@@ -1282,7 +1291,7 @@ func readNetworkSnapshot() (networkSnapshot, error) {
 		return snapshot, err
 	}
 	defer root.Close()
-	file, _, err := openRegularFile(root, "network-index.json")
+	file, _, err := openRegularFile(root, networkIndexFilename)
 	if os.IsNotExist(err) {
 		return snapshot, nil
 	}
@@ -1348,7 +1357,7 @@ func writeNetworkSnapshot(entries map[string]*gameEntry) error {
 		snapshot.Sources[source.ID] = cached
 	}
 	if len(snapshot.Sources) == 0 {
-		err := os.Remove(filepath.Join(dataDir, "network-index.json"))
+		err := os.Remove(filepath.Join(dataDir, networkIndexFilename))
 		if os.IsNotExist(err) {
 			return nil
 		}
@@ -1364,23 +1373,7 @@ func writeNetworkSnapshot(entries map[string]*gameEntry) error {
 	if err = os.MkdirAll(dataDir, 0700); err != nil {
 		return err
 	}
-	file, err := os.CreateTemp(dataDir, ".network-index-*")
-	if err != nil {
-		return err
-	}
-	defer os.Remove(file.Name())
-	if _, err = file.Write(contents); err != nil {
-		file.Close()
-		return err
-	}
-	if err = file.Sync(); err != nil {
-		file.Close()
-		return err
-	}
-	if err = file.Close(); err != nil {
-		return err
-	}
-	return os.Rename(file.Name(), filepath.Join(dataDir, "network-index.json"))
+	return atomicWriteFile(filepath.Join(dataDir, networkIndexFilename), contents, 0600)
 }
 
 func restoreNetworkGame(source networkSource, game networkSnapshotGame, state libraryState) *gameEntry {

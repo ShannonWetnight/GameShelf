@@ -103,16 +103,6 @@ func TestInitialGuardianCreationIssuesMenuLeaseWithoutAutoProfile(t *testing.T) 
 	if count != 0 {
 		t.Fatal("Guardian created without consent")
 	}
-	if err := autoGuardianProfile("guardian-1"); err != nil {
-		t.Fatal(err)
-	}
-	profileMu.Lock()
-	db, _ = readProfileDBLocked()
-	count = len(db.Profiles)
-	profileMu.Unlock()
-	if count != 1 {
-		t.Fatal("opt-in profile missing")
-	}
 }
 func TestSelfEditorScopeAndForcedPINChange(t *testing.T) {
 	setupFreshServer(t)

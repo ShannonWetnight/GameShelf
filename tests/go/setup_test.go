@@ -460,7 +460,7 @@ func TestCoverFitOverridesPersistAndExportIncludingExplicitFalse(t *testing.T) {
 		}
 	}
 	var output bytes.Buffer
-	if err := writeLibraryBackupSelectionExtra(&output, true, false, false, map[string]bool{}); err != nil {
+	if err := writeLibraryBackup(&output, backupOptions{IncludeState: true, SelectedCovers: map[string]bool{}}); err != nil {
 		t.Fatal(err)
 	}
 	archive, err := parseRestoreArchive(output.Bytes())

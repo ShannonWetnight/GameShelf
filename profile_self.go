@@ -188,14 +188,14 @@ func handleProfileSelf(w http.ResponseWriter, r *http.Request) {
 	copy := cloneProfileDB(db)
 	copy.Profiles[p.ID] = p
 	if record != oldRecord {
-		if err := savePrivateJSON(pinPath(), record); err != nil {
+		if err := saveJSONFile(pinPath(), record, 0600); err != nil {
 			http.Error(w, "Could not save Guardian PIN.", 503)
 			return
 		}
 	}
 	if err := saveProfileDBLocked(copy, false); err != nil {
 		if record != oldRecord {
-			savePrivateJSON(pinPath(), oldRecord)
+			saveJSONFile(pinPath(), oldRecord, 0600)
 		}
 		http.Error(w, err.Error(), 400)
 		return

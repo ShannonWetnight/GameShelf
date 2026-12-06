@@ -51,14 +51,16 @@ test('shared narrow-screen controls and action footers keep their geometry in ev
  for(const x of r.themes){assert.ok(x.target.every(n=>n>=44),JSON.stringify(x));assert.equal(x.footer,true,JSON.stringify(x));assert.equal(x.overflow,false,x.theme);}
 });
 
-for(const width of [320,1280])test(`permission controls keep readable labels and fit every palette at ${width}px`,()=>{
- const r=fullUI(`
-  await GameShelfProfiles.open();$('role-add').click();await pause();result.palettes=[];
-  const row=$('role-rules').querySelector('[data-action="settings"]');
-  for(const theme of ['classic','light','dark','retro','neon','cartridge','cosmos','ion','rose','midnight','lattice','rain','storm','autumn']){
-   document.documentElement.dataset.theme=theme;const rect=row.getBoundingClientRect(),mode=row.querySelector('.gs-role-mode'),box=mode.getBoundingClientRect();
-   result.palettes.push({theme,overflow:$('role-editor-dialog').scrollWidth>$('role-editor-dialog').clientWidth+1,inside:box.left>=rect.left&&box.right<=rect.right+1,label:mode.closest('label').textContent.startsWith('Access'),size:parseFloat(getComputedStyle(mode).fontSize)});
-  }
- `,{width,withProfiles:true,configured:false});
- for(const p of r.palettes){assert.equal(p.overflow,false,p.theme);assert.equal(p.inside,true,p.theme);assert.equal(p.label,true,p.theme);assert.ok(p.size>=12,JSON.stringify(p));}
+test('permission controls keep readable labels and fit every palette on mobile and desktop',()=>{
+ for(const width of [320,1280]){
+  const r=fullUI(`
+   await GameShelfProfiles.open();$('role-add').click();await pause();result.palettes=[];
+   const row=$('role-rules').querySelector('[data-action="settings"]');
+   for(const theme of ['classic','light','dark','retro','neon','cartridge','cosmos','ion','rose','midnight','lattice','rain','storm','autumn']){
+    document.documentElement.dataset.theme=theme;const rect=row.getBoundingClientRect(),mode=row.querySelector('.gs-role-mode'),box=mode.getBoundingClientRect();
+    result.palettes.push({theme,overflow:$('role-editor-dialog').scrollWidth>$('role-editor-dialog').clientWidth+1,inside:box.left>=rect.left&&box.right<=rect.right+1,label:mode.closest('label').textContent.startsWith('Access'),size:parseFloat(getComputedStyle(mode).fontSize)});
+   }
+  `,{width,withProfiles:true,configured:false});
+  for(const p of r.palettes){assert.equal(p.overflow,false,`${width}:${p.theme}`);assert.equal(p.inside,true,`${width}:${p.theme}`);assert.equal(p.label,true,`${width}:${p.theme}`);assert.ok(p.size>=12,JSON.stringify({width,p}));}
+ }
 });

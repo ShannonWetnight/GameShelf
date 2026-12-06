@@ -83,14 +83,82 @@
  $('guardians-add').addEventListener('click',()=>GameShelfAccess.openPIN((management.guardians||[]).some(g=>g.id==='guardian-1')?'guardian-2':'guardian-1').catch(notifyError));
  $('guardians-unlink').addEventListener('click',()=>openGuardianRemoval(false,$('guardians-select').value));
  $('family-pin-dialog').addEventListener('close',()=>{if($('guardians-dialog').open)reloadManagement().then(renderGuardians).catch(notifyError);});
- function renderManagement(){
-  $('profiles-enabled').checked=enabledDraft;$('profiles-list').replaceChildren();
-  const add=button('',()=>editProfile());add.id='profile-add';add.classList.add('gs-profile-add');add.setAttribute('aria-label','Add Profile');add.innerHTML='<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="9" cy="7" r="4"/><path d="M1 22v-3a8 8 0 0 1 16 0v3M19 8v8m-4-4h8"/></svg><span>Add Profile</span>';$('profiles-list').append(add);
-  const profiles=[...management.profiles];
-  for(const profile of profiles){const row=document.createElement('article');row.className='gs-profile-row gs-profile-entry';const summary=document.createElement('div'),name=document.createElement('strong');name.textContent=profile.nickname;summary.className='gs-profile-summary';summary.append(name,roleBadges(profile.effectiveRoles||profile.roles,profile));if(profile.hidden){row.classList.add('is-hidden-profile');name.textContent+=' · Hidden';}const actions=document.createElement('div');actions.className='gs-profile-row-actions';if(profile.standaloneGuardian)actions.append(iconButton('Associate Guardian PIN with a Profile',()=>associateGuardian(),'M8 12h8m-4-4v8M5 3h14v18H5z'));else actions.append(iconButton('Edit '+profile.nickname,()=>editProfile(profile),'m4 16 12-12 4 4L8 20H4zM13 7l4 4'),iconButton('Remove '+profile.nickname,()=>confirmRemove('Remove '+profile.nickname+'?',{operation:'deleteProfile',profile:{id:profile.id}}),'M4 6h16M9 6V3h6v3M6 6l1 15h10l1-15M10 10v7m4-7v7',true));if(profile.usesGuardianPIN){actions.lastElementChild?.remove();actions.append(iconButton('Manage Guardians',openGuardians,'M12 2 3 6v6c0 5 9 10 9 10s9-5 9-10V6zM9 12l2 2 4-5'));}row.append(avatarImage(profile.avatar),summary,actions);$('profiles-list').append(row);}
-  $('roles-list').replaceChildren();for(const role of Object.values(management.roles).sort((a,b)=>(['administrator','adult','child'].indexOf(a.id)+4)%4-(['administrator','adult','child'].indexOf(b.id)+4)%4||a.name.localeCompare(b.name))){const row=document.createElement('article');row.className='gs-profile-row';const actions=document.createElement('div');actions.className='gs-profile-row-actions';actions.append(iconButton('Edit '+role.name,()=>editRole(role),'m4 16 12-12 4 4L8 20H4zM13 7l4 4'));if(!builtins.has(role.id))actions.append(iconButton('Remove '+role.name,()=>confirmRemove('Remove '+role.name+'?',{operation:'deleteRole',role:{id:role.id}}),'M4 6h16M9 6V3h6v3M6 6l1 15h10l1-15M10 10v7m4-7v7',true));row.classList.add('gs-assignment-card');row.append(roleBadge(role.id),actions);$('roles-list').append(row);}
-  $('groups-list').replaceChildren();const groupOrder=['g-guardians','g-adults','g-children'];for(const group of Object.values(management.profileGroups||{}).sort((a,b)=>(groupOrder.indexOf(a.id)+4)%4-(groupOrder.indexOf(b.id)+4)%4||a.name.localeCompare(b.name))){const row=document.createElement('article');row.className='gs-profile-row';const name=document.createElement('strong');name.textContent=group.name;name.dataset.tooltip='Group: '+group.roles.map(roleName).join(', ');const actions=document.createElement('div');actions.className='gs-profile-row-actions';actions.append(iconButton('Edit '+group.name,()=>editGroup(group),'m4 16 12-12 4 4L8 20H4zM13 7l4 4'),iconButton('Remove '+group.name,()=>confirmRemove('Remove '+group.name+'?',{operation:'deleteGroup',group:{id:group.id}}),'M4 6h16M9 6V3h6v3M6 6l1 15h10l1-15M10 10v7m4-7v7',true));if(group.id==='g-guardians')actions.lastElementChild.remove();else if(management.groupDefaults?.[group.id])actions.lastElementChild.remove();name.dataset.role=group.roles.map(roleTone).find(Boolean)||'';if(group.color&&group.id!=='g-guardians')name.style.setProperty('--role-color',group.color);row.classList.add('gs-assignment-card');row.append(name,actions);$('groups-list').append(row);}syncManagement();
- }
+  function renderManagement() {
+    $('profiles-enabled').checked = enabledDraft;
+    $('profiles-list').replaceChildren();
+    const add = button('', () => editProfile());
+    add.id = 'profile-add';
+    add.classList.add('gs-profile-add');
+    add.setAttribute('aria-label', 'Add Profile');
+    add.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="9" cy="7" r="4"/><path d="M1 22v-3a8 8 0 0 1 16 0v3M19 8v8m-4-4h8"/></svg><span>Add Profile</span>';
+    $('profiles-list').append(add);
+
+    for (const profile of [...management.profiles]) {
+      const row = document.createElement('article');
+      row.className = 'gs-profile-row gs-profile-entry';
+      const summary = document.createElement('div');
+      const name = document.createElement('strong');
+      name.textContent = profile.nickname;
+      summary.className = 'gs-profile-summary';
+      summary.append(name, roleBadges(profile.effectiveRoles || profile.roles, profile));
+      if (profile.hidden) {
+        row.classList.add('is-hidden-profile');
+        name.textContent += ' · Hidden';
+      }
+      const actions = document.createElement('div');
+      actions.className = 'gs-profile-row-actions';
+      if (profile.standaloneGuardian && !profile.usesGuardianPIN) {
+        actions.append(iconButton('Associate Guardian PIN with a Profile', () => associateGuardian(), 'M8 12h8m-4-4v8M5 3h14v18H5z'));
+      } else {
+        if (!profile.standaloneGuardian) {
+          actions.append(iconButton('Edit ' + profile.nickname, () => editProfile(profile), 'm4 16 12-12 4 4L8 20H4zM13 7l4 4'));
+        }
+        if (profile.usesGuardianPIN) {
+          actions.append(iconButton('Manage Guardians', openGuardians, 'M12 2 3 6v6c0 5 9 10 9 10s9-5 9-10V6zM9 12l2 2 4-5'));
+        } else {
+          actions.append(iconButton('Remove ' + profile.nickname, () => confirmRemove('Remove ' + profile.nickname + '?', { operation: 'deleteProfile', profile: { id: profile.id } }), 'M4 6h16M9 6V3h6v3M6 6l1 15h10l1-15M10 10v7m4-7v7', true));
+        }
+      }
+      row.append(avatarImage(profile.avatar), summary, actions);
+      $('profiles-list').append(row);
+    }
+
+    $('roles-list').replaceChildren();
+    const roleOrder = ['administrator', 'adult', 'child'];
+    for (const role of Object.values(management.roles).sort((a, b) => (roleOrder.indexOf(a.id) + 4) % 4 - (roleOrder.indexOf(b.id) + 4) % 4 || a.name.localeCompare(b.name))) {
+      const row = document.createElement('article');
+      row.className = 'gs-profile-row gs-assignment-card';
+      const actions = document.createElement('div');
+      actions.className = 'gs-profile-row-actions';
+      actions.append(iconButton('Edit ' + role.name, () => editRole(role), 'm4 16 12-12 4 4L8 20H4zM13 7l4 4'));
+      if (!builtins.has(role.id)) {
+        actions.append(iconButton('Remove ' + role.name, () => confirmRemove('Remove ' + role.name + '?', { operation: 'deleteRole', role: { id: role.id } }), 'M4 6h16M9 6V3h6v3M6 6l1 15h10l1-15M10 10v7m4-7v7', true));
+      }
+      row.append(roleBadge(role.id), actions);
+      $('roles-list').append(row);
+    }
+
+    $('groups-list').replaceChildren();
+    const groupOrder = ['g-guardians', 'g-adults', 'g-children'];
+    for (const group of Object.values(management.profileGroups || {}).sort((a, b) => (groupOrder.indexOf(a.id) + 4) % 4 - (groupOrder.indexOf(b.id) + 4) % 4 || a.name.localeCompare(b.name))) {
+      const row = document.createElement('article');
+      row.className = 'gs-profile-row gs-assignment-card';
+      const name = document.createElement('strong');
+      name.textContent = group.name;
+      name.dataset.tooltip = 'Group: ' + group.roles.map(roleName).join(', ');
+      const actions = document.createElement('div');
+      actions.className = 'gs-profile-row-actions';
+      actions.append(iconButton('Edit ' + group.name, () => editGroup(group), 'm4 16 12-12 4 4L8 20H4zM13 7l4 4'));
+      if (group.id !== 'g-guardians' && !management.groupDefaults?.[group.id]) {
+        actions.append(iconButton('Remove ' + group.name, () => confirmRemove('Remove ' + group.name + '?', { operation: 'deleteGroup', group: { id: group.id } }), 'M4 6h16M9 6V3h6v3M6 6l1 15h10l1-15M10 10v7m4-7v7', true));
+      }
+      name.dataset.role = group.roles.map(roleTone).find(Boolean) || '';
+      if (group.color && group.id !== 'g-guardians') name.style.setProperty('--role-color', group.color);
+      row.append(name, actions);
+      $('groups-list').append(row);
+    }
+    syncManagement();
+  }
  async function reloadManagement(){await ownerAccess();management=await request('/api/profiles?manage=1');renderManagement();if($('guardians-dialog').open)renderGuardians();}
  async function openManager(){if(!await GameShelfAccess.enter('admin'))return;if(document.body.classList.contains('gs-needs-setup'))await window.GameShelfSetup?.stageForProfiles();management=await request('/api/profiles?manage=1');enabledDraft=management.enabled;renderManagement();openModal($('profiles-dialog'));}
  $('family-open-profiles').addEventListener('click',()=>openManager().catch(notifyError));
@@ -191,15 +259,14 @@
  $('profile-editor-save').addEventListener('click',()=>saveEditedProfile());
  $('profile-no-library-save').addEventListener('click',()=>{$('profile-no-library-dialog').close();saveEditedProfile(true);});for(const id of ['profile-no-library-close','profile-no-library-back'])$(id).addEventListener('click',()=>$('profile-no-library-dialog').close());closeOnBackdropClick($('profile-no-library-dialog'));
  for(const id of ['profile-editor-close','profile-editor-cancel'])$(id).addEventListener('click',()=>$('profile-editor-dialog').close());$('profile-editor-dialog').addEventListener('close',()=>{$('profile-new-pin').value='';$('profile-confirm-pin').value='';restoreProfileTheme();});
-  function renderRoleRules(rules={},target='role-rules'){
-    const area=$(target),columns=area.querySelector('.gs-role-columns');area.replaceChildren();if(columns)area.append(columns);
-    const groups=['Settings access','Appearance','Library View','Data and Diagnostics','Game actions','Library Manager'];
-    const actions=Object.entries(management.actions||{}).sort((a,b)=>groups.indexOf(management.groups[a[0]]||'Game actions')-groups.indexOf(management.groups[b[0]]||'Game actions')||a[1].localeCompare(b[1]));
-    let section,previous;
-    for(const [action,label]of actions){const group=management.groups[action]||'Game actions';if(previous!==group){section=document.createElement('fieldset');section.className='gs-family-group';const heading=document.createElement('legend');heading.className='gs-family-group-title';heading.textContent=group;section.append(heading);area.append(section);previous=group;}
-      const row=document.createElement('div');row.className='gs-role-rule';row.dataset.action=action;const name=document.createElement('span');name.textContent=label;name.tabIndex=0;name.dataset.tooltip=GameShelfAccess.help(action);
-      const select=document.createElement('select');select.setAttribute('aria-label',label+' access');for(const [value,text]of [['allow','Allow'],['pin','Require PIN'],['guardian','Guardian PIN'],['disable','Disable']]){const option=document.createElement('option');option.value=value;option.textContent=text;if(value==='guardian')option.dataset.tooltip='Administrative lock: only a Guardian PIN can approve this action.';if(value==='pin')option.dataset.tooltip='Ask for the current user’s profile PIN. Guardian approval can also help.';select.append(option);}select.value=action==='wipe'?'guardian':rules[action]?.mode||'allow';select.disabled=action==='wipe';if(action==='wipe')select.dataset.tooltip='Wipe always requires the Guardian PIN when one is configured.';select.className='gs-role-mode';const level=management.levels?.[action];let category;if(level){category=document.createElement('select');category.className='gs-role-level';category.setAttribute('aria-label',label+' category');for(const value of ['basic','advanced']){const option=document.createElement('option');option.value=value;option.textContent=value==='basic'?'Basic':'Advanced';category.append(option);}category.value=rules[action]?.level||level;}else{category=document.createElement('span');category.className='gs-role-category-note';category.textContent='—';}const visible=document.createElement('input');visible.type='checkbox';visible.className='gs-role-visible';visible.checked=!rules[action]?.hidden;visible.setAttribute('aria-label','Show '+label+' controls');const field=(caption,control)=>{const label=document.createElement('label'),text=document.createElement('span');label.className='gs-role-field';text.textContent=caption;if(control.matches('span'))label.classList.add('gs-role-field-unavailable');label.append(text,control);return label;};const visibility=document.createElement('label');visibility.className='gs-role-visibility';const show=document.createElement('span');show.textContent='Show';visibility.append(show,visible);row.append(name,field('Access',select),field('Category',category),visibility);section.append(row);
-    }
+  function renderRoleRules(rules = {}, target = 'role-rules') {
+    GameShelfAccess.renderRules(target, {
+      actions: management.actions,
+      groups: management.groups,
+      levels: management.levels,
+      rules,
+      variant: 'role'
+    });
   }
   function editRole(role){
     editingRole=role||null;$('role-editor-title').textContent=role?'Edit Role':'Add Role';$('role-name').value=role?.name||'';colorInput('role',role,roleColor(role?.id||'adult'));
@@ -213,11 +280,31 @@
   $('role-color').addEventListener('input',()=>{syncRoleReset();});$('role-name').addEventListener('input',syncRoleReset);$('role-rules').addEventListener('change',syncRoleReset);
   function syncTemplateColor(){const selected=$('role-template').selectedOptions[0];if(selected?.dataset.role)$('role-template').dataset.role=selected.dataset.role;else delete $('role-template').dataset.role;}
   $('role-add').addEventListener('click',()=>editRole());$('role-template').addEventListener('change',()=>{syncTemplateColor();renderRoleRules(management.roles[$('role-template').value]?.rules);syncRoleReset();});
-  $('role-editor-save').addEventListener('click',async()=>{
-    const save=$('role-editor-save');if(save.disabled)return;save.disabled=true;
-    try{const rules={};for(const row of $('role-rules').querySelectorAll('[data-action]'))rules[row.dataset.action]={...(editingRole?.rules[row.dataset.action]||{}),mode:row.querySelector('.gs-role-mode').value,hidden:!row.querySelector('.gs-role-visible').checked,...(row.querySelector('.gs-role-level')?{level:row.querySelector('.gs-role-level').value}:{})};
-      await post({operation:'role',role:{id:editingRole?.id||'',name:$('role-name').value.trim(),color:chosenColor('role',editingRole),template:$('role-template').value,rules}});await reloadManagement();if(management.enabled&&!document.body.classList.contains('gs-needs-setup'))clearIdentityState();$('role-editor-dialog').close();showNotification('Role saved. Active profile sessions must sign in again.');
-    }catch(error){notifyError(error);}finally{save.disabled=false;}
+  $('role-editor-save').addEventListener('click', async () => {
+    const save = $('role-editor-save');
+    if (save.disabled) return;
+    save.disabled = true;
+    try {
+      const rules = GameShelfAccess.readRules('role-rules', editingRole?.rules);
+      await post({
+        operation: 'role',
+        role: {
+          id: editingRole?.id || '',
+          name: $('role-name').value.trim(),
+          color: chosenColor('role', editingRole),
+          template: $('role-template').value,
+          rules
+        }
+      });
+      await reloadManagement();
+      if (management.enabled && !document.body.classList.contains('gs-needs-setup')) clearIdentityState();
+      $('role-editor-dialog').close();
+      showNotification('Role saved. Active profile sessions must sign in again.');
+    } catch (error) {
+      notifyError(error);
+    } finally {
+      save.disabled = false;
+    }
   });
   $('role-reset').addEventListener('click',()=>confirmRemove('Reset '+editingRole.name+' to its original defaults?',{operation:'resetRole',role:{id:editingRole.id}}));
   for(const id of ['role-editor-close','role-editor-cancel'])$(id).addEventListener('click',()=>$('role-editor-dialog').close());
@@ -230,9 +317,8 @@
   async function submitGuardianRemoval(lastConfirmed=false){const save=$('guardian-unlink-confirm');if(save.disabled)return;if(guardianRemoval.last&&!lastConfirmed){openModal($('guardian-last-dialog'));return;}save.disabled=true;$('guardian-last-confirm').disabled=true;try{const role=$('guardian-replacement-role').value,group=role.startsWith('group:')?role.slice(6):'';if(guardianRemoval.credential){await request('/api/access?guardianID='+encodeURIComponent(guardianRemoval.id)+(role==='delete'?'&deleteProfile=1':group?'&group='+encodeURIComponent(group):'&role='+encodeURIComponent(role))+(guardianRemoval.last?'&disableProfiles=1':''),{method:'DELETE'});$('family-pin-dialog').close();if(guardianRemoval.last){enabledDraft=false;persistIdentity(null);for(const key of preferenceKeys)localStorage.removeItem('gameshelf:'+key);location.reload();return;}await GameShelfAccess.refresh();$('guardian-unlink-dialog').close();showNotification(role==='delete'?'Guardian PIN and linked Guardian profile deleted.':'Guardian PIN removed. Linked profiles moved to '+(group?management.profileGroups[group].name:roleName(role))+'.');if($('profiles-dialog').open)await reloadManagement();else management=null;}else{const profile=guardianRemoval.profile;if(!profile)throw Error('This Guardian has no linked profile.');await post({operation:'unlinkGuardian',profile:{...profile,usesGuardianPIN:false,guardianID:'',roles:group?[]:[role],groups:group?[group]:[],allowMultipleRoles:false,pinRequired:false,unprotectedAdmin:true},acknowledgeAdmin:true});await reloadManagement();$('guardian-unlink-dialog').close();showNotification('Guardian link removed. The profile now uses the selected role or group.');}}catch(error){notifyError(error);}finally{save.disabled=!$('guardian-unlink-ack').checked;$('guardian-last-confirm').disabled=false;}}
   $('guardian-unlink-confirm').addEventListener('click',()=>submitGuardianRemoval());$('guardian-last-confirm').addEventListener('click',()=>{$('guardian-last-dialog').close();submitGuardianRemoval(true);});for(const id of ['guardian-last-close','guardian-last-cancel'])$(id).addEventListener('click',()=>$('guardian-last-dialog').close());closeOnBackdropClick($('guardian-last-dialog'));
   for(const id of ['guardian-unlink-close','guardian-unlink-cancel'])$(id).addEventListener('click',()=>$('guardian-unlink-dialog').close());closeOnBackdropClick($('guardian-unlink-dialog'));
-  function readRules(target){const rules={};for(const row of $(target).querySelectorAll('[data-action]'))rules[row.dataset.action]={mode:row.querySelector('.gs-role-mode').value,hidden:!row.querySelector('.gs-role-visible').checked,...(row.querySelector('.gs-role-level')?{level:row.querySelector('.gs-role-level').value}:{})};return rules;}
   function inheritedGroupRules(ids=[...$('group-role-choices').querySelectorAll('input:checked')].map(n=>n.value)){if(!ids.length)ids=['child'];const rules={},rank={allow:1,pin:2,guardian:3,disable:4};for(const action of Object.keys(management.actions)){for(const id of ids){const candidate=management.roles[id]?.rules?.[action]||{mode:'allow'},previous=rules[action];if(!previous||(rank[candidate.mode]||1)<(rank[previous.mode]||1))rules[action]={...candidate};else if((rank[candidate.mode]||1)===(rank[previous.mode]||1))previous.hidden=!!previous.hidden&&!!candidate.hidden;}}return rules;}
-  function groupGrantsAdmin(){return $('group-custom-rules').checked?rulesGrantAdmin(readRules('group-rules')):rolesGrantAdmin([...$('group-role-choices').querySelectorAll('input:checked')].map(n=>n.value));}
+  function groupGrantsAdmin(){return $('group-custom-rules').checked?rulesGrantAdmin(GameShelfAccess.readRules('group-rules')):rolesGrantAdmin([...$('group-role-choices').querySelectorAll('input:checked')].map(n=>n.value));}
   $('group-custom-rules').addEventListener('change',()=>{if($('group-custom-rules').checked&&!groupRulesDirty)renderRoleRules(inheritedGroupRules(),'group-rules');$('group-rules').hidden=!$('group-custom-rules').checked;$('group-admin-ack').checked=false;syncGroupReset();});
   $('group-rules').addEventListener('change',()=>{groupRulesDirty=true;$('group-admin-ack').checked=false;syncGroupReset();});
   let pendingGroupRole=null,pendingGroupSave=false,groupRulesDirty=false;
@@ -258,12 +344,25 @@
   for(const id of ['group-admin-close','group-admin-cancel'])$(id).addEventListener('click',()=>{cancelGroupRole();$('group-admin-dialog').close();});$('group-admin-dialog').addEventListener('cancel',cancelGroupRole);closeOnBackdropClick($('group-admin-dialog'),cancelGroupRole);
   $('group-name').addEventListener('input',syncGroupReset);$('group-reset').addEventListener('click',()=>confirmRemove('Reset '+editingGroup.name+' to its original defaults?',{operation:'resetGroup',group:{id:editingGroup.id}}));
   $('group-add').addEventListener('click',()=>editGroup());
-  async function saveEditedGroup(){const save=$('group-editor-save');if(save.disabled)return;save.disabled=true;try{const roles=[...$('group-role-choices').querySelectorAll('input:checked')].map(n=>n.value);if(!roles.length)throw Error('Choose a role for this group.');if(editingGroup?.id!=='g-guardians'&&groupGrantsAdmin()&&!$('group-admin-ack').checked){pendingGroupRole=null;pendingGroupSave=true;openModal($('group-admin-dialog'));return;}const group={id:editingGroup?.id||'',name:$('group-name').value.trim(),color:chosenColor('group',editingGroup),roles,rules:$('group-custom-rules').checked?readRules('group-rules'):undefined,libraryPolicy:editingGroup?.id==='g-guardians'?'':$('group-library-policy').value,libraries:editingGroup?.id==='g-guardians'?[]:[...groupLibraries]},members=[...$('group-member-choices').querySelectorAll('input:checked')].map(n=>n.value);await post({operation:'group',group,members,acknowledgeAdmin:$('group-admin-ack').checked});await reloadManagement();$('group-editor-dialog').close();showNotification('Group saved. Active profile sessions must sign in again.');}catch(error){notifyError(error);}finally{save.disabled=false;}}
+  async function saveEditedGroup(){const save=$('group-editor-save');if(save.disabled)return;save.disabled=true;try{const roles=[...$('group-role-choices').querySelectorAll('input:checked')].map(n=>n.value);if(!roles.length)throw Error('Choose a role for this group.');if(editingGroup?.id!=='g-guardians'&&groupGrantsAdmin()&&!$('group-admin-ack').checked){pendingGroupRole=null;pendingGroupSave=true;openModal($('group-admin-dialog'));return;}const group={id:editingGroup?.id||'',name:$('group-name').value.trim(),color:chosenColor('group',editingGroup),roles,rules:$('group-custom-rules').checked?GameShelfAccess.readRules('group-rules'):undefined,libraryPolicy:editingGroup?.id==='g-guardians'?'':$('group-library-policy').value,libraries:editingGroup?.id==='g-guardians'?[]:[...groupLibraries]},members=[...$('group-member-choices').querySelectorAll('input:checked')].map(n=>n.value);await post({operation:'group',group,members,acknowledgeAdmin:$('group-admin-ack').checked});await reloadManagement();$('group-editor-dialog').close();showNotification('Group saved. Active profile sessions must sign in again.');}catch(error){notifyError(error);}finally{save.disabled=false;}}
   $('group-editor-save').addEventListener('click',saveEditedGroup);
   $('group-editor-dialog').addEventListener('close',()=>{pendingGroupSave=false;});
   for(const id of ['group-editor-close','group-editor-cancel'])$(id).addEventListener('click',()=>$('group-editor-dialog').close());closeOnBackdropClick($('group-editor-dialog'));
   addEventListener('gameshelf:create-guardian-profile',event=>{setTimeout(async()=>{try{if(!$('profiles-dialog').open)await openManager();await editProfile(null,true,event.detail.guardianID);}catch(error){notifyError(error);}},typeof motionDuration==='function'?motionDuration(200):200);});
-  function confirmRemove(message,payload){pendingRemoval=payload;$('profile-remove-title').textContent=payload.operation.startsWith('reset')?'Reset Role?':'Remove Item?';$('profile-remove-confirm').textContent=payload.operation.startsWith('reset')?'Reset':'Remove';$('profile-remove-question').textContent=message+' This cannot be undone.';openModal($('profile-remove-dialog'));}
+  function confirmRemove(message, payload) {
+    pendingRemoval = payload;
+    const isReset = payload.operation.startsWith('reset');
+    const title = payload.operation === 'resetGroup'
+      ? 'Reset Group?'
+      : payload.operation === 'resetRole'
+        ? 'Reset Role?'
+        : 'Remove Item?';
+    $('profile-remove-title').textContent = title;
+    $('profile-remove-close').setAttribute('aria-label', 'Close ' + title);
+    $('profile-remove-confirm').textContent = isReset ? 'Reset' : 'Remove';
+    $('profile-remove-question').textContent = message + ' This cannot be undone.';
+    openModal($('profile-remove-dialog'));
+  }
   $('profile-remove-confirm').addEventListener('click',async()=>{const save=$('profile-remove-confirm');save.disabled=true;try{const action=pendingRemoval;await post(action);await reloadManagement();$('profile-remove-dialog').close();if(action.operation==='resetRole'){editRole(management.roles[action.role.id]);showNotification('Role reset to its defaults.');}else if(action.operation==='resetGroup'){editGroup(management.profileGroups[action.group.id]);showNotification('Group reset to its defaults.');}else showNotification('Removed.');}catch(error){notifyError(error);}finally{save.disabled=false;}});
   for(const id of ['profile-remove-close','profile-remove-cancel'])$(id).addEventListener('click',()=>$('profile-remove-dialog').close());
   for(const id of ['profiles-dialog','profile-editor-dialog','role-editor-dialog','profile-remove-dialog'])closeOnBackdropClick($(id));
@@ -274,11 +373,16 @@
  $('profile-self-photo').addEventListener('click',async()=>{const chosen=await GameShelfAvatars.choose(selfEditing.avatar,{guardian:(selfEditing.effectiveRoles||selfEditing.roles).includes('administrator')});if(chosen!==null){selfEditing.avatar=chosen;selfEditing.clearAvatar=chosen==='';selfPhoto(chosen);}});
  $('profile-self-save').addEventListener('click',async()=>{const save=$('profile-self-save'),pin=$('profile-self-pin').value;save.disabled=true;try{await request('/api/profiles/self',{method:'PUT',headers:{'Content-Type':'application/json'},body:JSON.stringify({nickname:$('profile-self-name').value,avatar:selfEditing.avatar||'',clearAvatar:!!selfEditing.clearAvatar,newPIN:pin,confirmPIN:$('profile-self-confirm').value})});const profile={...selfEditing};$('profile-self-dialog').close();showNotification('Profile information saved.');if(profile.changeOnly)await loginProfile(profile,pin);else {state=await request('/api/profiles');required=state.needsProfile;if(required)clearIdentityState();renderPicker(!required);}}catch(error){notifyError(error);}finally{save.disabled=false;}});
  for(const id of ['profile-self-close','profile-self-cancel'])$(id).addEventListener('click',()=>$('profile-self-dialog').close());$('profile-self-dialog').addEventListener('close',()=>{$('profile-self-pin').value='';$('profile-self-confirm').value='';});closeOnBackdropClick($('profile-self-dialog'));
- const originalFetch=window.fetch;
-  window.fetch=async(...args)=>{
-    const response=await originalFetch(...args);
-    if(response.status===401){let result;try{result=await response.clone().json();}catch{/* Not an access response. */}if(result?.code==='profile_required'){clearIdentityState();initialize().catch(notifyError);}}
-    return response;
-  };
+  window.GameShelfHTTP.use({
+    name: 'profiles',
+    async after(ctx, response) {
+      if (!ctx.sameOrigin || !ctx.intercept || response.status !== 401) return;
+      const result = await ctx.readJSON(response);
+      if (result?.code === 'profile_required') {
+        clearIdentityState();
+        initialize().catch(notifyError);
+      }
+    }
+  });
   window.GameShelfProfiles={refreshControls,isEnabled:()=>management?.enabled??state.enabled,removeGuardian:id=>openGuardianRemoval(true,id),initialize,open:openManager,offerTour,hasProfiles:async()=>{const value=await request('/api/profiles');return value.hasProfileData||value.profiles?.some(p=>!p.standaloneGuardian);}};
 })();

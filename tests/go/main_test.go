@@ -541,12 +541,12 @@ func TestLibraryBackupPropagatesArchiveWriteAndFinalizationFailures(t *testing.T
 		t.Fatal(err)
 	}
 	var complete bytes.Buffer
-	if err := writeLibraryBackup(&complete); err != nil {
+	if err := writeLibraryBackup(&complete, backupOptions{IncludeState: true}); err != nil {
 		t.Fatal(err)
 	}
 	// The final byte belongs to the ZIP end-of-central-directory record.
 	for _, limit := range []int{0, 1, complete.Len() - 1} {
-		if err := writeLibraryBackup(&backupFailWriter{remaining: limit}); !errors.Is(err, errBackupWrite) {
+		if err := writeLibraryBackup(&backupFailWriter{remaining: limit}, backupOptions{IncludeState: true}); !errors.Is(err, errBackupWrite) {
 			t.Fatalf("write limit %d: got %v, want archive failure", limit, err)
 		}
 	}
@@ -883,9 +883,9 @@ func TestDateAddedPersistsOutsideReadOnlyLibrary(t *testing.T) {
 	if err := refreshGames(); err != nil {
 		t.Fatal(err)
 	}
-	state, err := readLibraryState()
-	if err != nil || len(state) != 2 || state[filepath.Join(root, "First Game")] != first {
-		t.Fatalf("stored dates = %#v (%v)", state, err)
+	meta, err := readLibraryMetadata()
+	if err != nil || len(meta.FirstSeen) != 2 || meta.FirstSeen[filepath.Join(root, "First Game")] != first {
+		t.Fatalf("stored dates = %#v (%v)", meta.FirstSeen, err)
 	}
 	if err := os.RemoveAll(filepath.Join(root, "First Game")); err != nil {
 		t.Fatal(err)
@@ -893,9 +893,9 @@ func TestDateAddedPersistsOutsideReadOnlyLibrary(t *testing.T) {
 	if err := refreshGames(); err != nil {
 		t.Fatal(err)
 	}
-	state, err = readLibraryState()
-	if err != nil || len(state) != 1 || state[filepath.Join(root, "First Game")] != "" {
-		t.Fatalf("removed folder retained a first-seen date: %#v (%v)", state, err)
+	meta, err = readLibraryMetadata()
+	if err != nil || len(meta.FirstSeen) != 1 || meta.FirstSeen[filepath.Join(root, "First Game")] != "" {
+		t.Fatalf("removed folder retained a first-seen date: %#v (%v)", meta.FirstSeen, err)
 	}
 }
 

@@ -1,6 +1,7 @@
 package main
 
 import (
+	"io/fs"
 	"net/http"
 	"net/http/httptest"
 	"os"
@@ -63,7 +64,7 @@ func TestFamilyProfilesLiveBrowser(t *testing.T) {
 	mux.HandleFunc("/api/favorite/", handleFavorite)
 	mux.HandleFunc("/covers/", handleCover)
 	mux.HandleFunc("/download/", handleDownload)
-	sub, err := embedSubFS(webFS, "web")
+	sub, err := fs.Sub(webFS, "web")
 	if err != nil {
 		t.Fatal(err)
 	}
