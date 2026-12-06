@@ -79,7 +79,10 @@ func memberRoute(r *http.Request) bool {
 	if r.URL.Path == "/" {
 		return true
 	}
-	info, err := fs.Stat(webFS, "web"+r.URL.Path)
+	if !strings.HasPrefix(r.URL.Path, "/") {
+		return false
+	}
+	info, err := fs.Stat(webFS, strings.TrimPrefix(r.URL.Path, "/"))
 	return err == nil && info.Mode().IsRegular()
 }
 

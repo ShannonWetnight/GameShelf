@@ -4,34 +4,28 @@ Everything under `tests/` and `scripts/` lives exclusively on `edge` and is excl
 
 ## Directory Layout
 
-- `tests/go/*_test.go` — All 31 backend Go `package main` test files (moved out of the repository root) plus a marker `tests/go/go.mod`.
+- `cmd/gameshelf/*_test.go` — All 31 backend Go `package main` test files, co-located beside the production `cmd/gameshelf/*.go` sources (excluded from `main` promotion).
+- `web/embed_test.go` — Go completeness and non-source-exposure test for `web/embed.go` (excluded from `main` promotion).
 - `connectors/rclone/cat_test.go` — Go unit tests for the rclone connector module (excluded from `main` promotion).
 - `tests/*.test.cjs` — Node `node:test` suites (VM unit tests in `frontend.test.cjs` and headless Chrome suites sharing `browser-fixture.cjs`, `browser-pool.cjs`, and `live-browser.cjs`).
-- `tests/*-live.cjs` — Live browser integration scripts driven by `profiles_browser_test.go`, `scripts/smb-write-smoke.py`, and manual UI review scripts.
-- `tests/test_*.py` & `tests/test-publish-edge.sh` — Release integrity, selective promotion, verification overlay, verify-runner, streaming ZIP containment, and SMB inventory oracle tests.
+- `tests/*-live.cjs` — Live browser integration scripts driven by `cmd/gameshelf/profiles_browser_test.go`, `scripts/smb-write-smoke.py`, and manual UI review scripts.
+- `tests/test_*.py` & `tests/test-publish-edge.sh` — Release integrity, selective promotion, root-layout guard, verification overlay, verify-runner, streaming ZIP containment, and SMB inventory oracle tests.
 - `tests/network-fixture/`, `tests/smb-write-fixture/`, `tests/connector-builder.Dockerfile`, `tests/network-nfs-open.c` — Disposable container test fixtures used by `scripts/network-smoke.py`, `scripts/network-containment.py`, and `scripts/smb-write-smoke.py`.
 
-## Why Go Tests Use `scripts/go-test.sh` (`-overlay`)
+## Go Test Layout & Staged Verification
 
-All 31 backend Go test files declare `package main` and directly test unexported symbols across the root `*.go` production files (from 2 to 45 unexported symbols per file). In Go:
+Production `package main` files and their `*_test.go` suites live together under `cmd/gameshelf/`, while `web/embed.go` (`package web`) embeds static assets using explicit file globs without ever embedding `*.go`.
 
-- A `package main` directory cannot be imported by another package, and `*_test.go` files in a separate directory cannot compile against unexported `package main` identifiers.
-- Moving `*_test.go` files into `tests/go/` without a boundary marker causes `go vet ./...` / `go test ./...` at the repository root to fail compiling `tests/go/`.
-
-To keep the repository root free of `*_test.go` files **without** restructuring production packages or copying source files:
-
-1. `tests/go/go.mod` acts as a module boundary so bare `go build ./...` and `go vet ./...` at the repository root skip `tests/go/`.
-2. `scripts/go-test.sh` (POSIX `sh`, compatible with Alpine `gameshelf:builder` and read-only mounts) generates a temporary Go `-overlay` mapping each `tests/go/*_test.go` onto `<repo>/*_test.go` and runs `go vet` / `go test` against the root package natively.
-3. CI (`scripts/verify-lane.sh` and `.github/workflows/edge.yml` via `scripts/stage-verification.py`) runs `sh scripts/go-test.sh vet ./...`, `sh scripts/go-test.sh test -v ./...`, and `sh scripts/go-test.sh test -c -o reports/gameshelf-tests .` for both `edge` and `stable` (`main`) verification candidates.
-
-> Note: Running bare `go test ./...` at the repository root will report `[no test files]` for the root package because root no longer holds `*_test.go`. Use `sh scripts/go-test.sh test ./...` instead.
+- Local and CI Go checks run natively with `go vet ./...`, `go test -v ./...`, and `go test -c -o reports/gameshelf-tests ./cmd/gameshelf` (no `-overlay` wrapper or `tests/go/` boundary module).
+- Selective promotion (`.github/scripts/promote.py`) excludes all `*_test.go` files from `main`.
+- During CI verification (`.github/workflows/edge.yml` via `scripts/stage-verification.py`), the Edge harness injects `cmd/gameshelf/*_test.go`, `web/embed_test.go`, `connectors/rclone/cat_test.go`, `tests/`, and `scripts/` into a temporary verification copy of the candidate without touching promoted production files. For older `main` commits that still keep `main.go` at the repository root, `scripts/stage-verification.py` injects `cmd/gameshelf/*_test.go` at the candidate root and `scripts/verify-lane.sh` verifies non-zero test counts so tests are never silently dropped.
 
 ## Running Tests
 
 ```bash
-# Backend Go tests (via native Go -overlay)
-sh scripts/go-test.sh vet ./...
-sh scripts/go-test.sh test -v ./...
+# Backend Go tests (cmd/gameshelf + web/embed_test.go)
+go vet ./...
+go test -v ./...
 
 # Connector Go tests
 (cd connectors/rclone && go vet ./... && go test -v ./...)
@@ -51,9 +45,9 @@ python3 scripts/check-promotion.py --main /path/to/main-checkout --output /tmp/g
 docker build --tag gameshelf:promotion-check /tmp/gameshelf-candidate
 ```
 
-## Initial repository-cleanup audit & count evidence
+## Initial repository-cleanup audit & count evidence (Historical: 2026-12-06, pre-`cmd/gameshelf/` move)
 
-This table records the initial repository cleanup, before the subsequent codebase-review implementation. Current implementation checks are recorded in [the backend review](../docs/backend-cleanup-review.md), [the frontend review](../docs/frontend-cleanup-review.md), and [the combined status](../docs/codebase-review.md#implementation-status-2026-12-06).
+This table records the initial repository cleanup at `76f2227` (when Go tests temporarily lived under `tests/go/`), before the codebase-review implementation and the subsequent `cmd/gameshelf/` layout relocation. Current implementation checks are recorded in [the backend review](../docs/backend-cleanup-review.md), [the frontend review](../docs/frontend-cleanup-review.md), and [the combined status](../docs/codebase-review.md#implementation-status-2026-12-06).
 
 Baseline measurements were taken on `edge` at commit `76f2227` prior to cleanup. Unique security, permission, persistence, release integrity, network containment, symlink confinement, rate-limiting, and collision-ID tests were **not** removed.
 

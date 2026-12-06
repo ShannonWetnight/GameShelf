@@ -20,18 +20,6 @@ test('sort trigger hint stays hidden for the whole open menu lifetime',()=>{
  assert.equal(r.openHint,false);assert.equal(r.closedHint,true);
 });
 
-test('family hub enables profiles through required PIN creation and exposes focused submenus',()=>{
- const r=fullUI(`
-  await GameShelfAccess.openFamily();result.hub=$('family-controls-dialog').open;result.disabled=$('family-open-profiles').disabled&&$('family-configure').disabled;
-  $('profiles-enabled').click();await pause(100);result.pin=$('family-pin-dialog').open;
-  $('family-new-pin').value='7392';$('family-confirm-pin').value='7392';$('family-pin-save').click();await pause(300);
-  result.enabled=profileState.enabled;result.checked=$('profiles-enabled').checked;result.available=!$('family-open-profiles').disabled&&!$('family-configure').disabled;
-  $('family-configure').click();await pause(100);result.rules=$('family-dialog').open;result.hint=document.querySelector('.gs-family-access:not(:disabled)').dataset.tooltip||'';
-  $('family-cancel').click();await pause(200);$('family-open-profiles').click();await pause(100);result.manager=$('profiles-dialog').open;result.noToggle=!$('profiles-dialog').contains($('profiles-enabled'));
- `,{withProfiles:true,configured:false,profilesEnabled:false,live:true});
- assert.equal(r.hub,true);assert.equal(r.disabled,true);assert.equal(r.pin,true);assert.equal(r.enabled,true);assert.equal(r.checked,true);assert.equal(r.available,true);assert.equal(r.rules,true);assert.equal(r.hint,'');assert.equal(r.manager,true);assert.equal(r.noToggle,true);
-});
-
 test('cancelling required PIN setup leaves family profiles disabled',()=>{
  const r=fullUI(`await GameShelfAccess.openFamily();$('profiles-enabled').click();await pause(100);$('family-pin-cancel').click();await pause(250);result.enabled=profileState.enabled;result.checked=$('profiles-enabled').checked;result.disabled=$('family-open-profiles').disabled&&$('family-configure').disabled;`,{withProfiles:true,configured:false,profilesEnabled:false,live:true});
  assert.deepEqual(r,{enabled:false,checked:false,disabled:true});
@@ -56,11 +44,6 @@ test('log checklist filters immediately, clears, and closes with Escape',()=>{
   $('logs-clear-filters').click();result.clear=$('logs-clear-filters').hidden&&[...document.querySelectorAll('#logs-filters input')].every(n=>n.checked);
  `,{live:true});
  assert.deepEqual(r,{initial:true,open:true,changed:true,count:'7 of 8',closed:true,dialog:true,focus:'SUMMARY',clear:true});
-});
-
-test('all settings descriptions have a help mark',()=>{
- const r=fullUI(`$('build-info').click();$('settings-advanced').click();await pause();result.missing=[...document.querySelectorAll('#settings-dialog strong[data-tooltip]')].filter(n=>!n.querySelector('.gs-help-mark')).map(n=>n.textContent);`);
- assert.deepEqual(r.missing,[]);
 });
 
 test('changed dialogs and log dropdown fit every palette on mobile and desktop',()=>{

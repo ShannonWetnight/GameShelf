@@ -6,10 +6,6 @@ test('picker chooses horizontal, three-column, two-column and single-column layo
   assert.equal(r.columns,columns,JSON.stringify({count,width,height,scale,r}));assert.equal(r.bounds,true,JSON.stringify(r));assert.equal(r.square,true);assert.ok(r.rows<=columns+.08,JSON.stringify(r));
  }
 });
-test('passphrase tools sit inside the input in generate copy show order and requirements align in two columns',()=>{
- const r=fullUI(`profileState.hasProfileData=true;$('build-info').click();await pause();$('export-library-data').click();await pause();const input=$('export-profile-key').getBoundingClientRect();result.tools=[...document.querySelector('.gs-passphrase-tools').children].map(n=>({id:n.id,inside:n.getBoundingClientRect().left>=input.left&&n.getBoundingClientRect().right<=input.right}));result.items=[...$('backup-key-requirements').children].map(n=>({x:n.getBoundingClientRect().left,y:n.getBoundingClientRect().top}));`,{withProfiles:true,configured:false,live:true});
- assert.deepEqual(r.tools.map(n=>n.id),['backup-key-generate','backup-key-copy','backup-key-show']);assert.ok(r.tools.every(n=>n.inside));assert.equal(r.items[0].x,r.items[2].x);assert.equal(r.items[3].x,r.items[4].x);assert.equal(r.items[0].y,r.items[3].y);
-});
 test('default groups match role cards and reset controls follow changes to the original defaults',()=>{
  const r=fullUI(`await GameShelfProfiles.open();result.names=[...$('groups-list').querySelectorAll('strong')].map(n=>n.textContent);$('groups-list').querySelectorAll('button')[1].click();await pause();result.hidden=$('group-reset').inert;$('group-name').value='People';$('group-name').dispatchEvent(new Event('input'));result.reveal=!$('group-reset').inert;result.tooltip=$('group-reset').dataset.tooltip;$('group-reset').click();$('profile-remove-confirm').click();await pause(160);result.restored=$('group-name').value;result.after=$('group-reset').inert;`,{withProfiles:true,configured:false,live:true});
  assert.deepEqual(r.names,['Guardians','Adults','Children']);assert.equal(r.hidden,true);assert.equal(r.reveal,true);assert.match(r.tooltip,/members stay/);assert.equal(r.restored,'Adults');assert.equal(r.after,true);

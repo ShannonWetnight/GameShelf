@@ -527,4 +527,4 @@ shortcut.
 
 ### Backend test location
 
-Backend tests live in `tests/go/`. Run them with `sh scripts/go-test.sh test ./...`; the wrapper uses Go overlays to retain access to the root package. Bare `go test ./...` does not run those relocated tests. See [the test harness guide](../tests/README.md).
+Backend Go tests live alongside `package main` in `cmd/gameshelf/*_test.go`, with static asset embed checks in `web/embed_test.go`. Run them directly with `go vet ./...` and `go test ./...`. See [the test harness guide](../tests/README.md).

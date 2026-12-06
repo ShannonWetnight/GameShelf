@@ -45,7 +45,9 @@ func TestCertificateAccess(t *testing.T) {
 		want         int
 	}{
 		{nil, "GET", "/", 403}, {newCert("unknown"), "GET", "/app.js", 403}, {expired, "GET", "/api/games", 403},
-		{member, "GET", "/app.js", 204}, {member, "GET", "/api/games", 204}, {member, "GET", "/download/game", 204},
+		{member, "GET", "/app.js", 204}, {member, "GET", "/profile-avatars/cosmic-fox.webp", 204},
+		{member, "GET", "/embed.go", 403}, {member, "GET", "/embed_test.go", 403},
+		{member, "GET", "/api/games", 204}, {member, "GET", "/download/game", 204},
 		{member, "POST", "/api/profiles/login", 204}, {member, "GET", "/api/games?forceRefresh", 403},
 		{member, "GET", "/api/profiles?manage=1", 403}, {member, "GET", "/api/library-backup", 403},
 		{member, "POST", "/api/setup", 403}, {member, "POST", "/api/server-settings/reset", 403},

@@ -23,14 +23,14 @@ WORKDIR /app
 COPY go.mod ./
 RUN go mod download
 
-COPY main.go identity.go restore.go setup.go network.go access.go menu_access.go profiles.go profile_libraries.go profile_backup.go profile_avatar.go profile_auth.go profile_guardian.go guardian_credentials.go guardian_removal.go profile_self.go wipe.go health.go refresh_limit.go storage.go routes.go ./
+COPY cmd/gameshelf/ ./cmd/gameshelf/
 COPY web/ ./web/
 
 ARG GAMESHELF_BUILD_VERSION=Development
 ARG GAMESHELF_BUILD_CHANNEL=development
 RUN CGO_ENABLED=0 GOOS=linux GOARCH=amd64 go build \
     -ldflags "-X main.buildVersion=${GAMESHELF_BUILD_VERSION} -X main.buildChannel=${GAMESHELF_BUILD_CHANNEL}" \
-    -o gameshelf .
+    -o gameshelf ./cmd/gameshelf
 
 # Userspace NFS adapter; the app never mounts filesystems or needs extra capabilities.
 FROM alpine:3.24.3 AS network-build

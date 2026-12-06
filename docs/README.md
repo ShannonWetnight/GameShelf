@@ -11,6 +11,7 @@ Standing specifications for active development. Source files remain the final au
 
 | Document | Scope |
 | --- | --- |
+| [repository-hygiene.md](repository-hygiene.md) | Standing repository hygiene SOP: directory ownership map, root allowlist, shared-seam test policy, survivor-evidence bar, and path-change checklist. |
 | [ui-polish-guide.md](ui-polish-guide.md) | Standing UI standard: layer ownership, semantic tokens, 14-palette theme independence, control/dialog/tooltip contracts, accessibility targets, and reproducible verification. |
 | [ui-polish-review-template.md](ui-polish-review-template.md) | Reusable checklist template for recording meaningful UI passes and verification evidence. |
 | [network-library-boundaries.md](network-library-boundaries.md) | Required server-side library namespace and link/alias contract for SMB, NFS, SFTP, WebDAV, FTP, and FTPS, including backend confirmation gates, upgrade/restore rules, and fixture verification. |
@@ -25,7 +26,7 @@ Recorded design decisions and primary-source research for future releases (not y
 | --- | --- |
 | [online-artwork-lookup.md](online-artwork-lookup.md) | Planned for a later release (excluded from the next major release and public demo). Defines opt-in per-game lookup, immutable source-defined request/quota ceilings, local precedence, and secret/SSRF protections. |
 | [artwork-provider-research.md](artwork-provider-research.md) | Primary-source documentation review (verified 2026-11-30) of IGDB, RAWG, and SteamGridDB authentication, rate limits, caching, and licensing constraints. |
-| [ROADMAP.md](../ROADMAP.md) | Project-level roadmap tracking recommended next work, delivered milestones, open network/UI items, and deferred ideas. |
+| [ROADMAP.md](ROADMAP.md) | Project-level roadmap tracking recommended next work, delivered milestones, open network/UI items, and deferred ideas. |
 
 ## 3. Codebase walk and module cleanup findings
 
@@ -67,9 +68,9 @@ Testing infrastructure and release automation live outside `docs/` on `edge`.
 | [.github/RELEASING.md](../.github/RELEASING.md) | Authoritative Edge verification, Docker image publication, selective `main` promotion, post-merge push monitoring, and release-note format. |
 | [.github/actions/verify/action.yml](../.github/actions/verify/action.yml) & [scripts/verify-lane.sh](../scripts/verify-lane.sh) | Authoritative CI verification wiring: Go tests, browser pool sweep, protocol fixtures, containment/SMB checks, container restrictions, and Trivy builder/runtime image scans. |
 | [scripts/check-promotion.py](../scripts/check-promotion.py) & [.github/scripts/promote.py](../.github/scripts/promote.py) | Local selective-promotion candidate builder and automated draft stable PR generator (copies approved application files only; keeps `docs/`, `tests/`, and `scripts/` on `edge`). |
-| [tests/README.md](../tests/README.md) | Test layout, Go overlay runner, local commands, and redundancy audit. |
+| [tests/README.md](../tests/README.md) | Test layout, native Go/Node/Python commands, candidate staging overlay, and dated redundancy audit. |
 | [tests/smb-write-fixture/README.md](../tests/smb-write-fixture/README.md) | Disposable read/write SMB fixture used to verify that read-only app operations never mutate a writable share. |
-| [AGENTS.md](../AGENTS.md) | Repository-level instruction requiring UI work to follow [ui-polish-guide.md](ui-polish-guide.md). |
+| [AGENTS.md](../AGENTS.md) | Repository-level pointers to [ui-polish-guide.md](ui-polish-guide.md) and [repository-hygiene.md](repository-hygiene.md). |
 
 ## 6. Edge profile follow-ups
 

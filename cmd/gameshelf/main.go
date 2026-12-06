@@ -5,7 +5,6 @@ import (
 	"bytes"
 	"context"
 	"crypto/sha256"
-	"embed"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -26,10 +25,11 @@ import (
 	"syscall"
 	"time"
 	"unicode/utf8"
+
+	"gameshelf/web"
 )
 
-//go:embed web/*
-var webFS embed.FS
+var webFS = web.Assets
 
 type Game struct {
 	ID          string `json:"id"`
@@ -106,12 +106,7 @@ func main() {
 	registerAppRoutes(mux)
 
 	// Static frontend
-	sub, err := fs.Sub(webFS, "web")
-	if err != nil {
-		log.Fatalf("static FS error: %v", err)
-	}
-
-	fileServer := http.FileServer(http.FS(sub))
+	fileServer := http.FileServer(http.FS(webFS))
 	mux.Handle("/", frontendAssets(fileServer))
 
 	addr := ":8080"
@@ -1527,7 +1522,7 @@ func handleCover(w http.ResponseWriter, r *http.Request) {
 	}
 
 	if entry.CoverPath == "" {
-		f, err := webFS.Open("web/placeholder.png")
+		f, err := webFS.Open("placeholder.png")
 		if err != nil {
 			http.NotFound(w, r)
 			return

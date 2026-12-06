@@ -12,7 +12,7 @@ import tempfile
 
 PROMOTED_PUBLIC_FILES = {'README.md', 'LICENSE'}
 RETIRED_MAIN_FILES = {'ROADMAP.md'}
-REQUIRED = {'Dockerfile', 'main.go', 'go.mod', 'docker-compose.yml', 'LICENSE', 'README.md'}
+REQUIRED = {'Dockerfile', 'cmd/gameshelf/main.go', 'web/embed.go', 'go.mod', 'docker-compose.yml', 'LICENSE', 'README.md'}
 
 
 def git(root, *args):
@@ -34,11 +34,11 @@ def is_application_path(path):
         return False
     if re.search(r'(^|/)(tests?|fixtures?)(/|[._-])|[._](test|spec)[._]', path, re.I):
         return False
-    if path in {'Dockerfile', 'go.mod', 'go.sum', 'docker-compose.yml',
+    if path in {'Dockerfile', 'go.mod', 'go.sum', 'docker-compose.yml', 'web/embed.go',
                 'connectors/rclone/go.mod', 'connectors/rclone/go.sum',
                 'connectors/rclone/notices/main.go', 'native/network-nfs.c'}:
         return True
-    if re.fullmatch(r'(connectors/rclone/)?[a-zA-Z][a-zA-Z0-9_]*\.go', path):
+    if re.fullmatch(r'(cmd/gameshelf|connectors/rclone)/[a-zA-Z][a-zA-Z0-9_]*\.go', path):
         return path != 'connectors/rclone/servers.go'
     return bool(path.startswith(('web/', 'images/'))
                 and Path(path).suffix.lower() in {'.js', '.css', '.html', '.png', '.jpg', '.jpeg', '.svg', '.gif', '.webp', '.ico', '.woff', '.woff2'})
@@ -49,6 +49,12 @@ def is_promoted_path(path):
     if path.startswith('.github/') or path == '.gitignore':
         return False
     return is_application_path(path) or path in PROMOTED_PUBLIC_FILES
+
+
+def is_retired_main_path(path):
+    """Legacy main-only paths removed when promoting the cmd/gameshelf layout."""
+    return path in RETIRED_MAIN_FILES or bool(
+        re.fullmatch(r'[a-zA-Z][a-zA-Z0-9_]*\.go', path) and not path.endswith('_test.go'))
 
 
 def production(path, guard):
@@ -65,7 +71,7 @@ def plan(main, edge, version, guard):
         raise ValueError('These version notes already exist on main; choose a new version.')
     selected = {path for path in edge if production(path, guard)}
     removed = {path for path in main if (production(path, guard) and path not in edge)
-               or path in RETIRED_MAIN_FILES}
+               or is_retired_main_path(path)}
     final_paths = (set(main) - removed) | selected | {note}
     guard.validate_public_paths(sorted(final_paths))
     for path in selected:
