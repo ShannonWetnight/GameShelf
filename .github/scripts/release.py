@@ -145,9 +145,9 @@ def is_application_path(path):
         return False
     if path in {'Dockerfile', 'go.mod', 'go.sum', 'docker-compose.yml',
                 'connectors/rclone/go.mod', 'connectors/rclone/go.sum',
-                'connectors/rclone/notices/main.go', 'native/network-nfs.c'}:
+                'connectors/rclone/notices/main.go', 'native/network-nfs.c', 'web/embed.go'}:
         return True
-    if re.fullmatch(r'(connectors/rclone/)?[a-zA-Z][a-zA-Z0-9_]*\.go', path):
+    if re.fullmatch(r'(connectors/rclone/|cmd/gameshelf/)?[a-zA-Z][a-zA-Z0-9_]*\.go', path):
         return path != 'connectors/rclone/servers.go'
     return bool(path.startswith(('web/', 'images/'))
                 and Path(path).suffix.lower() in {'.js', '.css', '.html', '.png', '.jpg', '.jpeg', '.svg', '.gif', '.webp', '.ico', '.woff', '.woff2'})
