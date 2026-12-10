@@ -23,7 +23,7 @@
 #roles-list{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;}
 #roles-list .gs-profile-row{margin:0;min-width:0;flex-wrap:wrap;}
 .gs-profile-roles-toolbar{display:flex;justify-content:flex-end;margin-bottom:12px;}
-:root .gs-profile-add{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;aspect-ratio:1;width:100%;height:auto;min-width:0;min-height:0;padding:14px;border:1px dashed var(--border-subtle);border-radius:var(--radius-sm);background:var(--input-background);color:var(--text-muted);cursor:pointer;}
+:root .gs-profile-add{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;aspect-ratio:1;width:100%;height:auto;min-width:0;min-height:0;padding:14px;border:1px dashed var(--border-subtle);border-radius:var(--profile-photo-radius);corner-shape:var(--profile-photo-corner-shape);background:var(--input-background);color:var(--text-muted);cursor:pointer;}
 .gs-profile-add svg{width:44px;height:44px;fill:none;stroke:currentColor;stroke-width:1.6;stroke-linecap:round;stroke-linejoin:round;transition:transform .18s,color .18s,filter .18s;}
 .gs-profile-add:hover{border-color:var(--accent);color:var(--accent);}
 .gs-profile-add:hover svg{transform:scale(1.07);filter:drop-shadow(0 0 5px var(--accent-soft));}

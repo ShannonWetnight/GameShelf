@@ -48,7 +48,7 @@
 ## Fixed
 
 - Profile Manager edit and delete controls now keep high contrast over bright, dark, and detailed photos on desktop, clear squircle corner clipping, and provide unobstructed 44x44 footer actions on narrow/touch screens.
-- Active profile photos replace the generic icon cleanly, recover to one fallback on failure, and share consistent squircle corners across profile screens.
+- Active profile photos replace the generic icon cleanly, recover to one fallback on failure, and share calibrated G2 squircle corners (`20%` squircle / `12%` fallback) across all profile surfaces, including the Add Profile tile.
 - Guardian removal uses the correct close icon, and group resets identify the correct operation.
 - Protected browser requests retain their headers and body when retried after PIN approval.
 

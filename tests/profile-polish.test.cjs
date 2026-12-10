@@ -217,8 +217,8 @@ test('header profile switcher hides the fallback SVG when a photo is shown, reco
 
 test('all profile photo surfaces share consistent G2 squircle corners across palettes and viewports',()=>{
  const css=fs.readFileSync(path.join(__dirname,'../web/styles.css'),'utf8');
- assert.match(css,/--profile-photo-radius:\s*20%/);
- assert.match(css,/@supports\s*\(corner-shape:\s*squircle\)/);
+ assert.match(css,/--profile-photo-radius:\s*12%/);
+ assert.match(css,/@supports\s*\(corner-shape:\s*squircle\)\s*\{[\s\S]*--profile-photo-radius:\s*20%/);
  const r=fullUI(`
   const c=document.createElement('canvas');c.width=128;c.height=128;c.getContext('2d').fillRect(0,0,128,128);
   const uploaded=c.toDataURL('image/jpeg',.88);
@@ -228,7 +228,8 @@ test('all profile photo surfaces share consistent G2 squircle corners across pal
   profileState.profiles=[
    {id:'pat',nickname:'Pat',roles:['administrator'],usesGuardianPIN:true,guardianID:'guardian-1',pinRequired:true,avatar:'builtin:ember-knight'},
    {id:'jamie',nickname:'Jamie',roles:['child'],pinRequired:false,avatar:'builtin:pixel-robot'},
-   {id:'sam',nickname:'Sam',roles:['adult'],pinRequired:false,avatar:uploaded}
+   {id:'sam',nickname:'Sam',roles:['adult'],pinRequired:false,avatar:uploaded},
+   {id:'alex',nickname:'Alex',roles:['child'],pinRequired:false,avatar:''}
   ];
   sessionStorage.setItem('gameshelf:profile-context','jamie');
   profileState.active=profileState.profiles[1];
@@ -254,16 +255,23 @@ test('all profile photo surfaces share consistent G2 squircle corners across pal
   // Transition to Whose shelf? via explicit Switch Profile button.
   $('profile-self-switch').click();await pause(140);
   const pickerTile=$('profile-picker-list').querySelector('.gs-profile-tile');
+  const pickerPlaceholder=$('profile-picker-list').querySelector('.gs-profile-placeholder');
   result.surfaces.pickerTile=shape(pickerTile);
   result.surfaces.pickerImg=shape(pickerTile.querySelector('img'));
+  result.surfaces.pickerPlaceholder=shape(pickerPlaceholder);
   $('profile-picker').close();
   await GameShelfProfiles.open();await pause(80);
+  const addTile=$('profile-add');
   const mgrCard=$('profiles-list').querySelector('.gs-profile-entry');
+  const mgrPlaceholder=$('profiles-list').querySelector('.gs-profile-placeholder');
   const mgrRect=mgrCard.getBoundingClientRect();
+  result.surfaces.addProfileBox=shape(addTile);
   result.surfaces.managerCard=shape(mgrCard);
+  result.surfaces.managerMedia=shape(mgrCard.querySelector('.gs-profile-media'));
   result.surfaces.managerImg=shape(mgrCard.querySelector('img'));
+  result.surfaces.managerPlaceholder=shape(mgrPlaceholder);
   result.managerActionsInside=[...mgrCard.querySelectorAll('.gs-profile-row-actions button')].every(b=>{const br=b.getBoundingClientRect();return br.width>=36&&br.height>=36&&br.left>=mgrRect.left-1&&br.right<=mgrRect.right+1&&br.top>=mgrRect.top-1&&br.bottom<=mgrRect.bottom+1;});
-  $('profile-add').click();await pause(80);
+  addTile.click();await pause(80);
   result.surfaces.wizardPhoto=shape($('wizard-photo'));
   $('wizard-photo').click();await pause(80);
   const preview=document.querySelector('.gs-avatar-preview'),opt=$('avatar-options').firstElementChild;
@@ -283,17 +291,41 @@ test('all profile photo surfaces share consistent G2 squircle corners across pal
   result.unsavedDataURL=$('wizard-photo-image').src.startsWith('data:image/jpeg;base64,');
   $('wizard-nickname').value='Preview';$('wizard-next').click();await pause(40);
   result.surfaces.wizardThemePreview=shape($('wizard-preview-avatar'));
+  result.surfaces.wizardThemePreviewImg=shape($('wizard-preview-avatar').querySelector('img'));
+  $('wizard-next').click();await pause(40);
+  $('wizard-next').click();await pause(40);
+  result.surfaces.wizardSummary=shape($('wizard-summary-avatar'));
+  result.surfaces.wizardSummaryImg=shape($('wizard-summary-avatar').querySelector('img'));
   $('wizard-cancel').click();await pause(60);
   $('profiles-list').querySelector('[aria-label="Edit Pat"]').click();await pause(80);
   result.surfaces.editorPhoto=shape($('profile-photo'));
   result.surfaces.editorImg=shape($('profile-photo-image'));
  `,{withProfiles:true,configured:false,live:true});
- const expectedRadius=r.supportsSquircle?'32%':'20%';
+ const narrow=fullUI(`
+  profileState.enabled=true;
+  profileState.guardians=[{id:'guardian-1',name:'Pat'}];
+  accessState.guardians=profileState.guardians;
+  profileState.profiles=[
+   {id:'pat',nickname:'Pat',roles:['administrator'],usesGuardianPIN:true,guardianID:'guardian-1',pinRequired:true,avatar:'builtin:ember-knight'},
+   {id:'alex',nickname:'Alex',roles:['child'],pinRequired:false,avatar:''}
+  ];
+  await GameShelfProfiles.open();await pause(80);
+  const shape=el=>{const s=getComputedStyle(el);return {radius:s.borderRadius,corner:s.cornerShape,fit:el.tagName==='IMG'?s.objectFit:'n/a'};};
+  const mgrCard=$('profiles-list').querySelector('.gs-profile-entry');
+  result.surfaces={
+   addProfileBox:shape($('profile-add')),
+   managerMedia:shape(mgrCard.querySelector('.gs-profile-media')),
+   managerImg:shape(mgrCard.querySelector('img')),
+   managerPlaceholder:shape($('profiles-list').querySelector('.gs-profile-placeholder'))
+  };
+ `,{withProfiles:true,configured:false,width:390,height:844,live:true});
+ const expectedRadius=r.supportsSquircle?'20%':'12%';
  const expectedCorner=r.supportsSquircle?'superellipse(2)':'round';
  assert.equal(r.paletteChecks.length,14);
  for(const item of r.paletteChecks){assert.equal(item.radius,expectedRadius,JSON.stringify(item));assert.equal(item.corner,expectedCorner,JSON.stringify(item));assert.equal(item.fit,'cover',JSON.stringify(item));}
  assert.equal(r.selfVisible,true);
  for(const [name,s] of Object.entries(r.surfaces)){assert.equal(s.radius,expectedRadius,name+': '+JSON.stringify(s));assert.equal(s.corner,expectedCorner,name+': '+JSON.stringify(s));if(s.fit!=='n/a')assert.equal(s.fit,'cover',name+': '+JSON.stringify(s));}
+ for(const [name,s] of Object.entries(narrow.surfaces)){assert.equal(s.radius,expectedRadius,'narrow '+name+': '+JSON.stringify(s));assert.equal(s.corner,expectedCorner,'narrow '+name+': '+JSON.stringify(s));if(s.fit!=='n/a')assert.equal(s.fit,'cover','narrow '+name+': '+JSON.stringify(s));}
  assert.equal(r.selfLabel,'Change profile photo');
  assert.equal(r.managerActionsInside,true);
  assert.equal(r.unsavedDataURL,true);
