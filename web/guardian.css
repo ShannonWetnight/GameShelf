@@ -215,7 +215,7 @@ body.gs-no-animations summary::before{transition:none;}
 #profile-random-name{position:absolute;right:2px;top:50%;transform:translateY(-50%);width:38px;height:38px;}
 #profile-random-name:hover{transform:translateY(-50%) scale(1.08);}
 #profile-random-name svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;}
-:root .gs-profile-placeholder{position:absolute;inset:0;overflow:hidden;display:block;pointer-events:none;color:var(--text-muted);}
+:root .gs-profile-placeholder{position:absolute;inset:0;overflow:hidden;display:block;pointer-events:none;color:var(--text-muted);border-radius:inherit;corner-shape:inherit;}
 :root .gs-profile-placeholder svg{position:absolute;bottom:-2px;left:5%;width:90%;height:92%;fill:currentColor;stroke:none;}
 #profile-self-photo{position:relative;}
 :root body .gs-profile-badges .gs-role-badge{display:inline-flex;align-items:center;justify-content:center;gap:6px;}

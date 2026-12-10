@@ -15,7 +15,7 @@
   --danger: #ff5c5c;
   --radius-lg: 16px;
   --radius-sm: 8px;
-  --profile-photo-radius: 20%;
+  --profile-photo-radius: 12%;
   --profile-photo-corner-shape: round;
   --shadow-soft: 0 18px 45px rgba(0, 0, 0, 0.5);
   --font-sans: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
@@ -23,7 +23,7 @@
 
 @supports (corner-shape: squircle) {
   :root {
-    --profile-photo-radius: 32%;
+    --profile-photo-radius: 20%;
     --profile-photo-corner-shape: squircle;
   }
 }

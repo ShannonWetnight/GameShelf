@@ -123,7 +123,7 @@ Use the established roles instead of copying a color from a screenshot:
 | Interaction emphasis | `--accent`, `--accent-soft` |
 | Boundaries and depth | `--border-subtle`, `--shadow-soft` |
 | Destructive/error emphasis | `--danger` and the existing action-specific styles |
-| Shape and type | `--radius-lg`, `--radius-sm`, `--font-sans` |
+| Shape and type | `--radius-lg`, `--radius-sm`, `--profile-photo-radius`, `--profile-photo-corner-shape`, `--font-sans` |
 
 Add a token only for a reusable semantic need. Check its light, dark, and
 expressive-palette meanings before using it. A new hard-coded shared foreground,
@@ -161,10 +161,23 @@ coverage in tests and review records.
 
 ### Layout and type
 
-- Profile photos share `--profile-photo-radius` and `--profile-photo-corner-shape`
-  from `web/styles.css`, including previews and unsaved uploads. Use squircle
-  corners when supported and the shared proportional radius fallback otherwise;
-  preserve focus outlines and hit areas independently of photo clipping.
+- **Profile photo G2 corner standard:** Every profile photo surface and sibling
+  profile tile must share `--profile-photo-radius` and `--profile-photo-corner-shape`
+  from `web/styles.css` rather than defining per-surface radii:
+  - Supported browsers (`@supports (corner-shape: squircle)`): `--profile-photo-radius: 20%`
+    with `--profile-photo-corner-shape: squircle` (`superellipse(2)`).
+  - Fallback browsers: `--profile-photo-radius: 12%` with `--profile-photo-corner-shape: round`.
+  - This middle ground preserves smooth G2 squircle transitions without overly
+    wide corner sweep, harmonizing with GameShelf's existing rounded surfaces
+    (`--radius-sm: 8px`, `--radius-lg: 16px`, and `18px` library cards).
+  - Required coverage includes the header active-profile avatar, `Whose shelf?`
+    picker tiles, Profile Manager profile tiles (desktop tile and narrow inner
+    media frame) and the **Add Profile** tile (`.gs-profile-add`), Personal
+    Preferences and Edit Profile photo buttons, the Add Profile walkthrough
+    (photo button, theme preview, and summary avatar), Profile Photo picker
+    previews/cropper canvases/thumbnails, fallback placeholders, and unsaved
+    uploads. Preserve focus outlines, selection rings, and hit areas
+    independently of photo clipping.
 - On narrow layouts and primary touch devices, hide visible scrollbars and remove
   reserved scrollbar gutters across the shared shell and scrollable panels. Keep
   vertical touch scrolling available; long libraries and dialogs must remain reachable.
