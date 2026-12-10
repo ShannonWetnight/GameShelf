@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 set -euo pipefail
-scanner=ghcr.io/aquasecurity/trivy:0.76.1
+scanner=ghcr.io/aquasecurity/trivy:0.77.0
 targets=("$@")
 if [[ ${#targets[@]} -eq 0 ]]; then targets=(candidate builder); fi
 for target in "${targets[@]}"; do [[ "$target" == candidate || "$target" == builder ]]; done
@@ -17,6 +17,7 @@ for target in "${targets[@]}"; do
     --mount "type=bind,src=$PWD/reports,dst=/reports" \
     --mount type=volume,src=gameshelf-trivy-cache,dst=/root/.cache/trivy \
     "$scanner" image --image-src docker --scanners vuln --detection-priority comprehensive \
+    --list-all-pkgs \
     --format json --output "/reports/$target.json" "gameshelf:$target"; then
     blocked=1
   fi
@@ -30,6 +31,11 @@ with open(os.environ['GITHUB_STEP_SUMMARY'], 'a') as summary:
         if any(pathlib.Path(p).exists() for p in ('cmd/gameshelf/network.go', 'network.go', 'connectors/rclone/go.mod')):
             assert any(result.get('Type') == 'gobinary' and result.get('Target', '').endswith('/rclone')
                        for result in data.get('Results', [])), 'rclone embedded dependencies were not scanned'
+        if target == 'candidate' and pathlib.Path('native/network-nfs.c').exists():
+            versions = sorted({package['Version'] for result in data.get('Results', [])
+                               for package in result.get('Packages', []) if package.get('Name') == 'libnfs'})
+            assert versions, 'Native libnfs dependency is missing from the image inventory'
+            summary.write(f'### Native NFS library\n\nlibnfs: {", ".join(versions)}\n\n')
         counts = collections.Counter(v['Severity'] for result in data.get('Results', [])
                                      for v in result.get('Vulnerabilities', []))
         summary.write(f'### {target} vulnerability scan\n\n{dict(counts)}\n\n')

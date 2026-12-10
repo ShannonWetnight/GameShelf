@@ -74,6 +74,9 @@ test('compact cards show hover actions and retain actions in list view', () => {
       'result.listActionsPointer=getComputedStyle(actions).pointerEvents;' +
       'dl.focus();result.listFocusedPointer=getComputedStyle(actions).pointerEvents;' +
       'dl.addEventListener("click",function(e){e.preventDefault();},{once:true});dl.click();' +
+      'result.keyboardDownloadKeptFocus=document.activeElement===dl;' +
+      'result.keyboardDownloadPointer=getComputedStyle(actions).pointerEvents;' +
+      'dl.addEventListener("click",function(e){e.preventDefault();},{once:true});dl.dispatchEvent(new MouseEvent("click",{bubbles:true,cancelable:true,detail:1}));' +
       'result.downloadSuppressed=card.classList.contains("gs-hover-suppressed");' +
       'result.downloadPointer=getComputedStyle(actions).pointerEvents;' +
       'card.dispatchEvent(new PointerEvent("pointerleave"));' +
@@ -125,6 +128,8 @@ test('compact cards show hover actions and retain actions in list view', () => {
     assert.equal(result.listDownloadInside, result.listInfoInside, 'list actions should move together');
     assert.equal(result.listActionsPointer, result.touchLayout ? 'auto' : 'none');
     assert.equal(result.listFocusedPointer, 'auto');
+    assert.equal(result.keyboardDownloadKeptFocus, true);
+    assert.equal(result.keyboardDownloadPointer, 'auto');
     assert.equal(result.downloadSuppressed, false);
     assert.equal(result.downloadPointer, result.touchLayout ? 'auto' : 'none');
     assert.equal(result.downloadRestored, true);
@@ -395,7 +400,7 @@ function sourceUIProbe(probe, {required=true,width=1280,delaySetup=false}={}) {
       const setupResponse=()=>response({required:needsSetup,mounts:['/library','/other'],port:8080,settings:configuration});
       fetch=async(url,options={})=>{requests.push({url,method:options.method||'GET',headers:options.headers});
         if(url==='/api/setup'&&!options.method){if(${delaySetup})return new Promise(resolve=>window.releaseSetup=()=>resolve(setupResponse()));return setupResponse();}
-        if(url==='/api/setup?skip=1'){configuration={...configuration,setupCompleted:true};needsSetup=false;return response({complete:true,settings:configuration});}if(url==='/api/setup'&&options.method==='POST'){const value=JSON.parse(options.body);writes.push(value);if(value.rootDir==='/etc')return response('Choose a mounted library folder.',400);configuration=publicSettings(value);needsSetup=false;return response({complete:true,settings:configuration});}
+        if(url==='/api/setup?skip=1'){configuration={...configuration,setupCompleted:true,setupStatus:'skipped'};needsSetup=false;return response({complete:true,settings:configuration});}if(url==='/api/setup'&&options.method==='POST'){const value=JSON.parse(options.body);writes.push(value);if(value.rootDir==='/etc')return response('Choose a mounted library folder.',400);configuration=publicSettings(value);needsSetup=false;return response({complete:true,settings:configuration});}
         if(url==='/api/server-settings'&&options.method==='PUT'){const value=JSON.parse(options.body);writes.push(value);configuration=publicSettings(value);return response({restartRequired:false,settings:configuration});}
         if(url==='/api/server-settings')return response(configuration);
         if(url.startsWith('/api/cover-fit/'))return response({coverStretch:JSON.parse(options.body).stretch});if(url==='/api/network-test'){const value=JSON.parse(options.body);networkTests++;const answer=()=>{if(value.url.includes('/bad'))return response('Sign-in failed. Check your password.',400);if(value.protocol==='sftp'&&!value.hostKey)return response({requiresTrust:true,hostKey:'ssh-ed25519 Zml4dHVyZS1rZXk=',fingerprint:'SHA256:fixture-fingerprint'});const source=publicSettings({sources:[{...value,id:value.id||'aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa',name:value.name||'NAS Games'}]}).sources[0];return response({connected:true,folders:3,source});};if(window.deferNetwork)return new Promise(resolve=>window.releaseNetwork=()=>resolve(answer()));return answer();}
@@ -501,4 +506,25 @@ test('connection tests keep readable busy text, green success feedback, and no s
  const r=sourceUIProbe(`
    const $=id=>document.getElementById(id);$('setup-add-network').click();$('network-url').value='smb://nas/games';$('network-url').dispatchEvent(new Event('input'));window.deferNetwork=true;const button=$('network-test'),dialog=$('network-editor-dialog');const height=dialog.offsetHeight;$('network-boundary-confirmed').checked=true;button.click();result.busy={disabled:button.disabled,state:button.getAttribute('aria-busy'),text:button.textContent.trim()};releaseNetwork();await pause();result.ready={message:$('notification-text').textContent,feedback:button.classList.contains('is-saved'),height:dialog.offsetHeight,previous:height};$('network-editor-cancel').click();await pause();$('setup-add-network').click();result.clean=!button.classList.contains('is-saved')&&!button.hasAttribute('aria-busy');
  `);assert.deepEqual(r.busy,{disabled:true,state:'true',text:'Test Connection'});assert.match(r.ready.message,/Connected/);assert.equal(r.ready.feedback,true);assert.equal(r.ready.height,r.ready.previous);assert.equal(r.clean,true);
+});
+
+test('list cover expansion exposes a keyboard button while retaining single, double, and disabled pointer modes',()=>{
+ const r=sourceUIProbe(`
+   const $=id=>document.getElementById(id);
+   $('view-toggle').click();await pause();
+   const card=document.querySelector('.gs-card'),cover=card.querySelector('.gs-list-cover'),img=card.querySelector('.gs-list-image'),dialog=$('list-image-dialog');
+   result.tag=cover.tagName;result.label=cover.getAttribute('aria-label');result.initiallyDisabled=cover.disabled;
+   cover.focus();cover.dispatchEvent(new MouseEvent('click',{bubbles:true,cancelable:true,detail:0}));
+   result.singleKeyboard=dialog.open;dialog.close();await pause();
+   const pref=$('expand-list-image');pref.value='double';pref.dispatchEvent(new Event('change'));
+   img.dispatchEvent(new MouseEvent('click',{bubbles:true,cancelable:true,detail:1}));result.doubleSingleClick=dialog.open;
+   cover.focus();cover.dispatchEvent(new MouseEvent('click',{bubbles:true,cancelable:true,detail:0}));result.doubleKeyboard=dialog.open;dialog.close();await pause();
+   img.dispatchEvent(new MouseEvent('dblclick',{bubbles:true,cancelable:true,detail:2}));result.doubleDblClick=dialog.open;dialog.close();await pause();
+   pref.value='disabled';pref.dispatchEvent(new Event('change'));
+   result.disabledAttr=cover.disabled;result.disabledOpacity=getComputedStyle(cover).opacity;
+   cover.dispatchEvent(new MouseEvent('click',{bubbles:true,cancelable:true,detail:0}));result.disabledOpen=dialog.open;
+ `,{required:false});
+ assert.equal(r.tag,'BUTTON');assert.match(r.label,/Expand .* cover/);assert.equal(r.initiallyDisabled,false);
+ assert.equal(r.singleKeyboard,true);assert.equal(r.doubleSingleClick,false);assert.equal(r.doubleKeyboard,true);assert.equal(r.doubleDblClick,true);
+ assert.equal(r.disabledAttr,true);assert.equal(r.disabledOpacity,'1');assert.equal(r.disabledOpen,false);
 });

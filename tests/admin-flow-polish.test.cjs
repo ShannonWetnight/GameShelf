@@ -42,3 +42,93 @@ test('restore file control stays clipped and has visible keyboard focus at narro
  }`,{configured:false,width:320,live:true});
  for(const row of r.palettes){assert.equal(row.overflow,false,JSON.stringify(row));assert.equal(row.width,1);assert.equal(row.outline,'2px');}
 });
+
+
+test('validation rejects decimal recent-days, blank refresh interval, and unblocks disabled log size while hiding export unencrypted consent when profiles are excluded',()=>{
+ const r=fullUI(`
+  await loadGames();await pause(60);
+  $('build-info').click();await pause(30);$('settings-advanced').click();await pause(30);
+  $('open-recent-settings').click();await pause(20);
+  $('recent-days').value='3.5';$('recent-settings-save').click();
+  result.recentDecimalOpen=$('recent-settings-dialog').open;result.recentDecimalStatus=$('recent-settings-status').textContent;
+  $('recent-days').value='14';$('recent-settings-save').click();
+  result.recentValidClosed=!$('recent-settings-dialog').open;result.recentStored=localStorage.getItem('gameshelf:recent-days');
+  $('open-library-manager').click();await pause(20);$('open-refresh-settings').click();await pause(20);
+  const putsBefore=requests.filter(x=>x.url==='/api/server-settings'&&x.method==='PUT').length;
+  $('server-refresh-interval').value='';$('refresh-settings-save').click();await pause(40);
+  result.refreshBlankOpen=$('refresh-settings-dialog').open;
+  result.refreshBlankStatus=$('refresh-settings-status').textContent;
+  result.refreshBlankPuts=requests.filter(x=>x.url==='/api/server-settings'&&x.method==='PUT').length-putsBefore;
+  $('refresh-settings-close').click();$('library-manager-dialog').close();await pause(20);
+  $('configure-logs').click();await pause(30);
+  $('log-override-size').checked=true;$('log-override-size').dispatchEvent(new Event('change'));
+  $('log-size').value='0';
+  $('log-override-size').checked=false;$('log-override-size').dispatchEvent(new Event('change'));
+  $('log-config-save').click();await pause(60);
+  result.disabledSizeSaved=!$('log-config-dialog').open;
+  result.disabledSizeMB=config.logOptions?.sizeMB;
+  profileState.profiles=[{id:'p1',nickname:'Alex',roles:['adult']}];
+  $('export-library-data').click();await pause(60);
+  result.unprotectedShownWithProfiles=!$('export-unprotected-option').hidden&&getComputedStyle($('export-unprotected-option')).display!=='none';
+  $('export-profiles').checked=false;$('export-profiles').dispatchEvent(new Event('change'));
+  result.unprotectedHiddenWithoutProfiles=$('export-unprotected-option').hidden&&getComputedStyle($('export-unprotected-option')).display==='none';
+ `,{configured:false,withProfiles:true,profilesEnabled:true,live:true});
+ assert.equal(r.recentDecimalOpen,true);assert.match(r.recentDecimalStatus,/1–3650/);
+ assert.equal(r.recentValidClosed,true);assert.equal(r.recentStored,'14');
+ assert.equal(r.refreshBlankOpen,true);assert.match(r.refreshBlankStatus,/0–8760/);assert.equal(r.refreshBlankPuts,0);
+ assert.equal(r.disabledSizeSaved,true);assert.equal(r.disabledSizeMB,10);
+ assert.equal(r.unprotectedShownWithProfiles,true);assert.equal(r.unprotectedHiddenWithoutProfiles,true);
+});
+
+test('focus outlines, tour focus transitions/return, uppercase protocol detection, source-status focus preservation, log empty-filter message, and link rel hold',()=>{
+ for(const motion of [0,1.1]){
+  const tour=fullUI(`
+   await loadGames();await pause(60);
+   $('build-info').click();await pause(40);$('show-tour').click();await pause(${motion?450:60});
+   result.openFocus=document.activeElement?.id;
+   $('tour-next').click();await pause(${motion?450:60});
+   result.stepFocus=document.activeElement?.id;
+   let guard=20;while($('tour-dialog').open&&guard-->0){$('tour-next').click();await pause(${motion?350:30});}
+   await pause(${motion?250:40});
+   result.endFocus=document.activeElement?.id;
+  `,{configured:false,live:true,motion});
+  assert.equal(tour.openFocus,'tour-next',`motion=${motion}`);
+  assert.equal(tour.stepFocus,'tour-next',`motion=${motion}`);
+  assert.equal(tour.endFocus,'build-info',`motion=${motion}`);
+ }
+ const r=fullUI(`
+  const origFetch=window.fetch;
+  window.fetch=async(input,opts)=>{
+   const url=typeof input==='string'?input:input?.url||'';
+   if(url==='/api/logs')return new Response('2026-12-10 [system] Started',{status:200});
+   if(url==='/api/source-status')return new Response(JSON.stringify({busy:false,sources:[{id:'s1',state:'healthy'}]}),{status:200,headers:{'Content-Type':'application/json'}});
+   return origFetch(input,opts);
+  };
+  await loadGames();await pause(60);
+  result.badLinks=[...document.querySelectorAll('a[target="_blank"]')].filter(a=>!((a.rel||'').includes('noopener')&&(a.rel||'').includes('noreferrer'))).length;
+  result.deadMobileControls=[Boolean($('game-details-favorite-mobile')),Boolean($('game-details-files-mobile'))];
+  $('build-info').click();await pause(30);$('settings-advanced').click();await pause(30);
+  $('view-logs').click();await pause(60);
+  $('logs-copy').focus();result.logIconOutline=getComputedStyle($('logs-copy')).outlineWidth;
+  for(const inp of document.querySelectorAll('#logs-filters input')){inp.checked=false;inp.dispatchEvent(new Event('change'));}
+  result.allUncheckedStatus=$('logs-status').textContent;
+  $('logs-close').click();await pause(30);
+  $('open-family-controls').click();await pause(30);$('family-configure').disabled=false;$('family-configure').click();await pause(40);
+  const famSel=document.querySelector('#family-rules select');famSel.focus();result.familySelectOutline=getComputedStyle(famSel).outlineWidth;
+  $('family-close').click();$('family-controls-close').click();await pause(30);
+  $('open-library-manager').click();await pause(30);$('open-server-settings').click();await pause(30);
+  const editBtn=document.querySelector('#server-source-list .gs-source-icon');editBtn.focus();
+  await window.GameShelfSetup.watchScan();await pause(40);
+  result.sourceFocusKept=editBtn.isConnected&&document.activeElement===editBtn;
+  $('server-add-network').click();await pause(30);
+  $('network-protocol').value='smb';$('network-url').value='HTTPS://nas.local/webdav/games';$('network-url').dispatchEvent(new Event('input',{bubbles:true}));
+  result.upperProtocol=$('network-protocol').value;
+ `,{configured:false,live:true});
+ assert.equal(r.badLinks,0);
+ assert.deepEqual(r.deadMobileControls,[false,false]);
+ assert.equal(r.logIconOutline,'2px');
+ assert.match(r.allUncheckedStatus,/unchecked|select at least one/i);
+ assert.equal(r.familySelectOutline,'2px');
+ assert.equal(r.sourceFocusKept,true);
+ assert.equal(r.upperProtocol,'webdav');
+});

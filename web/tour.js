@@ -30,7 +30,9 @@
   }
   function schedulePlace(){if(dialog.open&&!frame)frame=requestAnimationFrame(place);}
   function showStep(next){
-    const version=++stepVersion;clearTimeout(revealTimer);popoverMotion?.cancel();tooltip.style.visibility='hidden';tooltip.inert=true;
+    const version=++stepVersion;clearTimeout(revealTimer);popoverMotion?.cancel();
+    const previousControl=tooltip.contains(document.activeElement)?document.activeElement:null;
+    tooltip.style.visibility='hidden';tooltip.inert=true;
     highlighted?.classList.remove('gs-tour-show-actions');index=next;
     const [selector,title,description]=steps[index];highlighted=document.querySelector(selector);if(!highlighted){finish();return;}
     if(highlighted.classList.contains('gs-card'))highlighted.classList.add('gs-tour-show-actions');
@@ -41,11 +43,15 @@
     $('tour-progress').replaceChildren(...steps.map((_,position)=>{const dot=document.createElement('i');dot.classList.toggle('is-current',position<=index);return dot;}));
     $('tour-spotlight').style.transitionDuration=reduced()?'0s':motionDuration(220)+'ms';place();
     const reveal=()=>{if(version!==stepVersion||!dialog.open)return;place();tooltip.style.visibility='visible';tooltip.inert=false;
+      if(!tooltip.contains(document.activeElement)){
+        const target=previousControl&&previousControl.isConnected&&!previousControl.disabled&&!previousControl.hidden?previousControl:$('tour-next');
+        target?.focus({preventScroll:true});
+      }
       if(!reduced())popoverMotion=tooltip.animate?.([{opacity:.3,transform:'translateY(4px)'},{opacity:1,transform:'none'}],{duration:motionDuration(160),easing:'ease-out'});
     };
     if(reduced())reveal();else revealTimer=setTimeout(reveal,motionDuration(260));
   }
-  function start(){steps=definitions.filter(([selector,,,action])=>visible(document.querySelector(selector))&&(!action||!window.GameShelfAccess||GameShelfAccess.available(action)));steps=steps.map(step=>[...step]);const first=steps.find(step=>step[0]==='.gs-card');if(first&&window.GameShelfAccess){const tools=[];if(GameShelfAccess.available('favoriteAdd'))tools.push('favorites');if(GameShelfAccess.available('downloads'))tools.push('downloads');if(GameShelfAccess.available('playlistAdd')&&visible($('open-cart')))tools.push('Playlist');tools.push('details');first[2]='Hover over a game for '+tools.join(', ')+'.'+(GameShelfAccess.available('covers')||GameShelfAccess.available('titles')?' Open details to edit the options available to you.':'');}if(!steps.length)return;tooltip.style.visibility='hidden';openModal(dialog);showStep(0);}
+  function start(returnTo=null){steps=definitions.filter(([selector,,,action])=>visible(document.querySelector(selector))&&(!action||!window.GameShelfAccess||GameShelfAccess.available(action)));steps=steps.map(step=>[...step]);const first=steps.find(step=>step[0]==='.gs-card');if(first&&window.GameShelfAccess){const tools=[];if(GameShelfAccess.available('favoriteAdd'))tools.push('favorites');if(GameShelfAccess.available('downloads'))tools.push('downloads');if(GameShelfAccess.available('playlistAdd')&&visible($('open-cart')))tools.push('Playlist');tools.push('details');first[2]='Hover over a game for '+tools.join(', ')+'.'+(GameShelfAccess.available('covers')||GameShelfAccess.available('titles')?' Open details to edit the options available to you.':'');}if(!steps.length)return;tooltip.style.visibility='hidden';openModal(dialog);const fallback=[returnTo,dialog._returnFocus,$('build-info'),$('search-input'),$('gs-home-trigger')].find(el=>visible(el)&&!el.closest('dialog'));if(fallback)dialog._returnFocus=fallback;showStep(0);}
   function finish(){clearTimeout(revealTimer);stepVersion++;dialog.close();}
   function requestCancel(){if(dialog.open&&!cancelDialog.open)openModal(cancelDialog);}
   dialog.addEventListener('cancel',event=>{event.preventDefault();event.stopImmediatePropagation();requestCancel();});
@@ -60,12 +66,12 @@
   function setReadOnlyNote(show){$('tour-readonly-note').hidden=!show;$('tour-readonly-info').setAttribute('aria-expanded',String(show));}
   const info=$('tour-readonly-info');info.addEventListener('mouseenter',()=>setReadOnlyNote(true));info.addEventListener('mouseleave',()=>setReadOnlyNote(false));info.addEventListener('focus',()=>setReadOnlyNote(true));info.addEventListener('blur',()=>setReadOnlyNote(false));info.addEventListener('click',()=>setReadOnlyNote($('tour-readonly-note').hidden));
   const intro=$('tour-intro-dialog');
-  $('tour-intro-start').addEventListener('click',()=>{start();intro.close();});
+  $('tour-intro-start').addEventListener('click',()=>{start($('search-input'));intro.close();});
   for(const id of ['tour-intro-close','tour-intro-skip'])$(id).addEventListener('click',()=>{localStorage.setItem('gameshelf:tour-seen','true');intro.close();});closeOnBackdropClick(intro);
   $('show-tour').addEventListener('click',()=>{
     // Put the tour in the top layer before Settings leaves, retaining scroll lock
     // and the existing page/theme instead of exposing an intermediate backdrop.
-    start();$('settings-dialog').close();
+    start($('build-info'));$('settings-dialog').close();
   });
   window.GameShelfTour={prepare(){openModal(intro);intro.classList.add('gs-tour-preparing');},offer(){intro.classList.remove('gs-tour-preparing');intro.focus({preventScroll:true});if(!intro.open)openModal(intro);},start};
 })();

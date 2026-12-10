@@ -2,7 +2,9 @@ package main
 
 import (
 	"encoding/json"
+	"errors"
 	"net/http"
+	"os"
 	"reflect"
 	"strings"
 	"testing"
@@ -816,4 +818,279 @@ func TestPersonalPreferencesOwnershipPreferencesAndReauth(t *testing.T) {
 		t.Fatal("expected 429 rate limit after repeated wrong currentPIN attempts")
 	}
 	profileAttempts = map[string]pinBudget{}
+}
+
+func TestGuardianNicknameSelfEditSyncsSlotNameAtomicallyWithoutSessionRevocation(t *testing.T) {
+	setupFreshServer(t)
+	profileAttempts = map[string]pinBudget{}
+	t.Cleanup(func() { profileAttempts = map[string]pinBudget{} })
+
+	alice := createProfileForTest(t, "Alice", []string{"child"})
+	c := familyCreate(t, nil)
+	c = secondGuardianForTest(t, c)
+	familyUnlock(t, "7392", []string{"admin"}, c)
+	if w := familyCall(t, handleProfiles, "POST", "/api/profiles", map[string]any{
+		"operation": "linkGuardian",
+		"profile":   familyProfile{Nickname: "Pat", Roles: []string{"administrator"}, UsesGuardianPIN: true, GuardianID: "guardian-1", AllLibraries: true, AllGames: true},
+	}, c); w.Code != 200 {
+		t.Fatal(w.Code, w.Body.String())
+	}
+	if w := familyCall(t, handleProfiles, "POST", "/api/profiles", map[string]any{
+		"operation": "linkGuardian",
+		"profile":   familyProfile{Nickname: "Sam", Roles: []string{"administrator"}, UsesGuardianPIN: true, GuardianID: "guardian-2", AllLibraries: true, AllGames: true},
+	}, c); w.Code != 200 {
+		t.Fatal(w.Code, w.Body.String())
+	}
+	enableProfilesForTest(t)
+
+	profileMu.Lock()
+	db, err := readProfileDBLocked()
+	if err != nil {
+		profileMu.Unlock()
+		t.Fatal(err)
+	}
+	var pat, sam familyProfile
+	for _, p := range db.Profiles {
+		switch p.GuardianID {
+		case "guardian-1":
+			pat = p
+		case "guardian-2":
+			sam = p
+		}
+	}
+	profileMu.Unlock()
+
+	selfGate := profileGate(http.HandlerFunc(handleProfileSelf))
+	login := func(id, pin string) *http.Cookie {
+		t.Helper()
+		profileAttempts = map[string]pinBudget{}
+		w := profileTestCall(t, http.HandlerFunc(handleProfileLogin), "POST", "/api/profiles/login", map[string]string{"id": id, "pin": pin}, nil, nil)
+		if w.Code != 200 {
+			t.Fatalf("login %s failed: %d %s", id, w.Code, w.Body.String())
+		}
+		return cookieNamed(t, w, "gameshelf-profile")
+	}
+
+	pcPat := login(pat.ID, "7392")
+	pcSam := login(sam.ID, "8642")
+	pcAlice := login(alice.ID, "2468")
+	// Establish an active Guardian approval session to verify nickname-only rename does not wipe accessSessions.
+	familyUnlock(t, "7392", []string{"admin"}, c)
+
+	// 1) Guardian 1 nickname-only self-edit syncs family-pin.json + family-profiles.json without revoking sessions.
+	w := profileTestCall(t, selfGate, "PUT", "/api/profiles/self", map[string]any{
+		"nickname": "Pat Renamed",
+	}, []*http.Cookie{pcPat}, nil)
+	if w.Code != 200 {
+		t.Fatalf("guardian-1 nickname-only self-edit failed: %d %s", w.Code, w.Body.String())
+	}
+	var resp struct {
+		Saved            bool          `json:"saved"`
+		Profile          familyProfile `json:"profile"`
+		ReSignInRequired bool          `json:"reSignInRequired"`
+	}
+	if err := json.Unmarshal(w.Body.Bytes(), &resp); err != nil || !resp.Saved || resp.ReSignInRequired || resp.Profile.Nickname != "Pat Renamed" {
+		t.Fatalf("unexpected guardian-1 self-edit response: %s", w.Body.String())
+	}
+	rec, err := readPINRecord()
+	if err != nil || rec == nil {
+		t.Fatalf("readPINRecord failed: %v", err)
+	}
+	if got := guardianSlotName(rec, "guardian-1"); got != "Pat Renamed" {
+		t.Fatalf("guardian-1 slot name not synced: got %q want %q", got, "Pat Renamed")
+	}
+	if got := guardianSlotName(rec, "guardian-2"); got != "Sam" {
+		t.Fatalf("guardian-2 slot name unexpectedly altered: got %q want %q", got, "Sam")
+	}
+	// All active profile sessions and admin approval remain valid.
+	for name, cookie := range map[string]*http.Cookie{"Pat": pcPat, "Sam": pcSam, "Alice": pcAlice} {
+		if check := profileTestCall(t, selfGate, "GET", "/api/profiles/self", nil, []*http.Cookie{cookie}, nil); check.Code != 200 {
+			t.Fatalf("nickname-only self-edit revoked %s session: got %d want 200", name, check.Code)
+		}
+	}
+	accessMu.Lock()
+	adminSessionStillValid := accessSessions[c.Value] != nil
+	accessMu.Unlock()
+	if !adminSessionStillValid {
+		t.Fatal("nickname-only self-edit unexpectedly revoked active Guardian accessSessions")
+	}
+
+	// 2) Guardian 2 nickname-only self-edit syncs Secondary.Name without revoking sessions.
+	w = profileTestCall(t, selfGate, "PUT", "/api/profiles/self", map[string]any{
+		"nickname": "Sam Renamed",
+	}, []*http.Cookie{pcSam}, nil)
+	if w.Code != 200 {
+		t.Fatalf("guardian-2 nickname-only self-edit failed: %d %s", w.Code, w.Body.String())
+	}
+	rec, _ = readPINRecord()
+	if got := guardianSlotName(rec, "guardian-2"); got != "Sam Renamed" {
+		t.Fatalf("guardian-2 slot name not synced: got %q want %q", got, "Sam Renamed")
+	}
+	if check := profileTestCall(t, selfGate, "GET", "/api/profiles/self", nil, []*http.Cookie{pcSam}, nil); check.Code != 200 {
+		t.Fatalf("guardian-2 nickname-only self-edit revoked session: got %d", check.Code)
+	}
+
+	// 3) Failure path: family-pin.json write failure returns 503 and leaves family-profiles.json and sessions untouched.
+	origSavePIN := saveProfileSelfPIN
+	saveProfileSelfPIN = func(string, any, os.FileMode) error { return errors.New("disk full") }
+	w = profileTestCall(t, selfGate, "PUT", "/api/profiles/self", map[string]any{
+		"nickname": "Pat Failed PIN Write",
+	}, []*http.Cookie{pcPat}, nil)
+	saveProfileSelfPIN = origSavePIN
+	if w.Code != 503 {
+		t.Fatalf("expected 503 on PIN file write failure, got %d %s", w.Code, w.Body.String())
+	}
+	profileMu.Lock()
+	db, _ = readProfileDBLocked()
+	gotPatNick := db.Profiles[pat.ID].Nickname
+	profileMu.Unlock()
+	rec, _ = readPINRecord()
+	if gotPatNick != "Pat Renamed" || guardianSlotName(rec, "guardian-1") != "Pat Renamed" {
+		t.Fatalf("failed PIN write left state diverged: profile=%q slot=%q", gotPatNick, guardianSlotName(rec, "guardian-1"))
+	}
+	if check := profileTestCall(t, selfGate, "GET", "/api/profiles/self", nil, []*http.Cookie{pcPat}, nil); check.Code != 200 {
+		t.Fatalf("failed PIN write revoked session: got %d", check.Code)
+	}
+
+	// 4) Failure path: family-profiles.json write failure rolls back family-pin.json slot name and keeps sessions intact.
+	origSaveDB := saveProfileSelfDB
+	pinWrittenBeforeDBFail := ""
+	saveProfileSelfDB = func(*profileDatabase, bool) error {
+		if mid, err := readPINRecord(); err == nil && mid != nil {
+			pinWrittenBeforeDBFail = guardianSlotName(mid, "guardian-1")
+		}
+		return errors.New("profile db write failed")
+	}
+	w = profileTestCall(t, selfGate, "PUT", "/api/profiles/self", map[string]any{
+		"nickname": "Pat Rollback",
+	}, []*http.Cookie{pcPat}, nil)
+	saveProfileSelfDB = origSaveDB
+	if w.Code != 503 {
+		t.Fatalf("expected 503 on profile DB write failure, got %d %s", w.Code, w.Body.String())
+	}
+	if pinWrittenBeforeDBFail != "Pat Rollback" {
+		t.Fatalf("expected PIN slot name to be written before DB save, got %q", pinWrittenBeforeDBFail)
+	}
+	rec, _ = readPINRecord()
+	if got := guardianSlotName(rec, "guardian-1"); got != "Pat Renamed" {
+		t.Fatalf("family-pin.json slot name was not rolled back: got %q want %q", got, "Pat Renamed")
+	}
+	if check := profileTestCall(t, selfGate, "GET", "/api/profiles/self", nil, []*http.Cookie{pcPat}, nil); check.Code != 200 {
+		t.Fatalf("rolled-back profile DB write revoked session: got %d", check.Code)
+	}
+
+	// 5) Nickname + PIN change still enforces fresh current-PIN check, rolls back both on DB failure, and revokes sessions on success.
+	profileAttempts = map[string]pinBudget{}
+	if w := profileTestCall(t, selfGate, "PUT", "/api/profiles/self", map[string]any{
+		"nickname":   "Pat No Current",
+		"newPIN":     "5193",
+		"confirmPIN": "5193",
+	}, []*http.Cookie{pcPat}, nil); w.Code != 401 {
+		t.Fatalf("Guardian self PIN change without currentPIN: got %d want 401", w.Code)
+	}
+	saveProfileSelfDB = func(*profileDatabase, bool) error { return errors.New("profile db write failed") }
+	w = profileTestCall(t, selfGate, "PUT", "/api/profiles/self", map[string]any{
+		"nickname":   "Pat PIN Rollback",
+		"currentPIN": "7392",
+		"newPIN":     "5193",
+		"confirmPIN": "5193",
+	}, []*http.Cookie{pcPat}, nil)
+	saveProfileSelfDB = origSaveDB
+	if w.Code != 503 {
+		t.Fatalf("expected 503 on PIN+name DB write failure, got %d %s", w.Code, w.Body.String())
+	}
+	rec, _ = readPINRecord()
+	if guardianSlotName(rec, "guardian-1") != "Pat Renamed" || matchGuardianPIN(rec, "7392", "guardian-1") != "guardian-1" || matchGuardianPIN(rec, "5193", "guardian-1") != "" {
+		t.Fatal("failed PIN+name DB write did not roll back PIN record cleanly")
+	}
+
+	// Valid PIN + nickname change succeeds, syncs slot name + verifier, and revokes sessions.
+	profileAttempts = map[string]pinBudget{}
+	w = profileTestCall(t, selfGate, "PUT", "/api/profiles/self", map[string]any{
+		"nickname":   "Pat Final",
+		"currentPIN": "7392",
+		"newPIN":     "5193",
+		"confirmPIN": "5193",
+	}, []*http.Cookie{pcPat}, nil)
+	if w.Code != 200 {
+		t.Fatalf("Guardian PIN+name self-edit failed: %d %s", w.Code, w.Body.String())
+	}
+	if err := json.Unmarshal(w.Body.Bytes(), &resp); err != nil || !resp.ReSignInRequired {
+		t.Fatalf("expected reSignInRequired=true after PIN rotation: %s", w.Body.String())
+	}
+	rec, _ = readPINRecord()
+	if guardianSlotName(rec, "guardian-1") != "Pat Final" || matchGuardianPIN(rec, "5193", "guardian-1") != "guardian-1" {
+		t.Fatal("Guardian PIN+name self-edit did not persist both slot name and new PIN")
+	}
+	if check := profileTestCall(t, selfGate, "GET", "/api/profiles/self", nil, []*http.Cookie{pcPat}, nil); check.Code != 401 {
+		t.Fatalf("Guardian session stayed valid after PIN rotation: got %d want 401", check.Code)
+	}
+	accessMu.Lock()
+	remainingAccessSessions := len(accessSessions)
+	accessMu.Unlock()
+	if remainingAccessSessions != 0 {
+		t.Fatalf("accessSessions not revoked after Guardian PIN rotation: got %d", remainingAccessSessions)
+	}
+}
+
+func TestLinkGuardianStrictDecoderContract(t *testing.T) {
+	setupFreshServer(t)
+	profileAttempts = map[string]pinBudget{}
+	t.Cleanup(func() { profileAttempts = map[string]pinBudget{} })
+	ordinary := createProfileForTest(t, "Alex", []string{"adult"})
+	c := familyCreate(t, nil)
+	familyUnlock(t, "7392", []string{"admin"}, c)
+
+	// UI-only fields leaked by spreading editor state must be rejected with 400 by the strict decoder.
+	leaked := familyCall(t, handleProfiles, "POST", "/api/profiles", map[string]any{
+		"operation": "linkGuardian",
+		"profile": map[string]any{
+			"id":                ordinary.ID,
+			"nickname":          "Alex",
+			"usesGuardianPIN":   true,
+			"guardianID":        "guardian-1",
+			"guardianWorkflow":  false,
+			"pinPreference":     true,
+			"selectedGames":     []string{},
+			"selectedLibraries": []string{},
+			"adminApproved":     false,
+		},
+		"acknowledgeAdmin": true,
+	}, c)
+	if leaked.Code != 400 {
+		t.Fatalf("expected 400 for UI-only fields in linkGuardian payload, got %d %s", leaked.Code, leaked.Body.String())
+	}
+
+	// Explicit allowlisted payload matching web/profiles.js submitGuardianPromotion succeeds cleanly.
+	allowlisted := familyCall(t, handleProfiles, "POST", "/api/profiles", map[string]any{
+		"operation": "linkGuardian",
+		"profile": map[string]any{
+			"id":                 ordinary.ID,
+			"nickname":           "Alex Guardian",
+			"avatar":             "",
+			"usesGuardianPIN":    true,
+			"guardianID":         "guardian-1",
+			"hidden":             true,
+			"tourPending":        true,
+			"roles":              []string{"administrator"},
+			"allowMultipleRoles": false,
+			"allLibraries":       true,
+			"libraries":          []string{},
+			"allGames":           true,
+			"games":              []string{},
+			"preferences":        map[string]string{"theme": "cosmos"},
+		},
+		"clearAvatar":      false,
+		"acknowledgeAdmin": true,
+	}, c)
+	if allowlisted.Code != 200 {
+		t.Fatalf("expected 200 for allowlisted linkGuardian payload, got %d %s", allowlisted.Code, allowlisted.Body.String())
+	}
+	profileMu.Lock()
+	db, _ := readProfileDBLocked()
+	linked := db.Profiles[ordinary.ID]
+	profileMu.Unlock()
+	if !linked.UsesGuardianPIN || linked.GuardianID != "guardian-1" || linked.Nickname != "Alex Guardian" || !linked.Hidden || !linked.TourPending || linked.Preferences["theme"] != "cosmos" {
+		t.Fatalf("allowlisted linkGuardian did not persist expected fields: %+v", linked)
+	}
 }

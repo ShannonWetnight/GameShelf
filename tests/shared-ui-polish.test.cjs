@@ -64,3 +64,39 @@ test('permission controls keep readable labels and fit every palette on mobile a
   for(const p of r.palettes){assert.equal(p.overflow,false,`${width}:${p.theme}`);assert.equal(p.inside,true,`${width}:${p.theme}`);assert.equal(p.label,true,`${width}:${p.theme}`);assert.ok(p.size>=12,JSON.stringify({width,p}));}
  }
 });
+
+
+test('Settings Basic/Advanced tabs, Playlist badge, Wipe button, and Game Over legend meet 4.5:1 contrast across all 14 palettes',()=>{
+ const r=fullUI(`
+  await loadGames();await pause(60);
+  const parseRGB=s=>{const m=s.match(/rgba?\\((\\d+),\\s*(\\d+),\\s*(\\d+)(?:,\\s*([\\d.]+))?\\)/);return m?{r:+m[1],g:+m[2],b:+m[3],a:m[4]===undefined?1:+m[4]}:null;};
+  const composite=(fg,bg)=>({r:fg.r*fg.a+bg.r*(1-fg.a),g:fg.g*fg.a+bg.g*(1-fg.a),b:fg.b*fg.a+bg.b*(1-fg.a),a:1});
+  const lum=c=>{const f=v=>{v/=255;return v<=0.03928?v/12.92:((v+0.055)/1.055)**2.4;};return 0.2126*f(c.r)+0.7152*f(c.g)+0.0722*f(c.b);};
+  const ratio=(a,b)=>{const l1=lum(a),l2=lum(b);return +((Math.max(l1,l2)+0.05)/(Math.min(l1,l2)+0.05)).toFixed(2);};
+  toggleCart(gamesCache[0].id);
+  $('build-info').click();await pause(30);$('settings-advanced').click();await pause(30);
+  result.palettes=[];
+  for(const theme of ['classic','light','dark','retro','neon','cartridge','cosmos','ion','rose','midnight','lattice','rain','storm','autumn']){
+   document.documentElement.dataset.theme=theme;document.body.dataset.theme=theme;await pause(10);
+   const bgElev=parseRGB(getComputedStyle($('settings-dialog')).backgroundColor);
+   const wipe=$('open-reset-settings'),wipeFg=parseRGB(getComputedStyle(wipe).color),wipeBgRaw=parseRGB(getComputedStyle(wipe).backgroundColor);
+   const wipeBg=wipeBgRaw.a<1?composite(wipeBgRaw,bgElev):wipeBgRaw;
+   const legend=document.querySelector('.gs-game-over > legend'),legendFg=parseRGB(getComputedStyle(legend).color);
+   const badge=$('cart-count'),badgeFg=parseRGB(getComputedStyle(badge).color),badgeBg=parseRGB(getComputedStyle(badge).backgroundColor);
+   $('settings-dialog').dataset.settingsLevel='basic';$('settings-basic').setAttribute('aria-pressed','true');$('settings-advanced').setAttribute('aria-pressed','false');
+   const slider=document.querySelector('.gs-settings-mode-slider');
+   const basicFg=parseRGB(getComputedStyle($('settings-basic')).color);
+   const basicBg=theme==='retro'?{r:255,g:142,b:74,a:1}:parseRGB(getComputedStyle(slider).backgroundColor);
+   const inactiveFg=parseRGB(getComputedStyle($('settings-advanced')).color);
+   const modeBg=parseRGB(getComputedStyle(document.querySelector('.gs-settings-mode')).backgroundColor);
+   $('settings-dialog').dataset.settingsLevel='advanced';$('settings-basic').setAttribute('aria-pressed','false');$('settings-advanced').setAttribute('aria-pressed','true');
+   const advFg=parseRGB(getComputedStyle($('settings-advanced')).color),advBg=parseRGB(getComputedStyle(slider).backgroundColor);
+   result.palettes.push({theme,basic:ratio(basicFg,basicBg),adv:ratio(advFg,advBg),inactive:ratio(inactiveFg,modeBg),badge:ratio(badgeFg,badgeBg),wipe:ratio(wipeFg,wipeBg),legend:ratio(legendFg,bgElev)});
+  }
+ `,{configured:false,live:true});
+ for(const p of r.palettes){
+  for(const key of ['basic','adv','inactive','badge','wipe','legend']){
+   assert.ok(p[key]>=4.5,`${p.theme} ${key}=${p[key]} (${JSON.stringify(p)})`);
+  }
+ }
+});

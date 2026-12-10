@@ -20,6 +20,8 @@ type profileEditSession struct {
 }
 
 var profileEdits = map[string]profileEditSession{}
+var saveProfileSelfPIN = saveJSONFile
+var saveProfileSelfDB = saveProfileDBLocked
 
 // Caller must hold profileMu.
 func clearProfileEditLocked(w http.ResponseWriter, r *http.Request, oldSession string) {
@@ -244,8 +246,10 @@ func handleProfileSelf(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, "Enter a new 4-digit PIN twice.", 400)
 		return
 	}
-	oldRecord, _ := readPINRecord()
+	oldRecord, pinReadErr := readPINRecord()
 	record := oldRecord
+	pinRecordChanged := false
+	guardianPINChanged := false
 	if pinChangeRequested {
 		if !changeOnly && !profileRequiresPIN(p) {
 			http.Error(w, "This profile does not have a PIN configured.", 400)
@@ -278,22 +282,24 @@ func handleProfileSelf(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 		if p.UsesGuardianPIN {
-			if oldRecord == nil {
+			if pinReadErr != nil || oldRecord == nil {
 				http.Error(w, "Guardian PIN is unavailable.", 503)
 				return
 			}
-			copy := *oldRecord
-			record = &copy
+			record = clonePINRecord(oldRecord)
 			if err := setGuardianCredential(record, p.GuardianID, value.NewPIN); err != nil {
 				http.Error(w, err.Error(), 400)
 				return
 			}
+			pinRecordChanged = true
+			guardianPINChanged = true
 		} else if err := setProfilePIN(&p, value.NewPIN); err != nil {
 			http.Error(w, err.Error(), 400)
 			return
 		}
 		p.ForcePINChange = false
 	}
+	oldNickname := p.Nickname
 	if !changeOnly {
 		p.Nickname = strings.TrimSpace(value.Nickname)
 		if !validProfileName(p.Nickname) {
@@ -336,29 +342,51 @@ func handleProfileSelf(w http.ResponseWriter, r *http.Request) {
 				p.Preferences["theme"] = nextTheme
 			}
 		}
+		if p.UsesGuardianPIN {
+			if pinReadErr != nil || oldRecord == nil {
+				if p.Nickname != oldNickname {
+					http.Error(w, "Guardian PIN is unavailable.", 503)
+					return
+				}
+			} else if guardianSlotName(oldRecord, p.GuardianID) != p.Nickname {
+				if !pinRecordChanged {
+					record = clonePINRecord(oldRecord)
+				}
+				setGuardianSlotName(record, p.GuardianID, p.Nickname)
+				pinRecordChanged = true
+			}
+		}
 	}
 	copy := cloneProfileDB(db)
 	copy.Profiles[p.ID] = p
-	if record != oldRecord {
-		if err := saveJSONFile(pinPath(), record, 0600); err != nil {
-			http.Error(w, "Could not save Guardian PIN.", 503)
-			return
-		}
-	}
-	if err := saveProfileDBLocked(copy, false); err != nil {
-		if record != oldRecord {
-			saveJSONFile(pinPath(), oldRecord, 0600)
-		}
+	if err := validateProfileDB(copy); err != nil {
 		http.Error(w, err.Error(), 400)
 		return
 	}
+	if pinRecordChanged {
+		if err := saveProfileSelfPIN(pinPath(), record, 0600); err != nil {
+			if guardianPINChanged {
+				http.Error(w, "Could not save Guardian PIN.", 503)
+			} else {
+				http.Error(w, "Could not update Guardian name.", 503)
+			}
+			return
+		}
+	}
+	if err := saveProfileSelfDB(copy, false); err != nil {
+		if pinRecordChanged {
+			saveJSONFile(pinPath(), oldRecord, 0600)
+		}
+		http.Error(w, err.Error(), 503)
+		return
+	}
 	for token, s := range profileSessions {
-		if value.NewPIN != "" && (s.Profile == p.ID || record != oldRecord && s.Guardian) {
+		if value.NewPIN != "" && (s.Profile == p.ID || guardianPINChanged && s.Guardian) {
 			delete(profileSessions, token)
 		}
 	}
 	for token, edit := range profileEdits {
-		if edit.Profile == p.ID || record != oldRecord {
+		if edit.Profile == p.ID || guardianPINChanged {
 			delete(profileEdits, token)
 		}
 	}
@@ -366,7 +394,7 @@ func handleProfileSelf(w http.ResponseWriter, r *http.Request) {
 	if value.NewPIN != "" {
 		http.SetCookie(w, &http.Cookie{Name: "gameshelf-profile", Value: "", Path: "/", MaxAge: -1, HttpOnly: true, SameSite: http.SameSiteStrictMode, Secure: r.TLS != nil})
 	}
-	if record != oldRecord {
+	if guardianPINChanged {
 		accessMu.Lock()
 		accessSessions = map[string]*pinSession{}
 		accessMu.Unlock()

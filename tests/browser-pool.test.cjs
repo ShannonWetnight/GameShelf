@@ -19,6 +19,23 @@ test('browser startup reports timeout and early exit diagnostics',async()=>{
   await assert.rejects(waitForEndpoint({exitCode:null,signalCode:null},dir,{...options,launchError:()=>Error('Chrome executable missing')}),/Chrome executable missing/);
  }finally{fs.rmSync(dir,{recursive:true,force:true});}
 });
+
+test('browser startup retries a locked endpoint file without hiding unrelated read errors',async t=>{
+ const dir=fs.mkdtempSync(path.join(os.tmpdir(),'gs-pool-startup-'));
+ const file=path.join(dir,'DevToolsActivePort'),read=fs.readFileSync;
+ const locks=['EBUSY','EACCES'];let fatal=false;
+ fs.writeFileSync(file,'12345\n/devtools/browser/unlocked\n');
+ t.mock.method(fs,'readFileSync',function(target,...args){
+  if(target===file){const code=fatal?'EIO':locks.shift();if(code)throw Object.assign(Error(code),{code});}
+  return read.call(this,target,...args);
+ });
+ try{
+  const browser={exitCode:null,signalCode:null};
+  assert.equal(await waitForEndpoint(browser,dir,{timeoutMs:1000,pollMs:1}),'ws://127.0.0.1:12345/devtools/browser/unlocked');
+  fatal=true;
+  await assert.rejects(waitForEndpoint(browser,dir,{timeoutMs:1000,pollMs:1}),{code:'EIO'});
+ }finally{fs.rmSync(dir,{recursive:true,force:true});}
+});
 test('reused Chrome isolates storage between probes and survives a failed probe', {skip:!process.env.GAMESHELF_BROWSER_ENDPOINT},()=>{
  const dir=fs.mkdtempSync(path.join(os.tmpdir(),'gs-pool-isolation-'));
  try{
