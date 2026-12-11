@@ -2,7 +2,7 @@
 :root dialog.gs-settings-dialog:not(.gs-tour-dialog){max-width:calc((100dvw - 24px)/var(--ui-scale));max-height:calc((100dvh - 24px)/var(--ui-scale));min-height:0;overflow-x:hidden;overscroll-behavior:contain;overflow-anchor:none;}
 :root .gs-profile-editor[open],:root .gs-profiles-dialog[open]{display:flex;flex-direction:column;overflow:hidden;}
 .gs-profile-editor>.gs-settings-header,.gs-profile-editor>.gs-export-actions,.gs-profiles-dialog>.gs-settings-header,.gs-profiles-dialog>.gs-settings-help,.gs-profiles-dialog>.gs-settings-option,.gs-profiles-dialog>.gs-profile-toolbar,.gs-profiles-dialog>.gs-export-actions{flex:none;}
-.gs-profile-scroll,#profiles-options{flex:1;min-height:0;overflow-y:auto;overflow-x:hidden;scrollbar-gutter:stable;overscroll-behavior:contain;padding-inline:2px;}
+.gs-profile-scroll,#profiles-options{flex:1;min-height:0;overflow-y:auto;overflow-x:hidden;scrollbar-gutter:stable;overscroll-behavior:contain;padding-inline:6px;}
 :root .gs-profiles-dialog{width:min(780px,calc((100dvw - 24px)/var(--ui-scale)));}
 :root .gs-profile-editor{width:min(680px,calc((100dvw - 24px)/var(--ui-scale)));}
 .gs-settings-dialog fieldset{min-width:0;border:1px solid var(--border-subtle);border-radius:var(--radius-sm);margin:14px 0;padding:12px;}

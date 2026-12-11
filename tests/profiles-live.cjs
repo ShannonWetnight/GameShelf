@@ -26,7 +26,8 @@ const assert=require('node:assert/strict'),{spawn}=require('node:child_process')
   await evaluate("document.querySelector('.gs-favorite-star').click()");await waitFor("gamesCache[0].favorite===true&&document.querySelector('#favorite-order-dialog').open");
   await evaluate("document.querySelector('#favorite-order-keep').click()");await waitFor("!document.querySelector('#favorite-order-dialog').open");
   assert.equal(await evaluate("favoritesFirst"),false,'first favorite changed ordering without consent');
-  await evaluate("document.querySelector('#profile-switcher').click()");await waitFor("document.querySelector('#profile-self-dialog').open&&!document.querySelector('#profile-picker').open");
+  await evaluate("document.querySelector('#profile-switcher').click()");await waitFor("!document.querySelector('#profile-menu').classList.contains('hidden')&&!document.querySelector('#profile-self-dialog').open");
+  await evaluate("document.querySelector('#profile-menu-preferences').click()");await waitFor("document.querySelector('#profile-self-dialog').open&&!document.querySelector('#profile-picker').open");
   assert.equal(await evaluate("document.querySelector('#profile-self-title').textContent"),'Personal Preferences');
   assert.equal(await evaluate("document.querySelector('#profile-self-identity').hidden"),false,'personal preferences identity hidden');
   assert.equal(await evaluate("document.querySelector('#profile-self-pin-section').hidden"),false,'configured PIN section hidden');
@@ -43,7 +44,8 @@ const assert=require('node:assert/strict'),{spawn}=require('node:child_process')
   assert.equal(await evaluate("fetch('/api/profiles').then(r=>r.json()).then(r=>r.active.nickname+'|'+r.active.avatar+'|'+(r.active.preferences?.theme||''))"),'Jamie Personal|builtin:star-pilot|rose');
   assert.equal(await evaluate("document.querySelector('#profile-switcher img')?.src.includes('star-pilot')"),true,'header avatar did not update');
   // Wrong current PIN on PIN change is rejected (401) and preserves drafts.
-  await evaluate("document.querySelector('#profile-switcher').click()");await waitFor("document.querySelector('#profile-self-dialog').open");
+  await evaluate("document.querySelector('#profile-switcher').click()");await waitFor("!document.querySelector('#profile-menu').classList.contains('hidden')");
+  await evaluate("document.querySelector('#profile-menu-preferences').click()");await waitFor("document.querySelector('#profile-self-dialog').open");
   await evaluate("document.querySelector('#profile-self-name').value='Jamie Draft';document.querySelector('#profile-self-current-pin').value='0000';document.querySelector('#profile-self-pin').value='1357';document.querySelector('#profile-self-confirm').value='1357';document.querySelector('#profile-self-save').click()");
   await waitFor("document.querySelector('#notification-banner').classList.contains('gs-notification-error')&&!document.querySelector('#profile-self-save').disabled");
   assert.equal(await evaluate("document.querySelector('#profile-self-dialog').open&&document.querySelector('#profile-self-name').value==='Jamie Draft'"),true,'failed PIN reauth lost personal preferences draft');
@@ -69,12 +71,10 @@ const assert=require('node:assert/strict'),{spawn}=require('node:child_process')
   // Guided Add Profile walkthrough creates a second Guardian profile atomically against the real Go server.
   await evaluate("document.querySelector('#profile-add').click()");
   await waitFor("document.querySelector('#profile-wizard-dialog').open");
-  await evaluate("document.querySelector('#wizard-nickname').value='Sam Second';document.querySelector('#wizard-next').click()");
+  await evaluate("document.querySelector('#wizard-nickname').value='Sam Second';document.querySelector('#wizard-theme').value='cosmos';document.querySelector('#wizard-theme').dispatchEvent(new Event('change'));document.querySelector('#wizard-next').click()");
   await waitFor("!document.querySelector('#wizard-step-1').hidden");
-  await evaluate("document.querySelector('#wizard-theme').value='cosmos';document.querySelector('#wizard-theme').dispatchEvent(new Event('change'));document.querySelector('#wizard-next').click()");
-  await waitFor("!document.querySelector('#wizard-step-2').hidden");
   await evaluate("document.querySelector('#wizard-role-choices input[value=\"administrator\"]').click();document.querySelector('#wizard-next').click()");
-  await waitFor("!document.querySelector('#wizard-step-3').hidden&&!document.querySelector('#wizard-pin-fields').hidden");
+  await waitFor("!document.querySelector('#wizard-step-2').hidden&&!document.querySelector('#wizard-pin-fields').hidden");
   await evaluate("document.querySelector('#wizard-new-pin').value='8642';document.querySelector('#wizard-confirm-pin').value='8642';document.querySelector('#wizard-create').click()");
   await waitFor("!document.querySelector('#profile-wizard-dialog').open&&document.querySelector('#profiles-list').textContent.includes('Sam Second')");
   // Remove Sam Second (guardian-2 -> delete profile); real server revokes Guardian approvals so Profile Manager closes cleanly without stale tiles or error banner, and re-entering with guardian-1 PIN confirms Sam Second is gone.

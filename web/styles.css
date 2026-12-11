@@ -2412,7 +2412,7 @@ body.gs-no-animations dialog::backdrop{transition:none;}
 .gs-family-pin-fields{display:grid;grid-template-columns:1fr 1fr;gap:14px;}.gs-family-rules{max-height:min(44vh,420px);overflow:auto;border:1px solid var(--border-subtle);border-radius:8px;}
 .gs-family-rule,.gs-family-table-head{display:grid;grid-template-columns:minmax(0,1fr) 132px 42px;gap:12px;align-items:center;padding:10px 12px;font-size:.85rem;}.gs-family-rule+.gs-family-rule{border-top:1px solid var(--border-subtle);}.gs-family-rule input{justify-self:center;accent-color:var(--accent);}.gs-family-rule select{height:36px;min-width:0;border:1px solid var(--border-subtle);border-radius:7px;color:var(--text);background:var(--input-background);font:inherit;cursor:pointer;}
 .gs-health-dialog{width:min(740px,calc(100vw - 32px));}.gs-health-sources{display:grid;gap:10px;max-height:43vh;overflow:auto;}.gs-health-source{padding:12px;border:1px solid var(--border-subtle);border-radius:9px;background:var(--input-background);}.gs-health-source-heading{display:flex;align-items:center;justify-content:space-between;gap:12px;}.gs-health-source small{display:block;color:var(--text-muted);line-height:1.7;font-size:.74rem;}.gs-health-location{font-size:.78rem;overflow-wrap:anywhere;color:var(--text-muted);}.gs-health-badge{display:inline-flex;align-items:center;gap:7px;font-size:.78rem;white-space:nowrap;}.gs-health-badge::before{content:'';width:9px;height:9px;border-radius:50%;background:#8c97a7;}.gs-health-badge[data-state="healthy"]::before{background:#66c58a;box-shadow:0 0 6px #66c58a44;}.gs-health-badge[data-state="degraded"]::before{background:#edb748;}.gs-health-badge[data-state="critical"]::before{background:#e66b70;}.gs-health-config{margin-block:18px;}.gs-health-history{max-height:180px;overflow:auto;padding-left:20px;color:var(--text-muted);font-size:.76rem;line-height:1.8;}
-#health-summary,#health-status,#family-status,#pin-status{min-height:1.4em;}#family-rules select:is(:hover,:focus-visible){border-color:var(--accent);outline:0;}
+#health-summary,#health-status,#family-status,#pin-status{min-height:1.4em;}#family-rules select:is(:hover,:focus-visible){border-color:var(--accent);}
 .gs-rain-splash-canvas{position:absolute;inset:auto 0 0;z-index:4;width:100%;height:70px;pointer-events:none;}
 @media(max-width:600px){.gs-family-pin-fields{grid-template-columns:1fr;gap:4px}.gs-family-rule,.gs-family-table-head{grid-template-columns:minmax(0,1fr) 118px 32px;gap:8px;padding:9px;font-size:.76rem}.gs-health-source-heading{align-items:flex-start}.gs-family-dialog .gs-export-actions{flex-wrap:wrap}}
 
@@ -2432,7 +2432,7 @@ body.gs-no-animations dialog::backdrop{transition:none;}
 :root select{appearance:none;padding-right:32px!important;background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 8'%3E%3Cpath d='m2 2 4 4 4-4' fill='none' stroke='%239da9bc' stroke-width='1.6' stroke-linecap='round'/%3E%3C/svg%3E");background-size:12px 8px;background-repeat:no-repeat;background-position:right 12px center;cursor:pointer;}
 :root select.gs-select-open{border-color:var(--accent);border-bottom-left-radius:0;border-bottom-right-radius:0;outline:0;}
 :root select.gs-select-open.gs-select-above{border-radius:0 0 var(--radius-sm) var(--radius-sm);}
-:root select.gs-select-changed{outline:0!important;box-shadow:none!important;border-color:var(--border-subtle);}
+:root select.gs-select-changed:not(:focus-visible){outline:0!important;box-shadow:none!important;border-color:var(--border-subtle);}
 :root .gs-settings-backup button:not(.gs-title-save):not(.gs-danger-action){box-sizing:border-box;min-width:112px;height:40px;padding:0 .8rem;border:1px solid var(--border-subtle);border-radius:var(--radius-sm);background-color:var(--input-background);color:var(--text);font:600 .85rem var(--font-sans);cursor:pointer;}
 :root .gs-settings-backup button:not(.gs-title-save):not(.gs-danger-action):not(:disabled):is(:hover,:focus-visible){color:var(--accent)!important;border-color:var(--accent)!important;background-color:var(--input-background);}
 #game-details-path{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;overflow-wrap:anywhere;min-width:0;max-width:100%;}
@@ -2695,10 +2695,99 @@ body.gs-needs-setup{height:calc(100dvh / var(--ui-scale));min-height:0;overflow:
 
 /* Shared interaction geometry inherits every palette's existing surface tokens. */
 .gs-settings-dialog { scroll-padding-block: 1rem 6rem; }
+#settings-dialog .gs-settings-backup > span,
+#library-manager-dialog .gs-settings-backup > span {
+  align-items: flex-start;
+}
+#settings-dialog strong[data-tooltip],
+#library-manager-dialog strong[data-tooltip] {
+  width: fit-content;
+  max-width: 100%;
+}
+/* Clean, artifact-free themed native checkboxes across all UI scales and palettes. */
+:where(input[type="checkbox"]:not([role="switch"])) {
+  appearance: none;
+  -webkit-appearance: none;
+  display: inline-grid;
+  place-items: center;
+  width: 16px;
+  height: 16px;
+  margin: 0;
+  padding: 0;
+  border: 1.5px solid color-mix(in srgb, var(--text-muted) 72%, var(--border-subtle));
+  border-radius: 4px;
+  background: var(--input-background);
+  box-shadow: none;
+  vertical-align: middle;
+  flex: none;
+  cursor: pointer;
+  transition: background-color 0.14s ease, border-color 0.14s ease;
+}
+:where(input[type="checkbox"]:not([role="switch"]))::before {
+  content: "";
+  width: 100%;
+  height: 100%;
+  transform: scale(0);
+  clip-path: polygon(16% 52%, 38% 74%, 84% 26%, 75% 17%, 38% 57%, 25% 43%);
+  background: var(--bg);
+}
+:root:is([data-theme="light"], [data-theme="cartridge"])
+  :where(input[type="checkbox"]:not([role="switch"]))::before {
+  background: #ffffff;
+}
+:where(input[type="checkbox"]:not([role="switch"])):checked {
+  background: var(--accent);
+  border-color: var(--accent);
+}
+:where(input[type="checkbox"]:not([role="switch"])):checked::before {
+  transform: scale(1);
+}
+:where(input[type="checkbox"]:not([role="switch"])):indeterminate {
+  background: var(--accent);
+  border-color: var(--accent);
+}
+:where(input[type="checkbox"]:not([role="switch"])):indeterminate::before {
+  transform: scale(1);
+  clip-path: inset(42% 18% 42% 18%);
+}
+@media (hover: hover) {
+  :where(input[type="checkbox"]:not([role="switch"])):not(:disabled):hover {
+    border-color: var(--accent);
+  }
+}
+:where(input[type="checkbox"]:not([role="switch"])):disabled {
+  opacity: 0.48;
+  cursor: not-allowed;
+}
+:where(input[type="checkbox"]:not([role="switch"])):focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+@media (forced-colors: active) {
+  :where(input[type="checkbox"]:not([role="switch"])) {
+    appearance: auto;
+    -webkit-appearance: auto;
+  }
+  :where(input[type="checkbox"]:not([role="switch"]))::before {
+    content: none;
+  }
+}
 .gs-settings-dialog :is(button, input, select, textarea):focus-visible,
 .gs-setup-help > summary:focus-visible {
   outline: 2px solid var(--accent);
-  outline-offset: 3px;
+  outline-offset: 2px;
+}
+/* Keep text, select, and textarea focus rings flush inside their border box so scroll/overflow containers never clip them. */
+:is(.gs-settings-dialog, .gs-setup-panel, .gs-library-view)
+  :is(
+    input:not([type="checkbox"]):not([type="radio"]):not([type="range"]):not([type="color"]):not([type="file"]),
+    select,
+    textarea
+  ):focus-visible,
+#family-rules select:focus-visible,
+#expand-list-image:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: -2px;
 }
 .gs-settings-dialog:is(.gs-network-editor, .gs-sources-dialog, .gs-export-dialog)
   > :is(.gs-network-editor-actions, .gs-export-actions) {
@@ -2713,13 +2802,13 @@ body.gs-needs-setup{height:calc(100dvh / var(--ui-scale));min-height:0;overflow:
   .gs-files-panel li { grid-template-columns: minmax(0, 1fr) 44px max-content; }
   .gs-files-panel li a { width: 44px; height: 44px; box-sizing: border-box; opacity: 1; }
   .gs-settings-dialog .gs-icon-button { min-width: 44px; min-height: 44px; }
-  .gs-settings-dialog :is(button, select, input[type="color"]):not(.gs-default-reset),
+  .gs-settings-dialog :is(button, select, input[type="color"]):not(.gs-default-reset):not(.gs-settings-mode > button),
   .gs-settings-dialog .gs-default-reset.is-visible {
     min-width: 44px;
     min-height: 44px;
   }
-  .gs-settings-dialog .gs-settings-mode { height: auto; min-height: 50px; }
-  .gs-settings-dialog .gs-settings-mode button { min-height: 44px; }
+  :root .gs-settings-dialog .gs-settings-mode { width: 142px; height: 30px; min-height: 0; }
+  :root .gs-settings-dialog .gs-settings-mode > button { min-width: 0; min-height: 0; height: 100%; }
   .gs-grid :is(.gs-card-download, .gs-card-cart, .gs-card-info, .gs-favorite-star) {
     min-width: 44px;
     min-height: 44px;

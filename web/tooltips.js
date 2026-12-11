@@ -9,6 +9,7 @@
   document.body.appendChild(bubble);
 
   let anchor = null;
+  let anchorText = '';
   let timer = null;
   let dragging = null;
   let pointerFrame = 0;
@@ -18,15 +19,16 @@
   let nextDescription = 0;
 
   const tooltipSelector = '[title],[data-tooltip],[data-guardian-tooltip]';
-  const helpIcon = '<svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="8"/><path d="M7.5 7.5a2.5 2.5 0 0 1 5 0c0 2-2.5 2-2.5 4M10 14h.01"/></svg>';
 
   function describe(target) {
     const text = target.dataset.guardianTooltip || target.dataset.tooltip || '';
     const controls = target.matches('button,input,select,textarea,a[href],[tabindex]')
       ? [target]
       : target.matches('label')
-        ? [...target.querySelectorAll('input,select,textarea,button')]
-        : [];
+        ? [...target.querySelectorAll('input:not([type="hidden"]),select,textarea,button')]
+        : target.matches('span,strong') && target.closest('label')
+          ? [...target.closest('label').querySelectorAll('input:not([type="hidden"]),select,textarea,button')]
+          : [];
     for (const control of controls) {
       const existing = descriptions.get(control);
       const ids = (control.getAttribute('aria-describedby') || '').split(/\s+/).filter(Boolean);
@@ -55,41 +57,33 @@
     }
   }
 
-  function helpMarkFor(target) {
-    if (!target.dataset.tooltip) return;
-    if (target.matches('#settings-dialog strong[data-tooltip]')) {
-      if (!target.querySelector('.gs-help-mark')) {
-        const mark = document.createElement('span');
-        mark.className = 'gs-help-mark';
-        mark.setAttribute('aria-hidden', 'true');
-        mark.innerHTML = helpIcon;
-        target.append(mark);
+  function scopeCheckboxHelp(target) {
+    if (!target.dataset.tooltip || !target.matches('label')) return target;
+    const checkbox = target.querySelector('input[type="checkbox"]');
+    if (!checkbox || target.closest('#profile-role-choices,.gs-wizard-role-choices')) return target;
+    let text = target.querySelector('strong') || [...target.children].find(n => n.tagName === 'SPAN');
+    if (!text) {
+      text = document.createElement('span');
+      text.className = 'gs-checkbox-text';
+      for (const node of [...target.childNodes]) {
+        if (node.nodeType === 3) text.append(node);
       }
-      return;
+      target.append(text);
     }
-    const label = target.matches('label') ? target : target.closest('label');
-    const checkbox = label?.querySelector('input[type="checkbox"]');
-    if (!checkbox || label.closest('#profile-role-choices')) return;
-    let text = target;
-    if (target === label || target.matches('input,select,textarea')) {
-      text = label.querySelector('strong') || [...label.children].find(n => n.tagName === 'SPAN' && !n.classList.contains('gs-help-mark'));
-      if (!text) {
-        text = document.createElement('span');
-        text.className = 'gs-checkbox-text';
-        for (const node of [...label.childNodes]) {
-          if (node.nodeType === 3) text.append(node);
-        }
-        label.append(text);
-      }
-      const old = [...label.children].find(n => n.classList.contains('gs-help-mark'));
-      if (old) text.append(old);
-    }
-    if (text.querySelector('.gs-help-mark')) return;
-    const mark = document.createElement('span');
-    mark.className = 'gs-help-mark';
-    mark.setAttribute('aria-hidden', 'true');
-    mark.innerHTML = helpIcon;
-    text.append(mark);
+    text.dataset.tooltip = target.dataset.tooltip;
+    delete target.dataset.tooltip;
+    return text;
+  }
+
+  function associatedHelpText(control) {
+    if (!control?.matches?.('button,input,select,textarea')) return '';
+    const row = control.closest('.gs-settings-option,.gs-settings-backup,.gs-theme-option');
+    const rowTip = row?.querySelector('strong[data-tooltip]')?.dataset.tooltip;
+    if (rowTip) return rowTip;
+    const label = control.closest('label');
+    const labelTip = label?.querySelector('[data-tooltip]')?.dataset.tooltip;
+    if (labelTip) return labelTip;
+    return control.dataset.helpTooltip || '';
   }
 
   function syncGuardianTarget(target) {
@@ -103,16 +97,16 @@
       item.dataset.tooltip = title;
       item.removeAttribute('title');
     }
-    helpMarkFor(item);
+    const target = scopeCheckboxHelp(item);
     syncGuardianTarget(item);
-    describe(item);
+    if (target !== item) syncGuardianTarget(target);
+    describe(target);
   }
 
   function migrate(root) {
     if (
       root.nodeType !== 1 ||
       root === bubble ||
-      root.classList.contains('gs-help-mark') ||
       root.id.startsWith('gs-tooltip-description-')
     ) return;
     if (root.matches(tooltipSelector)) migrateItem(root);
@@ -141,7 +135,7 @@
       }
     }
     if (anchor && bubble.matches(':popover-open')) {
-      const nextText = anchor.dataset.guardianTooltip || anchor.dataset.tooltip || '';
+      const nextText = anchor.dataset.guardianTooltip || anchor.dataset.tooltip || associatedHelpText(anchor) || '';
       if (bubble.textContent !== nextText) bubble.textContent = nextText;
     }
   }
@@ -185,6 +179,7 @@
     clearTimeout(timer);
     pendingPointer = null;
     anchor = null;
+    anchorText = '';
     bubble.hidden = true;
     if (bubble.matches(':popover-open')) bubble.hidePopover();
   }
@@ -193,14 +188,17 @@
     return (target.id === 'sort-button' && document.body.classList.contains('gs-sort-open')) || target.matches('select[aria-expanded="true"]');
   }
 
-  function show(target, immediate = false) {
+  function show(target, immediate = false, overrideText = '') {
     if (suppressed(target)) return;
     if (document.body.classList.contains('gs-hide-tooltips') && !target.dataset.guardianTooltip) return;
     anchor = target;
+    anchorText = overrideText;
     clearTimeout(timer);
     timer = setTimeout(() => {
       if (anchor !== target || !target.isConnected || suppressed(target)) return;
-      bubble.textContent = target.dataset.guardianTooltip || target.dataset.tooltip;
+      const text = anchorText || target.dataset.guardianTooltip || target.dataset.tooltip || associatedHelpText(target);
+      if (!text) return;
+      bubble.textContent = text;
       bubble.hidden = false;
       if (!bubble.matches(':popover-open')) bubble.showPopover();
       const scale = typeof uiScale === 'number' ? uiScale : 1;
@@ -259,8 +257,15 @@
     if (!dragging && anchor && !anchor.contains(event.relatedTarget)) hide();
   });
   document.addEventListener('focusin', event => {
-    const target = event.target.closest?.('[data-guardian-tooltip],[data-tooltip]');
-    if (target && (target.dataset.guardianTooltip || target.dataset.tooltip)) show(target);
+    const direct = event.target.closest?.('[data-guardian-tooltip],[data-tooltip]');
+    if (direct && (direct.dataset.guardianTooltip || direct.dataset.tooltip)) {
+      show(direct);
+      return;
+    }
+    if (event.target.matches?.(':focus-visible')) {
+      const help = associatedHelpText(event.target);
+      if (help) show(event.target, false, help);
+    }
   });
   document.addEventListener('focusout', hide);
   document.addEventListener('pointerdown', event => {

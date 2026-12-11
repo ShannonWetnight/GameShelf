@@ -21,16 +21,16 @@ test('sort trigger hint stays hidden for the whole open menu lifetime',()=>{
 });
 
 test('cancelling required Guardian walkthrough leaves family profiles disabled',()=>{
- const r=fullUI(`await GameShelfAccess.openFamily();$('profiles-enabled').click();await pause(120);result.wizardOpen=$('profile-wizard-dialog').open;$('wizard-cancel').click();await pause(250);result.enabled=profileState.enabled;result.checked=$('profiles-enabled').checked;result.disabled=$('family-open-profiles').disabled&&$('family-configure').disabled;`,{withProfiles:true,configured:false,profilesEnabled:false,live:true});
+ const r=fullUI(`await GameShelfAccess.openFamily();$('profiles-enabled').click();await waitForUI(()=>$('profile-wizard-dialog').open,'required Guardian walkthrough');result.wizardOpen=$('profile-wizard-dialog').open;$('wizard-cancel').click();await waitForUI(()=>!$('profile-wizard-dialog').open&&!$('profiles-enabled').disabled,'cancelled Guardian walkthrough');result.enabled=profileState.enabled;result.checked=$('profiles-enabled').checked;result.disabled=$('family-open-profiles').disabled&&$('family-configure').disabled;`,{withProfiles:true,configured:false,profilesEnabled:false,live:true});
  assert.deepEqual(r,{wizardOpen:true,enabled:false,checked:false,disabled:true});
 });
 
 test('family toggle restores saved state after denied configuration and cancellation of Guardian approval',()=>{
  const r=fullUI(`
   accessState.grants.admin=new Date(Date.now()+60000).toISOString();await GameShelfAccess.refresh();GameShelfAccess.enter=async()=>true;GameShelfAccess.fresh=async()=>false;await GameShelfAccess.openFamily();
-  $('profiles-enabled').click();await pause(100);result.cancelled=profileState.enabled&&$('profiles-enabled').checked&&!$('profiles-enabled').disabled;
+  $('profiles-enabled').click();await waitForUI(()=>!$('profiles-enabled').disabled,'restored after cancelled approval');result.cancelled=profileState.enabled&&$('profiles-enabled').checked&&!$('profiles-enabled').disabled;
   GameShelfAccess.fresh=async()=>true;const previous=window.fetch;window.fetch=async(url,options)=>url==='/api/profiles'&&options?.method==='POST'?new Response('Configuration denied',{status:403}):previous(url,options);
-  $('profiles-enabled').click();await pause(100);result.failed=profileState.enabled&&$('profiles-enabled').checked&&!$('profiles-enabled').disabled;result.message=$('notification-text').textContent;
+  $('profiles-enabled').click();await waitForUI(()=>!$('profiles-enabled').disabled&&$('notification-text').textContent.includes('Configuration denied'),'restored after denied configuration');result.failed=profileState.enabled&&$('profiles-enabled').checked&&!$('profiles-enabled').disabled;result.message=$('notification-text').textContent;
  `,{withProfiles:true,configured:true,live:true});
  assert.equal(r.cancelled,true);assert.equal(r.failed,true);assert.match(r.message,/Configuration denied/);
 });
@@ -65,4 +65,91 @@ test('changed dialogs and log dropdown fit every palette on mobile and desktop',
   for(const x of r.checks){assert.equal(x.inside,true,JSON.stringify({width,x}));assert.equal(x.overflow,false,JSON.stringify({width,x}));}
   assert.ok(Math.abs(r.positions[0]-r.positions[1])<12,JSON.stringify({width,positions:r.positions}));
  }
+});
+
+test('signed-in Adult opens Settings on Basic without repeat PIN even when Advanced was last selected, while Guardian actions still prompt',()=>{
+ const r=fullUI(`
+  accessState.personalPIN=true;accessState.sessionPIN=true;
+  await GameShelfAccess.refresh();
+  settingsLevel='advanced';
+  $('build-info').click();
+  await waitForUI(()=>$('settings-dialog').open,'Basic Settings shell');
+  result.opened=$('settings-dialog').open;
+  result.level=settingsLevel;
+  result.promptOnOpen=$('pin-dialog').open;
+  $('show-game-titles').click();await pause();
+  result.promptOnBasicPref=$('pin-dialog').open;
+  $('settings-advanced').click();
+  await waitForUI(()=>$('pin-dialog').open,'Guardian PIN for Advanced');
+  result.advancedPrompt=$('pin-dialog').open;
+  result.advancedRememberDefault=$('pin-remember').checked;
+  result.advancedAria=$('pin-entry').getAttribute('aria-label');
+  $('pin-cancel').click();
+  await waitForUI(()=>!$('pin-dialog').open,'cancelled Advanced prompt');
+  result.stillOpenBasic=$('settings-dialog').open&&settingsLevel==='basic';
+  $('view-logs').click();
+  await waitForUI(()=>$('pin-dialog').open,'Guardian PIN for Logs');
+  result.logsPrompt=$('pin-dialog').open;
+  result.logsRememberDefault=$('pin-remember').checked;
+  $('pin-cancel').click();
+  result.unlocks=requests.filter(x=>x.url==='/api/access/unlock').length;
+ `,{rules:{settings:{mode:'allow'},advanced:{mode:'guardian'},logs:{mode:'guardian'},staticTitles:{mode:'allow'}},live:true});
+ assert.equal(r.opened,true);
+ assert.equal(r.level,'basic');
+ assert.equal(r.promptOnOpen,false);
+ assert.equal(r.promptOnBasicPref,false);
+ assert.equal(r.advancedPrompt,true);
+ assert.equal(r.advancedRememberDefault,false);
+ assert.match(r.advancedAria,/Guardian PIN/);
+ assert.equal(r.stillOpenBasic,true);
+ assert.equal(r.logsPrompt,true);
+ assert.equal(r.logsRememberDefault,false);
+ assert.equal(r.unlocks,0);
+});
+
+test('PIN-authenticated session opens settings:pin shell without repeat PIN, defaults remembrance for personal non-destructive PIN actions, and enforces disable and explicit guardian rules',()=>{
+ const r=fullUI(`
+  accessState.personalPIN=true;accessState.sessionPIN=true;
+  await GameShelfAccess.refresh();
+  settingsLevel='advanced';
+  $('build-info').click();
+  await waitForUI(()=>$('settings-dialog').open,'settings:pin shell');
+  result.pinShellOpen=$('settings-dialog').open&&!$('pin-dialog').open&&settingsLevel==='basic';
+  $('settings-close').click();await waitForUI(()=>!$('settings-dialog').open,'closed settings');
+  document.querySelector('.gs-card-info').click();
+  $('edit-game-cover').click();
+  await waitForUI(()=>$('pin-dialog').open,'personal covers:pin prompt');
+  result.personalRememberVisible=!$('pin-remember-option').hidden;
+  result.personalRememberDefault=$('pin-remember').checked;
+  $('pin-remember').checked=false;
+  $('pin-entry').value='7392';$('pin-form').requestSubmit();
+  await waitForUI(()=>$('cover-editor-dialog').open,'cover editor unlocked one-use');
+  result.userCouldUncheck=Object.keys(accessState.grants).length===0;
+  $('cover-editor-close').click();$('game-details-close').click();
+  await waitForUI(()=>!$('cover-editor-dialog').open&&!$('game-details-dialog').open,'closed cover/details');
+  accessState.policy.rules.settings={mode:'guardian',hidden:false};
+  await GameShelfAccess.refresh();
+  $('build-info').click();
+  await waitForUI(()=>$('pin-dialog').open,'explicit settings:guardian prompt');
+  result.guardianShellPrompt=$('pin-dialog').open&&!$('settings-dialog').open;
+  result.guardianShellRemember=$('pin-remember').checked;
+  $('pin-cancel').click();
+  await waitForUI(()=>!$('pin-dialog').open,'cancelled guardian shell');
+  accessState.policy.rules.settings={mode:'disable',hidden:true};
+  await GameShelfAccess.refresh();
+  result.childHidden=$('build-info').classList.contains('gs-access-hidden');
+  result.childInert=$('build-info').inert===true;
+  result.childEnter=await GameShelfAccess.enter('settings');
+  result.childOpen=$('settings-dialog').open;
+ `,{rules:{settings:{mode:'pin'},advanced:{mode:'guardian'},covers:{mode:'pin'}},live:true});
+ assert.equal(r.pinShellOpen,true);
+ assert.equal(r.personalRememberVisible,true);
+ assert.equal(r.personalRememberDefault,true);
+ assert.equal(r.userCouldUncheck,true);
+ assert.equal(r.guardianShellPrompt,true);
+ assert.equal(r.guardianShellRemember,false);
+ assert.equal(r.childHidden,true);
+ assert.equal(r.childInert,true);
+ assert.equal(r.childEnter,false);
+ assert.equal(r.childOpen,false);
 });

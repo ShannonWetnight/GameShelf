@@ -17,10 +17,10 @@
 
 ## Changes
 
-- Add Profile guides name, photo, theme, role, and PIN choices while retaining drafts across steps and failed saves.
+- Add Profile keeps theme selection beside name generation in a stable three-step walkthrough, with functional photo editing, clickable completed steps, and standard navigation buttons.
 - Profile Manager unifies Guardian creation, promotion, PIN changes, and removal while preserving existing standalone PINs.
 - Family Profiles use direct roles and individual library limits; existing group permissions and access migrate automatically.
-- Clicking the active profile avatar opens brief Personal Preferences (nickname, photo, theme, and current-PIN-verified PIN change when configured) with a separate Switch Profile action.
+- Clicking the active profile avatar opens a compact menu for Personal Preferences, Switch Profile, and Sign Out. Preferences retain nickname, photo, theme, and current-PIN-verified PIN changes.
 - Guardian PIN values may match. Changing a Guardian PIN requires that selected Guardian's current PIN; shared approvals with matching values do not impersonate either Guardian.
 - Custom roles share Access, Category, and Show controls; shared Family Controls and individual content limits still apply.
 - Guardian removal can delete its named linked profile. Removing the last Guardian confirms deactivation, restores home defaults, and preserves libraries and other profiles. Disabling Family Profiles restores shared-shelf access.
@@ -34,7 +34,7 @@
 - Network setup keeps its required boundary confirmation while placing the detailed explanation in an expandable section.
 
 - Setup forms center within the screen; Guardian creation explains its purpose and offers a second PIN after the first, with no premature selector or interrupted profile draft.
-- Joined dropdown outlines, animated expansion carets, shared help icons, tighter checkbox click regions, and compact backup wording improve consistency across themes.
+- Joined dropdown outlines, animated expansion carets, text-only settings help, tighter checkbox click regions, and compact backup wording improve consistency across themes.
 - New encrypted profile exports require an 8-character Backup Passphrase with uppercase, lowercase, a number, and a symbol; live checks and inline Show/Hide assist entry while legacy archives remain restorable.
 - Opening or closing a new profile inherits the current theme without a redundant full-screen redraw.
 
@@ -47,7 +47,10 @@
 
 ## Fixed
 
-- Profile Manager edit and delete controls now keep high contrast over bright, dark, and detailed photos on desktop, clear squircle corner clipping, and provide unobstructed 44x44 footer actions on narrow/touch screens.
+- Profile Manager restores photo-led square tiles and high-contrast edit/delete corner actions across desktop and narrow layouts, removing redundant card frames and bottom footers.
+- Settings keeps its compact Basic/Advanced selector, explanatory help appears only over setting text without question-mark icons, and input focus rings remain inside visible bounds.
+- Themed checkboxes avoid fractional-scale edge artifacts while preserving keyboard focus, mixed selection, and native forced-colors rendering.
+- PIN-authenticated profiles can open a personal PIN-protected Settings shell without a second challenge; saved Advanced views no longer trigger unrelated approval on entry. Separate protected actions and Guardian requirements remain enforced.
 - Active profile photos replace the generic icon cleanly, recover to one fallback on failure, and share calibrated G2 squircle corners (`20%` squircle / `12%` fallback) across all profile surfaces, including the Add Profile tile.
 - Guardian removal uses the correct close icon, and group resets identify the correct operation.
 - Protected browser requests retain their headers and body when retried after PIN approval.
@@ -56,7 +59,7 @@
 - Health history and application logs no longer expose stale exports during reload or after a failed load; dismissed history requests cannot overwrite a newer result. Health recovery clears its error and labels cached status when unavailable.
 - The restore file input stays clipped at narrow widths, with visible keyboard focus on its file picker.
 - Library Health uses a recognizable refresh icon and accepts blank or zero intervals to disable automatic checks.
-- Health dialogs open centered, settings help consistently shows question icons, and Sort hints stay hidden while its menu is open.
+- Health dialogs open centered, settings help retains accessible descriptions, and menu-trigger hints stay hidden while their menus are open.
 - The Game Over section keeps its rounded corner beside the legend.
 
 - Keyboard dropdown selections return focus to their originating control.
