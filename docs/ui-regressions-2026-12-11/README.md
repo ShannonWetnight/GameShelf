@@ -66,7 +66,7 @@ containers with a read-only source mount. No household library was used.
 | Narrator / physical screen reader | Not run | Requires manual verification |
 | PIN authorization boundaries | Passed, automated | Targeted Go tests cover authenticated/unprotected/expired sessions, explicit Guardian and disabled rules, per-action approval and fresh wipe proof |
 | Personal permit isolation | Passed, automated | Cross-profile replay denied; logout revokes the approval session; shelf member receives no session PIN authority |
-| Live server browser path | Passed before upstream merge; final rerun pending | Real Go httptest server with host Node/Chrome; recorded separately from mocked frontend coverage |
+| Live server browser path | Passed on final runtime source `d803f5f` | Real Go httptest server with host Node/Chrome; recorded separately from mocked frontend coverage |
 | System/Randomize theme behavior | No selection-model change | Existing resolver retained; no claim of an additional manual OS-theme sweep |
 | Full release/container/network readiness | Not claimed | This UI pass does not certify publication readiness |
 
@@ -103,6 +103,17 @@ containers with a read-only source mount. No household library was used.
   then passed all 53 tests, including the restored Guardian PIN submenu check.
   This is reported as a full-sweep result plus an affected-suite rerun, not a
   new passing full sweep.
+- The final backend recheck passed on `d803f5f0284eeea9bb9312e7b7ce6728f34ae060`:
+  non-root Linux Go vet and the root Go suite passed (209 top-level passes,
+  no failures; the opt-in browser test and subprocess helper skip when invoked
+  as ordinary top-level tests). The subprocess migration helper passed within
+  its acceptance test. Windows cross-compilation and the separate real-server
+  `TestFamilyProfilesLiveBrowser` passed in 8.96 seconds.
+- Exact commands and logs are under ignored
+  `reports/edge-regressions-20261211/recheck-3ffdb6f/`, including
+  `go-root-d803f5f.log` and `live-profiles-browser-d803f5f.log`. Subsequent changes
+  to this review record do not change the verified runtime source. GitHub
+  checks are reported separately in [PR #164](https://github.com/ShannonWetnight/GameShelf/pull/164).
 
 ## Review decisions and remaining limits
 
