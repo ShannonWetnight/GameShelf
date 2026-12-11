@@ -1767,6 +1767,14 @@ document.addEventListener('DOMContentLoaded', () => {
   settingsButton.addEventListener('click', async () => {
     animateControl(settingsButton);
     if (document.body.classList.contains('gs-needs-setup')) {window.GameShelfSetup?.openOptions();return;}
+    if (window.GameShelfAccess && settingsLevel === 'advanced' && !window.GameShelfAccess.canUse('advanced')) {
+      const settingsLocked = !window.GameShelfAccess.canUse('settings');
+      const advancedMode = window.GameShelfAccess.mode('advanced');
+      if (!settingsLocked || advancedMode === 'disable' || advancedMode !== window.GameShelfAccess.mode('settings')) {
+        settingsLevel = 'basic';
+        applySettingsLevel();
+      }
+    }
     if(window.GameShelfAccess&&!await window.GameShelfAccess.enter('settings'))return;
     if(window.GameShelfAccess&&!window.GameShelfAccess.canUse('advanced')){settingsLevel='basic';applySettingsLevel();}
     openModal(settingsDialog);

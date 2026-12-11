@@ -133,15 +133,17 @@ type profileDatabase struct {
 	Profiles             map[string]familyProfile `json:"profiles"`
 }
 type profileSession struct {
-	Home, Profile string
-	Guardian      bool
-	Epoch         uint64
-	Until         time.Time
+	Home, Profile    string
+	Guardian         bool
+	PINAuthenticated bool
+	Epoch            uint64
+	Until            time.Time
 }
 type profileContext struct {
-	Profile familyProfile
-	Rules   map[string]accessRule
-	Epoch   uint64
+	Profile          familyProfile
+	Rules            map[string]accessRule
+	Epoch            uint64
+	PINAuthenticated bool
 }
 type profileContextKey struct{}
 
@@ -616,7 +618,12 @@ func profileGate(next http.Handler) http.Handler {
 		var view *profileContext
 		if ok {
 			if profile, exists := sessionProfile(db, session); exists {
-				view = &profileContext{profile, mergedProfileRules(db, profile), db.Epoch}
+				view = &profileContext{
+					Profile:          profile,
+					Rules:            mergedProfileRules(db, profile),
+					Epoch:            db.Epoch,
+					PINAuthenticated: session.PINAuthenticated && profileRequiresPIN(profile) && !profile.ForcePINChange,
+				}
 			}
 		}
 		profileMu.Unlock()
@@ -1270,7 +1277,7 @@ func handleProfileLogin(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 	}
-	profileSessions[token] = profileSession{Home: settingsHome, Profile: p.ID, Epoch: db.Epoch, Until: now.Add(8 * time.Hour), Guardian: p.ID == "guardian"}
+	profileSessions[token] = profileSession{Home: settingsHome, Profile: p.ID, Epoch: db.Epoch, Until: now.Add(8 * time.Hour), Guardian: p.ID == "guardian", PINAuthenticated: profileRequiresPIN(p)}
 	http.SetCookie(w, &http.Cookie{Name: "gameshelf-profile", Value: token, Path: "/", HttpOnly: true, SameSite: http.SameSiteStrictMode, Secure: r.TLS != nil})
 	// Switching identities must never carry a Guardian unlock into the next profile.
 	accessMu.Lock()

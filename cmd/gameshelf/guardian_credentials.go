@@ -85,11 +85,14 @@ func guardianConstraint(r *http.Request) string {
 	return ""
 }
 func guardianSessionAllowed(s *pinSession, r *http.Request) bool {
-	if s != nil && strings.HasPrefix(s.GuardianID, "user:") {
+	if s == nil || s.GuardianID == "" {
+		return false
+	}
+	if strings.HasPrefix(s.GuardianID, "user:") {
 		v := profileView(r)
 		return v != nil && s.GuardianID == "user:"+v.Profile.ID
 	}
-	return s != nil && (guardianConstraint(r) == "" || s.GuardianID == guardianConstraint(r))
+	return guardianConstraint(r) == "" || s.GuardianID == guardianConstraint(r)
 }
 
 // A personal PIN can approve a user's Require PIN actions, never Guardian-only

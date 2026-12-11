@@ -100,3 +100,163 @@ test('Settings Basic/Advanced tabs, Playlist badge, Wipe button, and Game Over l
   }
  }
 });
+
+test('Basic/Advanced settings toggle preserves compact 142x30 dimensions across desktop and narrow viewports in every palette',()=>{
+ for(const width of [320,390,1280]){
+  const r=fullUI(`
+   $('build-info').click();$('settings-advanced').click();await pause();
+   const mode=document.querySelector('.gs-settings-mode'),basic=$('settings-basic'),adv=$('settings-advanced');
+   result.palettes=[];
+   for(const theme of ['classic','light','dark','retro','neon','cartridge','cosmos','ion','rose','midnight','lattice','rain','storm','autumn']){
+    document.documentElement.dataset.theme=theme;
+    const mr=mode.getBoundingClientRect(),br=basic.getBoundingClientRect(),ar=adv.getBoundingClientRect();
+    result.palettes.push({theme,w:Math.round(mr.width),h:Math.round(mr.height),bh:Math.round(br.height),ah:Math.round(ar.height),bw:Math.round(br.width)});
+   }
+  `,{width,live:true});
+  for(const p of r.palettes){
+   assert.equal(p.w,142,JSON.stringify({width,p}));
+   assert.equal(p.h,30,JSON.stringify({width,p}));
+   assert.ok(p.bh>=24&&p.bh<=26&&p.ah>=24&&p.ah<=26,JSON.stringify({width,p}));
+  }
+ }
+});
+
+test('settings help hovers only on setting text with zero decorative question marks while keeping accessible descriptions',()=>{
+ const r=fullUI(`
+  $('build-info').click();$('settings-advanced').click();await pause();
+  const hover=async el=>{
+   el.dispatchEvent(new PointerEvent('pointerover',{bubbles:true}));
+   await pause(230);
+   const open=$('app-tooltip').matches(':popover-open'),text=$('app-tooltip').textContent;
+   el.dispatchEvent(new PointerEvent('pointerout',{bubbles:true,relatedTarget:document.body}));
+   await pause(20);
+   return {open,text};
+  };
+  const cbRow=$('dynamic-scale').closest('.gs-settings-option');
+  const cbText=cbRow.querySelector('strong'),cbSpan=cbRow.querySelector('span'),cbInput=$('dynamic-scale');
+  const btnRow=$('open-library-manager').closest('.gs-settings-backup');
+  const btnText=btnRow.querySelector('strong'),btnSpan=btnRow.querySelector('span'),btn=$('open-library-manager');
+  const selRow=$('theme-select').closest('.gs-theme-option');
+  const selText=selRow.querySelector('strong'),sel=$('theme-select');
+  result.helpMarks=document.querySelectorAll('#settings-dialog .gs-help-mark, #library-manager-dialog .gs-help-mark').length;
+  result.hoverCbText=await hover(cbText);
+  result.hoverCbInput=await hover(cbInput);
+  result.hoverCbRow=await hover(cbRow);
+  result.hoverCbSpan=await hover(cbSpan);
+  result.hoverBtnText=await hover(btnText);
+  result.hoverBtn=await hover(btn);
+  result.hoverBtnRow=await hover(btnRow);
+  result.hoverSelText=await hover(selText);
+  result.hoverSel=await hover(sel);
+  result.btnTextTight=btnText.getBoundingClientRect().width<btnRow.getBoundingClientRect().width-btn.getBoundingClientRect().width-10;
+  result.cbDescribedBy=(cbInput.getAttribute('aria-describedby')||'').split(/\\s+/).filter(Boolean).map(id=>$(id)?.textContent||'').join(' ');
+  result.btnDescribedBy=(btn.getAttribute('aria-describedby')||'').split(/\\s+/).filter(Boolean).map(id=>$(id)?.textContent||'').join(' ');
+  result.selDescribedBy=(sel.getAttribute('aria-describedby')||'').split(/\\s+/).filter(Boolean).map(id=>$(id)?.textContent||'').join(' ');
+ `,{live:true});
+ assert.equal(r.helpMarks,0);
+ assert.equal(r.hoverCbText.open,true);assert.match(r.hoverCbText.text,/1080p/);
+ assert.equal(r.hoverCbInput.open,false);assert.equal(r.hoverCbRow.open,false);assert.equal(r.hoverCbSpan.open,false);
+ assert.equal(r.hoverBtnText.open,true);assert.match(r.hoverBtnText.text,/locations, health/);
+ assert.equal(r.hoverBtn.open,false);assert.equal(r.hoverBtnRow.open,false);
+ assert.equal(r.hoverSelText.open,true);assert.match(r.hoverSelText.text,/device/);
+ assert.equal(r.hoverSel.open,false);
+ assert.equal(r.btnTextTight,true);
+ assert.match(r.cbDescribedBy,/1080p/);assert.match(r.btnDescribedBy,/locations, health/);assert.match(r.selDescribedBy,/device/);
+});
+
+test('native checkboxes render cleanly with themed styles and valid focus across scales without affecting switches',()=>{
+ const r=fullUI(`
+  $('build-info').click();$('settings-advanced').click();await pause();
+  const cb=$('stretch-covers'),sw=$('profiles-enabled');
+  result.scales=[];
+  for(const scale of [0.75,1,1.25,1.5]){
+   document.documentElement.style.setProperty('--ui-scale',String(scale));
+   const cs=getComputedStyle(cb);
+   result.scales.push({scale,appearance:cs.appearance,borderPhys:parseFloat(cs.borderTopWidth)*scale,boxShadow:cs.boxShadow,cursor:cs.cursor});
+  }
+  cb.checked=true;cb.dispatchEvent(new Event('change'));
+  result.checkedBg=getComputedStyle(cb).backgroundColor;
+  cb.indeterminate=true;
+  const mixedMark=getComputedStyle(cb,'::before');
+  result.mixed={transform:mixedMark.transform,clipPath:mixedMark.clipPath,background:mixedMark.backgroundColor};
+  cb.indeterminate=false;cb.checked=false;
+  result.uncheckedMark=getComputedStyle(cb,'::before').transform;
+  result.switchRole=sw.getAttribute('role');
+  result.switchAppearance=getComputedStyle(sw).appearance;
+ `,{live:true});
+ for(const s of r.scales){
+  assert.equal(s.appearance,'none',JSON.stringify(s));
+  assert.ok(s.borderPhys>=0.99,JSON.stringify(s));
+  assert.equal(s.boxShadow,'none',JSON.stringify(s));
+  assert.equal(s.cursor,'pointer',JSON.stringify(s));
+ }
+ assert.notEqual(r.checkedBg,'rgba(0, 0, 0, 0)');
+ assert.equal(r.mixed.transform,'matrix(1, 0, 0, 1, 0, 0)');
+ assert.equal(r.mixed.clipPath,'inset(42% 18%)');
+ assert.notEqual(r.mixed.background,'rgba(0, 0, 0, 0)');
+ assert.equal(r.uncheckedMark,'matrix(0, 0, 0, 0, 0, 0)');
+ assert.equal(r.switchRole,'switch');assert.equal(r.switchAppearance,'none');
+});
+
+test('input and select focus indicators stay inside their visible containers across themes and UI scales',()=>{
+ const r=fullUI(`
+  profileState.profiles=[{id:'p1',nickname:'Jamie',roles:['child'],pinRequired:true,hasSavedPIN:true,allLibraries:true,allGames:true}];
+  await GameShelfProfiles.open();
+  await waitForUI(()=>$('profiles-dialog').open,'Profile Manager');
+  document.querySelector('.gs-profile-add').click();
+  await waitForUI(()=>$('profile-wizard-dialog').open,'Add Profile walkthrough');
+  const checkInside=(el,container)=>{
+   el.focus();
+   const er=el.getBoundingClientRect(),cr=container.getBoundingClientRect(),cs=getComputedStyle(el);
+   const ow=parseFloat(cs.outlineWidth)||0,oo=parseFloat(cs.outlineOffset)||0;
+   const protrude=Math.max(0,ow+oo);
+   return {
+    outlineWidth:ow,
+    outlineOffset:oo,
+    clippedLeft:er.left-protrude<cr.left-0.5,
+    clippedRight:er.right+protrude>cr.right+0.5,
+    clippedTop:er.top-protrude<cr.top-0.5,
+    clippedBottom:er.bottom+protrude>cr.bottom+0.5
+   };
+  };
+  const body=document.querySelector('.gs-wizard-body');
+  result.checks=[];
+  for(const scale of [0.75,1.25,1.5]){
+   document.documentElement.style.setProperty('--ui-scale',String(scale));
+   for(const theme of ['classic','light','cartridge','midnight']){
+    document.documentElement.dataset.theme=theme;
+    result.checks.push({field:'wizard-nickname',scale,theme,...checkInside($('wizard-nickname'),body)});
+   }
+  }
+  if($('wizard-theme').closest('[hidden]')){
+   $('wizard-nickname').value='Alex';$('wizard-next').click();
+   await waitForUI(()=>!$('wizard-theme').closest('[hidden]'),'wizard theme step');
+  }
+  for(const scale of [0.75,1.25,1.5]){
+   document.documentElement.style.setProperty('--ui-scale',String(scale));
+   for(const theme of ['classic','light','cartridge','midnight']){
+    document.documentElement.dataset.theme=theme;
+    result.checks.push({field:'wizard-theme',scale,theme,...checkInside($('wizard-theme'),body)});
+   }
+  }
+  $('wizard-cancel').click();
+  await waitForUI(()=>!$('profile-wizard-dialog').open,'closed wizard');
+  $('profiles-list').querySelector('[aria-label="Edit Jamie"]').click();
+  await waitForUI(()=>$('profile-editor-dialog').open,'Edit Jamie dialog');
+  const pinWrap=document.querySelector('.gs-profile-pin-collapse > div');
+  const scrollWrap=$('profile-editor-dialog').querySelector('.gs-profile-scroll');
+  document.documentElement.style.setProperty('--ui-scale','1.25');
+  document.documentElement.dataset.theme='classic';
+  result.checks.push({field:'profile-nickname',scale:1.25,theme:'classic',...checkInside($('profile-nickname'),scrollWrap)});
+  result.checks.push({field:'profile-theme',scale:1.25,theme:'classic',...checkInside($('profile-theme'),scrollWrap)});
+  result.checks.push({field:'profile-new-pin',scale:1.25,theme:'classic',...checkInside($('profile-new-pin'),pinWrap)});
+ `,{withProfiles:true,configured:false,live:true});
+ for(const c of r.checks){
+  assert.ok(c.outlineWidth*c.scale>=0.99,JSON.stringify(c));
+  assert.ok(c.outlineOffset<0&&c.outlineWidth+c.outlineOffset<=0.05,JSON.stringify(c));
+  assert.equal(c.clippedLeft,false,JSON.stringify(c));
+  assert.equal(c.clippedRight,false,JSON.stringify(c));
+  assert.equal(c.clippedTop,false,JSON.stringify(c));
+  assert.equal(c.clippedBottom,false,JSON.stringify(c));
+ }
+});

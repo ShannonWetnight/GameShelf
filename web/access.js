@@ -7,7 +7,7 @@
  const replaying=new WeakSet();const controls=new WeakMap();let scheduled=false;
  const labels=()=>state.actions||{};const managerTools=new Set(['sources','storage','refresh','health','healthView']);
  function rule(action){return state.policy?.rules?.[action]||{mode:'allow',hidden:false};}
- function unlocked(action){return menuLease&&menuLease.gates[action]&&Date.parse(menuLease.expiresAt)>Date.now()||Date.parse(state.grants?.[action]||'')>Date.now()||permit&&permit.actions.includes(action)&&Date.parse(permit.until)>Date.now();}
+ function unlocked(action){return (action==='settings'&&mode(action)==='pin'&&state.configured&&!!state.sessionPIN)||menuLease&&menuLease.gates[action]&&Date.parse(menuLease.expiresAt)>Date.now()||Date.parse(state.grants?.[action]||'')>Date.now()||permit&&permit.actions.includes(action)&&Date.parse(permit.until)>Date.now();}
  function mode(action){if(action==='admin')return state.configured?'guardian':'allow';if(action==='wipe')return rule(action).mode==='disable'?'disable':state.configured?'guardian':'allow';return rule(action).mode||'allow';}
  function settingCategory(action){return state.guardianProfile&&['admin','libraryManager'].includes(action)?'basic':rule(action).level||state.levels?.[action];}
  function actionsFor(action){
@@ -25,7 +25,7 @@
   actions=[...new Set(actions)];if(promptPromise){const prior=await promptPromise;return prior?ask(actions,force):false;}
   const required=force?actions:locked(actions);if(!required.length)return true;
   if(!state.configured){showNotification('An item requiring a PIN has been selected, but no PIN has been set.','error');return false;}
-  pinHandler=null;promptActions=required;$('pin-entry').setAttribute('aria-label',state.personalPIN&&!required.some(a=>mode(a)==='guardian')?'4-digit profile PIN':'4-digit Guardian PIN');const remembrance=state.policy.remember||{enabled:true,minutes:5};$('pin-remember-option').hidden=force||!remembrance.enabled;$('pin-remember').checked=false;$('pin-remember').disabled=!remembrance.enabled;$('pin-remember-label').textContent='Remember me for '+remembrance.minutes+' minute'+(remembrance.minutes===1?'':'s')+'.';$('pin-action-label').textContent=required.map(action=>action==='admin'?'Family Controls':labels()[action]||action).join(', ');$('pin-status').textContent='';$('pin-entry').value='';
+  pinHandler=null;promptActions=required;$('pin-entry').setAttribute('aria-label',state.personalPIN&&!required.some(a=>mode(a)==='guardian')?'4-digit profile PIN':'4-digit Guardian PIN');const remembrance=state.policy.remember||{enabled:true,minutes:5};const defaultRemember=!force&&remembrance.enabled&&!!state.sessionPIN&&!required.some(a=>a==='wipe'||a==='admin'||mode(a)==='guardian');$('pin-remember-option').hidden=force||!remembrance.enabled;$('pin-remember').checked=defaultRemember;$('pin-remember').disabled=!remembrance.enabled;$('pin-remember-label').textContent='Remember me for '+remembrance.minutes+' minute'+(remembrance.minutes===1?'':'s')+'.';$('pin-action-label').textContent=required.map(action=>action==='admin'?'Family Controls':labels()[action]||action).join(', ');$('pin-status').textContent='';$('pin-entry').value='';
   promptPromise=new Promise(resolve=>promptResolve=resolve);openModal($('pin-dialog'));setTimeout(()=>$('pin-entry').focus({preventScroll:true}),100);return promptPromise;
  }
  function isProtectedPath(ctx) {

@@ -2703,10 +2703,99 @@ body.gs-needs-setup{height:calc(100dvh / var(--ui-scale));min-height:0;overflow:
 
 /* Shared interaction geometry inherits every palette's existing surface tokens. */
 .gs-settings-dialog { scroll-padding-block: 1rem 6rem; }
+#settings-dialog .gs-settings-backup > span,
+#library-manager-dialog .gs-settings-backup > span {
+  align-items: flex-start;
+}
+#settings-dialog strong[data-tooltip],
+#library-manager-dialog strong[data-tooltip] {
+  width: fit-content;
+  max-width: 100%;
+}
+/* Clean, artifact-free themed native checkboxes across all UI scales and palettes. */
+:where(input[type="checkbox"]:not([role="switch"])) {
+  appearance: none;
+  -webkit-appearance: none;
+  display: inline-grid;
+  place-items: center;
+  width: 16px;
+  height: 16px;
+  margin: 0;
+  padding: 0;
+  border: 1.5px solid color-mix(in srgb, var(--text-muted) 72%, var(--border-subtle));
+  border-radius: 4px;
+  background: var(--input-background);
+  box-shadow: none;
+  vertical-align: middle;
+  flex: none;
+  cursor: pointer;
+  transition: background-color 0.14s ease, border-color 0.14s ease;
+}
+:where(input[type="checkbox"]:not([role="switch"]))::before {
+  content: "";
+  width: 100%;
+  height: 100%;
+  transform: scale(0);
+  clip-path: polygon(16% 52%, 38% 74%, 84% 26%, 75% 17%, 38% 57%, 25% 43%);
+  background: var(--bg);
+}
+:root:is([data-theme="light"], [data-theme="cartridge"])
+  :where(input[type="checkbox"]:not([role="switch"]))::before {
+  background: #ffffff;
+}
+:where(input[type="checkbox"]:not([role="switch"])):checked {
+  background: var(--accent);
+  border-color: var(--accent);
+}
+:where(input[type="checkbox"]:not([role="switch"])):checked::before {
+  transform: scale(1);
+}
+:where(input[type="checkbox"]:not([role="switch"])):indeterminate {
+  background: var(--accent);
+  border-color: var(--accent);
+}
+:where(input[type="checkbox"]:not([role="switch"])):indeterminate::before {
+  transform: scale(1);
+  clip-path: inset(42% 18% 42% 18%);
+}
+@media (hover: hover) {
+  :where(input[type="checkbox"]:not([role="switch"])):not(:disabled):hover {
+    border-color: var(--accent);
+  }
+}
+:where(input[type="checkbox"]:not([role="switch"])):disabled {
+  opacity: 0.48;
+  cursor: not-allowed;
+}
+:where(input[type="checkbox"]:not([role="switch"])):focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+@media (forced-colors: active) {
+  :where(input[type="checkbox"]:not([role="switch"])) {
+    appearance: auto;
+    -webkit-appearance: auto;
+  }
+  :where(input[type="checkbox"]:not([role="switch"]))::before {
+    content: none;
+  }
+}
 .gs-settings-dialog :is(button, input, select, textarea, .gs-health-indicator):focus-visible,
 .gs-setup-help > summary:focus-visible {
   outline: 2px solid var(--accent);
-  outline-offset: 3px;
+  outline-offset: 2px;
+}
+/* Keep text, select, and textarea focus rings flush inside their border box so scroll/overflow containers never clip them. */
+:is(.gs-settings-dialog, .gs-setup-panel, .gs-library-view)
+  :is(
+    input:not([type="checkbox"]):not([type="radio"]):not([type="range"]):not([type="color"]):not([type="file"]),
+    select,
+    textarea
+  ):focus-visible,
+#family-rules select:focus-visible,
+#expand-list-image:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: -2px;
 }
 .gs-health-indicator:focus-visible { border-radius: 50%; }
 .gs-settings-dialog:is(.gs-network-editor, .gs-sources-dialog, .gs-export-dialog)
@@ -2722,13 +2811,13 @@ body.gs-needs-setup{height:calc(100dvh / var(--ui-scale));min-height:0;overflow:
   .gs-files-panel li { grid-template-columns: minmax(0, 1fr) 44px max-content; }
   .gs-files-panel li a { width: 44px; height: 44px; box-sizing: border-box; opacity: 1; }
   .gs-settings-dialog .gs-icon-button { min-width: 44px; min-height: 44px; }
-  .gs-settings-dialog :is(button, select, input[type="color"]):not(.gs-default-reset),
+  .gs-settings-dialog :is(button, select, input[type="color"]):not(.gs-default-reset):not(.gs-settings-mode > button),
   .gs-settings-dialog .gs-default-reset.is-visible {
     min-width: 44px;
     min-height: 44px;
   }
-  .gs-settings-dialog .gs-settings-mode { height: auto; min-height: 50px; }
-  .gs-settings-dialog .gs-settings-mode button { min-height: 44px; }
+  :root .gs-settings-dialog .gs-settings-mode { width: 142px; height: 30px; min-height: 0; }
+  :root .gs-settings-dialog .gs-settings-mode > button { min-width: 0; min-height: 0; height: 100%; }
   .gs-grid :is(.gs-card-download, .gs-card-cart, .gs-card-info, .gs-favorite-star) {
     min-width: 44px;
     min-height: 44px;

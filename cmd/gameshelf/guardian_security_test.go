@@ -1,6 +1,7 @@
 package main
 
 import (
+	"context"
 	"encoding/json"
 	"errors"
 	"net/http"
@@ -8,6 +9,7 @@ import (
 	"reflect"
 	"strings"
 	"testing"
+	"time"
 )
 
 func TestGuardiansMaySharePINWithoutLosingIdentity(t *testing.T) {
@@ -1092,5 +1094,312 @@ func TestLinkGuardianStrictDecoderContract(t *testing.T) {
 	profileMu.Unlock()
 	if !linked.UsesGuardianPIN || linked.GuardianID != "guardian-1" || linked.Nickname != "Alex Guardian" || !linked.Hidden || !linked.TourPending || linked.Preferences["theme"] != "cosmos" {
 		t.Fatalf("allowlisted linkGuardian did not persist expected fields: %+v", linked)
+	}
+}
+
+func TestPersonalPINPermitRevokedOnProfileLogout(t *testing.T) {
+	setupFreshServer(t)
+	profileAttempts = map[string]pinBudget{}
+	accessBudgets = map[string]pinBudget{}
+	alice := createProfileForTest(t, "Alice", []string{"adult"})
+	bob := createProfileForTest(t, "Bob", []string{"adult"})
+	familyCreate(t, map[string]accessRule{"theme": {Mode: "pin"}})
+	enableProfilesForTest(t)
+	login := func(id string) *http.Cookie {
+		t.Helper()
+		w := familyCall(t, handleProfileLogin, "POST", "/api/profiles/login", map[string]string{"id": id, "pin": "2468"}, nil)
+		if w.Code != 200 {
+			t.Fatalf("login: %d %s", w.Code, w.Body.String())
+		}
+		return cookieNamed(t, w, "gameshelf-profile")
+	}
+	pcAlice, pcBob := login(alice.ID), login(bob.ID)
+	accessHandler := profileGate(http.HandlerFunc(handleAccess))
+	w := profileTestCall(t, accessHandler, "GET", "/api/access", nil, []*http.Cookie{pcAlice}, nil)
+	fc := cookieNamed(t, w, "gameshelf-family")
+	unlock := profileTestCall(t, profileGate(http.HandlerFunc(handleAccessUnlock)), "POST", "/api/access/unlock", map[string]any{"pin": "2468", "actions": []string{"theme"}, "remember": false}, []*http.Cookie{pcAlice, fc}, nil)
+	var permit struct{ Token string }
+	if unlock.Code != 200 || json.Unmarshal(unlock.Body.Bytes(), &permit) != nil || permit.Token == "" {
+		t.Fatalf("personal PIN permit: %d %s", unlock.Code, unlock.Body.String())
+	}
+	saveHandler := profileGate(http.HandlerFunc(handleProfileSelf))
+	save := func(pc *http.Cookie) int {
+		return profileTestCall(t, saveHandler, "PUT", "/api/profiles/self", map[string]any{"nickname": "Replay", "preferences": map[string]string{"theme": "rose"}}, []*http.Cookie{pc, fc}, map[string]string{"X-GameShelf-PIN": permit.Token}).Code
+	}
+	if code := save(pcBob); code != 423 {
+		t.Fatalf("cross-profile personal permit replay: got %d want 423", code)
+	}
+	// Confirm the denied replay did not consume Alice's otherwise valid permit.
+	accessMu.Lock()
+	session := accessSessions[fc.Value]
+	valid := session != nil && session.GuardianID == "user:"+alice.ID
+	if valid {
+		_, valid = session.Permits[permit.Token]
+	}
+	accessMu.Unlock()
+	if !valid {
+		t.Fatal("personal permit was missing before logout")
+	}
+	logout := profileTestCall(t, http.HandlerFunc(handleProfileLogout), "POST", "/api/profiles/logout", nil, []*http.Cookie{pcAlice, fc}, nil)
+	if logout.Code != 204 {
+		t.Fatalf("logout: %d %s", logout.Code, logout.Body.String())
+	}
+	accessMu.Lock()
+	_, retained := accessSessions[fc.Value]
+	accessMu.Unlock()
+	if retained {
+		t.Fatal("logout retained the personal PIN approval session")
+	}
+	if code := save(pcAlice); code != 401 {
+		t.Fatalf("logged-out profile replay: got %d want 401", code)
+	}
+	if code := save(pcBob); code != 423 {
+		t.Fatalf("revoked personal permit replay by active profile: got %d want 423", code)
+	}
+}
+
+func TestSignedInSettingsShellAndSessionPINBoundaries(t *testing.T) {
+	setupFreshServer(t)
+	profileAttempts = map[string]pinBudget{}
+	accessBudgets = map[string]pinBudget{}
+
+	// Create Adult (PIN), Child (PIN), Unprotected (no PIN, settings: pin), and Guardian (guardian-1).
+	adult := createProfileForTest(t, "Alex Adult", []string{"adult"})
+	child := createProfileForTest(t, "Casey Child", []string{"child"})
+	unprotectedRoleRules := defaultProfileDB().Roles["adult"].Rules
+	unprotectedRoleRules["settings"] = accessRule{Mode: "pin"}
+	if w := familyCall(t, handleProfiles, "POST", "/api/profiles", map[string]any{
+		"operation": "role",
+		"role":      familyRole{ID: "r-open-pin", Name: "Open PIN Settings", Template: "adult", Rules: unprotectedRoleRules},
+	}, nil); w.Code != 200 {
+		t.Fatalf("create role: %d %s", w.Code, w.Body.String())
+	}
+	pinOff := false
+	if w := familyCall(t, handleProfiles, "POST", "/api/profiles", map[string]any{
+		"operation":        "profile",
+		"acknowledgeAdmin": true,
+		"profile": familyProfile{
+			Nickname:         "Open Shelf",
+			Roles:            []string{"r-open-pin"},
+			PINRequired:      &pinOff,
+			UnprotectedAdmin: true,
+			AllLibraries:     true,
+			AllGames:         true,
+		},
+	}, nil); w.Code != 200 {
+		t.Fatalf("create unprotected profile: %d %s", w.Code, w.Body.String())
+	}
+	fc := familyCreate(t, map[string]accessRule{
+		"settings": {Mode: "pin"},
+		"covers":   {Mode: "pin"},
+	})
+	familyUnlock(t, "7392", []string{"admin"}, fc)
+	if w := familyCall(t, handleProfiles, "POST", "/api/profiles", map[string]any{
+		"operation": "linkGuardian",
+		"profile":   familyProfile{Nickname: "Pat Guardian", Roles: []string{"administrator"}, UsesGuardianPIN: true, GuardianID: "guardian-1", AllLibraries: true, AllGames: true},
+	}, fc); w.Code != 200 {
+		t.Fatalf("link guardian: %d %s", w.Code, w.Body.String())
+	}
+	enableProfilesForTest(t)
+
+	profileMu.Lock()
+	db, _ := readProfileDBLocked()
+	var openProfile, pat familyProfile
+	for _, p := range db.Profiles {
+		switch p.Nickname {
+		case "Open Shelf":
+			openProfile = p
+		case "Pat Guardian":
+			pat = p
+		}
+	}
+	profileMu.Unlock()
+
+	accessHandler := profileGate(http.HandlerFunc(handleAccess))
+	enterHandler := profileGate(http.HandlerFunc(handleAccessEnter))
+	settingsEventHandler := profileGate(accessGate(http.HandlerFunc(handleSettingsEvent)))
+	logsHandler := profileGate(accessGate(http.HandlerFunc(handleLogs)))
+	healthHandler := profileGate(accessGate(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) { w.WriteHeader(204) })))
+	profilesHandler := profileGate(http.HandlerFunc(handleProfiles))
+	unlockHandler := profileGate(http.HandlerFunc(handleAccessUnlock))
+	wipeHandler := profileGate(accessGate(http.HandlerFunc(handleResetServerSettings)))
+
+	login := func(id, pin string, extra ...*http.Cookie) *http.Cookie {
+		t.Helper()
+		profileAttempts = map[string]pinBudget{}
+		w := profileTestCall(t, http.HandlerFunc(handleProfileLogin), "POST", "/api/profiles/login", map[string]string{"id": id, "pin": pin}, extra, nil)
+		if w.Code != 200 {
+			t.Fatalf("login %s failed: %d %s", id, w.Code, w.Body.String())
+		}
+		return cookieNamed(t, w, "gameshelf-profile")
+	}
+
+	// 1) Signed-in PIN-authenticated Adult opens Basic Settings without repeat PIN,
+	//    while Guardian-only actions and per-action 'pin' actions remain enforced.
+	pcAdult := login(adult.ID, "2468")
+	accessResp := profileTestCall(t, accessHandler, "GET", "/api/access", nil, []*http.Cookie{pcAdult}, nil)
+	if accessResp.Code != 200 {
+		t.Fatalf("GET /api/access adult: %d", accessResp.Code)
+	}
+	fcAdult := cookieNamed(t, accessResp, "gameshelf-family")
+	var accessState struct {
+		PersonalPIN bool `json:"personalPIN"`
+		SessionPIN  bool `json:"sessionPIN"`
+	}
+	if err := json.Unmarshal(accessResp.Body.Bytes(), &accessState); err != nil || !accessState.PersonalPIN || !accessState.SessionPIN {
+		t.Fatalf("expected sessionPIN=true for PIN-authenticated adult, got %s", accessResp.Body.String())
+	}
+	memberAccess := http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		accessHandler.ServeHTTP(w, r.WithContext(context.WithValue(r.Context(), memberContextKey{}, true)))
+	})
+	memberResp := profileTestCall(t, memberAccess, "GET", "/api/access", nil, []*http.Cookie{pcAdult, fcAdult}, nil)
+	if memberResp.Code != 200 || json.Unmarshal(memberResp.Body.Bytes(), &accessState) != nil || accessState.SessionPIN {
+		t.Fatalf("shelf member acquired profile PIN authority: %d %s", memberResp.Code, memberResp.Body.String())
+	}
+	entered := profileTestCall(t, enterHandler, "POST", "/api/access/enter", map[string]string{"action": "settings", "level": "basic"}, []*http.Cookie{pcAdult, fcAdult}, nil)
+	if entered.Code != 200 {
+		t.Fatalf("signed-in adult settings shell denied: %d %s", entered.Code, entered.Body.String())
+	}
+	var adultLease struct{ Lease string }
+	json.Unmarshal(entered.Body.Bytes(), &adultLease)
+	if w := profileTestCall(t, settingsEventHandler, "POST", "/api/settings-events", map[string]string{"show-game-titles": "true"}, []*http.Cookie{pcAdult, fcAdult}, map[string]string{"X-GameShelf-Menu": adultLease.Lease}); w.Code != 204 {
+		t.Fatalf("signed-in adult basic preference failed: %d %s", w.Code, w.Body.String())
+	}
+	// Requesting level: advanced or Guardian-only routes still requires Guardian PIN (423), and personal PIN is rejected (401).
+	if w := profileTestCall(t, enterHandler, "POST", "/api/access/enter", map[string]string{"action": "settings", "level": "advanced"}, []*http.Cookie{pcAdult, fcAdult}, nil); w.Code != 423 || !strings.Contains(w.Body.String(), `"advanced"`) || strings.Contains(w.Body.String(), `"settings"`) {
+		t.Fatalf("adult advanced settings entry: got %d %s", w.Code, w.Body.String())
+	}
+	if w := profileTestCall(t, logsHandler, "GET", "/api/logs", nil, []*http.Cookie{pcAdult, fcAdult}, map[string]string{"X-GameShelf-Menu": adultLease.Lease}); w.Code != 423 || !strings.Contains(w.Body.String(), `"logs"`) {
+		t.Fatalf("adult logs bypassed guardian gate: got %d %s", w.Code, w.Body.String())
+	}
+	if w := profileTestCall(t, healthHandler, "GET", "/api/health", nil, []*http.Cookie{pcAdult, fcAdult}, map[string]string{"X-GameShelf-Menu": adultLease.Lease}); w.Code != 423 {
+		t.Fatalf("adult health bypassed guardian gate: got %d %s", w.Code, w.Body.String())
+	}
+	if w := profileTestCall(t, profilesHandler, "GET", "/api/profiles?manage=1", nil, []*http.Cookie{pcAdult, fcAdult}, map[string]string{"X-GameShelf-Menu": adultLease.Lease}); w.Code != 423 {
+		t.Fatalf("adult admin bypassed guardian gate: got %d %s", w.Code, w.Body.String())
+	}
+	accessBudgets = map[string]pinBudget{}
+	if w := profileTestCall(t, unlockHandler, "POST", "/api/access/unlock", map[string]any{"pin": "2468", "actions": []string{"advanced"}, "remember": false}, []*http.Cookie{pcAdult, fcAdult}, nil); w.Code != 401 {
+		t.Fatalf("adult personal PIN unlocked guardian advanced tab: got %d %s", w.Code, w.Body.String())
+	}
+	// The profile session must not satisfy a separate per-action PIN rule.
+	record, _ := readPINRecord()
+	record.Rules["theme"] = accessRule{Mode: "pin"}
+	if err := saveJSONFile(pinPath(), record, 0600); err != nil {
+		t.Fatal(err)
+	}
+	if w := profileTestCall(t, settingsEventHandler, "POST", "/api/settings-events", map[string]string{"theme": "dark"}, []*http.Cookie{pcAdult, fcAdult}, map[string]string{"X-GameShelf-Menu": adultLease.Lease}); w.Code != 423 || !strings.Contains(w.Body.String(), `"theme"`) || strings.Contains(w.Body.String(), `"settings"`) {
+		t.Fatalf("per-action theme:pin was bypassed by profile session: got %d %s", w.Code, w.Body.String())
+	}
+
+	// 2) Signed-in Guardian: opens settings:pin shell without repeat PIN, but NEVER bypasses admin or explicit settings:guardian.
+	pcGuard := login(pat.ID, "7392")
+	guardAccess := profileTestCall(t, accessHandler, "GET", "/api/access", nil, []*http.Cookie{pcGuard}, nil)
+	fcGuard := cookieNamed(t, guardAccess, "gameshelf-family")
+	if !strings.Contains(guardAccess.Body.String(), `"sessionPIN":true`) {
+		t.Fatalf("guardian sessionPIN missing: %s", guardAccess.Body.String())
+	}
+	if w := profileTestCall(t, enterHandler, "POST", "/api/access/enter", map[string]string{"action": "settings", "level": "basic"}, []*http.Cookie{pcGuard, fcGuard}, nil); w.Code != 200 {
+		t.Fatalf("signed-in guardian settings:pin shell failed: %d %s", w.Code, w.Body.String())
+	}
+	if w := profileTestCall(t, profilesHandler, "GET", "/api/profiles?manage=1", nil, []*http.Cookie{pcGuard, fcGuard}, nil); w.Code != 423 {
+		t.Fatalf("signed-in guardian bypassed admin Guardian PIN: got %d", w.Code)
+	}
+	// Explicit settings: guardian must STILL prompt even for signed-in Guardian and Adult.
+	record, _ = readPINRecord()
+	record.Rules["settings"] = accessRule{Mode: "guardian"}
+	if err := saveJSONFile(pinPath(), record, 0600); err != nil {
+		t.Fatal(err)
+	}
+	if w := profileTestCall(t, enterHandler, "POST", "/api/access/enter", map[string]string{"action": "settings", "level": "basic"}, []*http.Cookie{pcGuard, fcGuard}, nil); w.Code != 423 {
+		t.Fatalf("explicit settings:guardian bypassed by signed-in guardian: got %d %s", w.Code, w.Body.String())
+	}
+	if w := profileTestCall(t, enterHandler, "POST", "/api/access/enter", map[string]string{"action": "settings", "level": "basic"}, []*http.Cookie{pcAdult, fcAdult}, nil); w.Code != 423 {
+		t.Fatalf("explicit settings:guardian bypassed by signed-in adult: got %d %s", w.Code, w.Body.String())
+	}
+	record.Rules["settings"] = accessRule{Mode: "pin"}
+	if err := saveJSONFile(pinPath(), record, 0600); err != nil {
+		t.Fatal(err)
+	}
+
+	// 3) Child profile (settings: disable) and wrong/switched profile isolation.
+	pcChild := login(child.ID, "2468", pcAdult, fcAdult)
+	if w := profileTestCall(t, enterHandler, "POST", "/api/access/enter", map[string]string{"action": "settings", "level": "basic"}, []*http.Cookie{pcChild, fcAdult}, nil); w.Code != 403 {
+		t.Fatalf("child settings:disable bypassed: got %d %s", w.Code, w.Body.String())
+	}
+	if w := profileTestCall(t, settingsEventHandler, "POST", "/api/settings-events", map[string]string{"show-game-titles": "true"}, []*http.Cookie{pcChild, fcAdult}, nil); w.Code != 403 {
+		t.Fatalf("child settings-events bypassed disable: got %d %s", w.Code, w.Body.String())
+	}
+
+	// 4) Unprotected profile (pinRequired: false) has no PIN proof and cannot satisfy settings:pin.
+	pcOpen := login(openProfile.ID, "")
+	openAccess := profileTestCall(t, accessHandler, "GET", "/api/access", nil, []*http.Cookie{pcOpen}, nil)
+	if !strings.Contains(openAccess.Body.String(), `"sessionPIN":false`) {
+		t.Fatalf("unprotected profile advertised sessionPIN=true: %s", openAccess.Body.String())
+	}
+	if w := profileTestCall(t, enterHandler, "POST", "/api/access/enter", map[string]string{"action": "settings", "level": "basic"}, []*http.Cookie{pcOpen}, nil); w.Code != 423 {
+		t.Fatalf("unprotected profile bypassed settings:pin: got %d %s", w.Code, w.Body.String())
+	}
+
+	// 5) Stale / expired / logged-out profile sessions are rejected with 401 profile_required.
+	pcExpiring := login(adult.ID, "2468")
+	profileMu.Lock()
+	s := profileSessions[pcExpiring.Value]
+	s.Until = time.Now().Add(-time.Second)
+	profileSessions[pcExpiring.Value] = s
+	profileMu.Unlock()
+	if w := profileTestCall(t, enterHandler, "POST", "/api/access/enter", map[string]string{"action": "settings", "level": "basic"}, []*http.Cookie{pcExpiring}, nil); w.Code != 401 || !strings.Contains(w.Body.String(), "profile_required") {
+		t.Fatalf("expired profile session entered settings: got %d %s", w.Code, w.Body.String())
+	}
+	if w := profileTestCall(t, settingsEventHandler, "POST", "/api/settings-events", map[string]string{"show-game-titles": "true"}, []*http.Cookie{pcExpiring}, nil); w.Code != 401 {
+		t.Fatalf("expired profile session saved preference: got %d %s", w.Code, w.Body.String())
+	}
+	pcLoggedOut := login(adult.ID, "2468")
+	if w := familyCall(t, handleProfileLogout, "POST", "/api/profiles/logout", nil, pcLoggedOut); w.Code != 204 {
+		t.Fatalf("logout failed: %d", w.Code)
+	}
+	if w := profileTestCall(t, enterHandler, "POST", "/api/access/enter", map[string]string{"action": "settings", "level": "basic"}, []*http.Cookie{pcLoggedOut}, nil); w.Code != 401 {
+		t.Fatalf("logged-out profile session entered settings: got %d %s", w.Code, w.Body.String())
+	}
+	// Guardian admin entry still works without an active profile session (picker Guardian button).
+	accessBudgets = map[string]pinBudget{}
+	fcPicker := cookieNamed(t, familyCall(t, handleAccess, "GET", "/api/access", nil, nil), "gameshelf-family")
+	familyUnlock(t, "7392", []string{"admin"}, fcPicker)
+	if w := profileTestCall(t, enterHandler, "POST", "/api/access/enter", map[string]string{"action": "admin"}, []*http.Cookie{fcPicker}, nil); w.Code != 200 {
+		t.Fatalf("picker admin entry blocked when profiles enabled: got %d %s", w.Code, w.Body.String())
+	}
+
+	// 6) Fresh one-use Wipe proof remains strictly enforced even for signed-in Guardian with remembered grants.
+	pcGuard2 := login(pat.ID, "7392")
+	fcGuard2 := cookieNamed(t, profileTestCall(t, accessHandler, "GET", "/api/access", nil, []*http.Cookie{pcGuard2}, nil), "gameshelf-family")
+	accessBudgets = map[string]pinBudget{}
+	if w := profileTestCall(t, unlockHandler, "POST", "/api/access/unlock", map[string]any{"pin": "7392", "actions": []string{"admin", "settings", "advanced"}, "remember": true}, []*http.Cookie{pcGuard2, fcGuard2}, nil); w.Code != 200 {
+		t.Fatalf("guardian unlock failed: %d %s", w.Code, w.Body.String())
+	}
+	if w := profileTestCall(t, enterHandler, "POST", "/api/access/enter", map[string]string{"action": "wipe"}, []*http.Cookie{pcGuard2, fcGuard2}, nil); w.Code != 423 {
+		t.Fatalf("wipe bypassed fresh one-use proof: got %d %s", w.Code, w.Body.String())
+	}
+	if w := profileTestCall(t, wipeHandler, "POST", "/api/server-settings/reset", map[string]any{"confirm": "Game Over", "acknowledgeBackup": true}, []*http.Cookie{pcGuard2, fcGuard2}, nil); w.Code != 423 {
+		t.Fatalf("direct wipe bypassed fresh one-use proof: got %d %s", w.Code, w.Body.String())
+	}
+	policy, _, _ := currentAccessPolicy()
+	wipeActions := accessDependencies(policy, resetAccessActions(), true)
+	accessBudgets = map[string]pinBudget{}
+	wipeUnlock := profileTestCall(t, unlockHandler, "POST", "/api/access/unlock", map[string]any{"pin": "7392", "actions": wipeActions, "remember": true}, []*http.Cookie{pcGuard2, fcGuard2}, nil)
+	if wipeUnlock.Code != 200 {
+		t.Fatalf("wipe unlock failed: %d %s", wipeUnlock.Code, wipeUnlock.Body.String())
+	}
+	var wipePermit struct {
+		Token      string `json:"token"`
+		Remembered bool   `json:"remembered"`
+	}
+	if err := json.Unmarshal(wipeUnlock.Body.Bytes(), &wipePermit); err != nil || wipePermit.Remembered || wipePermit.Token == "" {
+		t.Fatalf("wipe unlock must remain non-remembered one-use token: %s", wipeUnlock.Body.String())
+	}
+	if w := profileTestCall(t, enterHandler, "POST", "/api/access/enter", map[string]string{"action": "wipe"}, []*http.Cookie{pcGuard2, fcGuard2}, map[string]string{"X-GameShelf-PIN": wipePermit.Token}); w.Code != 200 {
+		t.Fatalf("fresh one-use wipe entry failed: %d %s", w.Code, w.Body.String())
+	}
+	if w := profileTestCall(t, enterHandler, "POST", "/api/access/enter", map[string]string{"action": "wipe"}, []*http.Cookie{pcGuard2, fcGuard2}, map[string]string{"X-GameShelf-PIN": wipePermit.Token}); w.Code != 423 {
+		t.Fatalf("replayed one-use wipe permit accepted: got %d", w.Code)
 	}
 }

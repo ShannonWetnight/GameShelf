@@ -359,6 +359,22 @@ func writeAccessError(w http.ResponseWriter, status int, code string, actions []
 	w.WriteHeader(status)
 	json.NewEncoder(w).Encode(map[string]any{"code": code, "actions": actions, "message": message})
 }
+func profileSessionHasPIN(r *http.Request) bool {
+	if isShelfMember(r) {
+		return false
+	}
+	view := profileView(r)
+	return view != nil && view.PINAuthenticated && profileRequiresPIN(view.Profile) && !view.Profile.ForcePINChange
+}
+
+// A valid PIN-authenticated profile session already proved the active user's
+// PIN at sign-in, so opening the Settings shell ("settings") does not repeat
+// a personal "pin" prompt. Never satisfies explicit "guardian" rules, "disable",
+// "admin", "wipe", unprotected profiles, or per-action "pin" rules.
+func profileSessionAuthorizes(r *http.Request, action, mode string) bool {
+	return action == "settings" && mode == "pin" && profileSessionHasPIN(r)
+}
+
 func checkAccess(w http.ResponseWriter, r *http.Request, actions []string) bool {
 	policy, hasPIN, err := currentAccessPolicy()
 	if err != nil {
@@ -391,7 +407,7 @@ func checkAccess(w http.ResponseWriter, r *http.Request, actions []string) bool 
 			writeAccessError(w, 403, "action_disabled", []string{action}, accessActions[action]+" has been disabled by a GameShelf Guardian.")
 			return false
 		}
-		if (mode == "pin" || mode == "guardian") && !withoutPINWipe && !wipeApproved && !hasPINGrant(r, action) {
+		if (mode == "pin" || mode == "guardian") && !withoutPINWipe && !wipeApproved && !hasPINGrant(r, action) && !(hasPIN && profileSessionAuthorizes(r, action, mode)) {
 			required = append(required, action)
 		}
 	}
@@ -776,7 +792,7 @@ func handleAccess(w http.ResponseWriter, r *http.Request) {
 				groups[action] = accessGroup(action)
 			}
 			return groups
-		}(), "grants": grants, "personalPIN": profileView(r) != nil && profileRequiresPIN(profileView(r).Profile)})
+		}(), "grants": grants, "personalPIN": profileView(r) != nil && profileRequiresPIN(profileView(r).Profile), "sessionPIN": configured && profileSessionHasPIN(r)})
 		return
 	}
 	if r.Method != "PUT" && r.Method != "DELETE" {
@@ -1023,6 +1039,20 @@ func handleAccessEnter(w http.ResponseWriter, r *http.Request) {
 	if _, known := accessActions[value.Action]; !known {
 		http.Error(w, "unknown menu", 400)
 		return
+	}
+	if value.Action != "admin" && profileView(r) == nil && !guardianMenu(r) {
+		profileMu.Lock()
+		db, profileErr := readProfileDBLocked()
+		profilesEnabled := profileErr == nil && db.Enabled && !setupRequired.Load()
+		profileMu.Unlock()
+		if profileErr != nil {
+			http.Error(w, "Family profiles unavailable. Ask a Guardian to check saved data.", 503)
+			return
+		}
+		if profilesEnabled {
+			writeAccessError(w, 401, "profile_required", nil, "Choose your family profile.")
+			return
+		}
 	}
 	actions := []string{value.Action}
 	if value.Action == "wipe" {

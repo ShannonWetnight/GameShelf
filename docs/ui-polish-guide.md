@@ -249,6 +249,11 @@ outline when the native input receives keyboard focus.
 Associate labels, help, validation, and current values with their inputs. Align
 range controls and outputs consistently. Changing a display preference should
 not silently change a server permission or discard another field's draft.
+Keep text, select, and textarea focus indicators flush inside their border box
+(`outline-offset: -2px`) so scroll and overflow containers never clip focus
+rings across themes or UI scales. Preserve the compact Settings Basic/Advanced
+toggle dimensions (`142×30`) across desktop and narrow/coarse-pointer layouts
+instead of ballooning it under general touch-button minimums.
 
 ### Custom selects
 
@@ -265,8 +270,12 @@ through the owning control's accessible description, even when button hints are
 disabled. Retain hidden settings descriptions instead of deleting their meaning.
 Preserve preexisting description IDs when adding or removing a hint.
 
-Settings labels with explanatory hover help also display the shared question
-mark. Suppress a menu trigger's hint while its menu is open; dropdown option
+Explanatory settings help appears on hover over the setting **text** only,
+never on the checkbox, button, select, or empty row space. Do not render
+decorative question-mark icons (`.gs-help-mark`) on settings pages; keep the
+owning control's accessible description (`aria-describedby`) intact and keep
+help discoverable on keyboard focus (`:focus-visible`) without adding extra tab
+stops. Suppress a menu trigger's hint while its menu is open; dropdown option
 explanations belong to the options rather than the access selector itself.
 
 Dynamic hints must update their description, remove obsolete text/relationships,
@@ -314,10 +323,12 @@ approval have different scopes. Greying or hiding a button is not authorization;
 the enforcing server route must still deny an unauthorized operation.
 
 The Whose shelf? selector only switches profiles. Clicking the active profile
-avatar in the header opens a brief Personal Preferences dialog for the signed-in
-profile (nickname, built-in/uploaded photo, personal theme, PIN change when a
-PIN is configured, and a clear separate Switch Profile action) without exposing
-global settings, assignments, shared controls, or Guardian management. Non-PIN
+avatar in the header opens a compact menu with Personal Preferences, Switch
+Profile, and Sign Out. Personal Preferences opens a brief dialog for the signed-in
+profile (nickname, built-in/uploaded photo, personal theme, and PIN change when a
+PIN is configured) without exposing global settings, assignments, shared
+controls, or Guardian management. The menu supports keyboard navigation,
+Escape, outside dismissal, and focus return to its trigger. Non-PIN
 personal preferences may open and save atomically under the active profile
 session; sensitive PIN changes must reauthenticate with the profile's (or
 selected Guardian's) current PIN and require re-sign-in afterward. Switching or
@@ -325,15 +336,28 @@ signing out revokes any edit approval. Required PIN changes use a separate
 change-only approval after clearing the prior sign-in; cancellation revokes that
 approval and returns to profile selection.
 
-Profile Manager photo action controls (`Edit`, `Remove`) use
-stable high-contrast scrim pills clear of squircle corner clipping on compact
-desktop tiles and switch to structured two-column cards with dedicated 44x44
-footer action bars on narrow/coarse-pointer layouts. Adding a new profile uses
-the 4-step guided walkthrough (Name & Photo, Theme with squircle photo preview,
-Role, PIN & Create), preserving drafts across step changes and failed saves,
+Opening Settings under a valid PIN-authenticated profile session satisfies a
+personal `settings: pin` shell gate without another PIN entry. A saved Advanced
+tab preference must not cause an unrelated Advanced challenge before Basic
+Settings opens. Explicit Guardian requirements, disabled access, and separate
+per-action PIN requirements remain enforced by the server; unprotected or stale
+profile sessions do not provide PIN proof.
+
+Profile Manager photo action controls (`Edit`, `Remove`) use stable high-contrast
+corner overlays clear of squircle clipping on photo-led square tiles at desktop
+and narrow widths. Keep profile photos and Add Profile tiles aligned without
+extra boundary boxes or bottom action footers. Adding a new profile uses the
+3-step guided walkthrough (Profile with name, photo, theme and theme-aware name
+dice; Role; PIN & Create). Completed step headers allow navigation back,
+preserving drafts across step changes and failed saves,
 restoring theme previews on cancel, preventing duplicate submits, and
 suppressing late responses; advanced library/game/role administration stays in
-Edit Profile.
+Edit Profile. Keep the walkthrough frame stable between steps; expand or scroll
+only when content requires it. The photo-edit affordance opens the photo picker.
+Add Profile walkthrough bottom navigation actions (`Cancel`,
+`Back`, `Next`, `Create`) must use the standard app action button height and
+width geometry (matching shared `.gs-standard-action` / `.gs-export-actions`
+sizing on desktop and `>= 44px` touch targets on narrow/coarse-pointer layouts).
 
 Desktop permission editors retain comparable columns. Narrow editors use explicit
 Access/Category field labels and Show controls, readable options, and simpler
