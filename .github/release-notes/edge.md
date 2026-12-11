@@ -17,6 +17,7 @@
 
 ## Changes
 
+- Standard browser zoom works alongside UI Scale without increasing automatic scaling a second time.
 - Add Profile keeps theme selection beside name generation in a stable three-step walkthrough, with functional photo editing, clickable completed steps, and standard navigation buttons.
 - Profile Manager unifies Guardian creation, promotion, PIN changes, and removal while preserving existing standalone PINs.
 - Family Profiles use direct roles and individual library limits; existing group permissions and access migrate automatically.
@@ -47,6 +48,8 @@
 
 ## Fixed
 
+- Mobile list actions, Playlist and favorite state, keyboard focus, settings validation, and interrupted setup recovery remain consistent after edits and navigation.
+- Role labels retain readable contrast with custom colors, and profile/role editors preserve drafts and clear validation feedback.
 - Profile Manager restores photo-led square tiles and high-contrast edit/delete corner actions across desktop and narrow layouts, removing redundant card frames and bottom footers.
 - Settings keeps its compact Basic/Advanced selector, explanatory help appears only over setting text without question-mark icons, and input focus rings remain inside visible bounds.
 - Themed checkboxes avoid fractional-scale edge artifacts while preserving keyboard focus, mixed selection, and native forced-colors rendering.
@@ -71,6 +74,7 @@
 
 ## Security
 
+- Updated the runtime and network connector dependencies to address published security advisories.
 - Personal profile editing requires the active profile's session and PIN approval; switching profiles revokes edit access, and Whose shelf? only selects profiles.
 - Network locations pause until their server-side library boundary and link policy are confirmed in Library Sources; restored settings require fresh confirmation.
 - Isolated six-protocol tests now distinguish server-enforced boundaries from deliberately uncontained sources.

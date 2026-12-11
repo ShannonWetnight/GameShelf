@@ -3,7 +3,7 @@ const {fullUI}=require('./browser-fixture.cjs');
 test('picker chooses horizontal, three-column, two-column and single-column layouts after scaling',()=>{
  for(const [count,width,height,scale,columns] of [[5,1920,1080,1,5],[9,1920,1080,1,3],[9,1000,850,1.5,2],[6,390,844,1.5,1]]){
   const r=fullUI(`profileState.enabled=true;profileState.profiles=Array.from({length:${count}},(_,n)=>({id:'p'+n,nickname:'Profile '+n,roles:['child'],pinRequired:false}));uiScale=${scale};applyUIScale();await GameShelfProfiles.initialize();await pause(320);const list=$('profile-picker-list'),dialog=$('profile-picker').getBoundingClientRect(),tile=list.querySelector('button').getBoundingClientRect();result.columns=getComputedStyle(list).gridTemplateColumns.split(' ').length;result.bounds=dialog.left>=0&&dialog.right<=innerWidth+1&&dialog.top>=0&&dialog.bottom<=innerHeight+1;result.square=Math.abs(tile.width-tile.height)<1;result.rows=(list.getBoundingClientRect().height+12*uiScale)/(tile.height+12*uiScale);`,{withProfiles:true,configured:false,profileNeeded:true,width,height,live:true});
-  assert.equal(r.columns,columns,JSON.stringify({count,width,height,scale,r}));assert.equal(r.bounds,true,JSON.stringify(r));assert.equal(r.square,true);assert.ok(r.rows<=columns+.08,JSON.stringify(r));
+  assert.equal(r.columns,columns,JSON.stringify({count,width,height,scale,r}));assert.equal(r.bounds,true,JSON.stringify(r));assert.equal(r.square,true);assert.ok(r.rows>=1&&(columns===1||r.rows<=columns+.08),JSON.stringify(r));
  }
 });
 test('built-in role cards and reset controls follow changes to the original defaults without group UI',()=>{

@@ -66,7 +66,7 @@ containers with a read-only source mount. No household library was used.
 | Narrator / physical screen reader | Not run | Requires manual verification |
 | PIN authorization boundaries | Passed, automated | Targeted Go tests cover authenticated/unprotected/expired sessions, explicit Guardian and disabled rules, per-action approval and fresh wipe proof |
 | Personal permit isolation | Passed, automated | Cross-profile replay denied; logout revokes the approval session; shelf member receives no session PIN authority |
-| Live server browser path | Pending final verification | Recorded separately from mocked frontend coverage |
+| Live server browser path | Passed before upstream merge; final rerun pending | Real Go httptest server with host Node/Chrome; recorded separately from mocked frontend coverage |
 | System/Randomize theme behavior | No selection-model change | Existing resolver retained; no claim of an additional manual OS-theme sweep |
 | Full release/container/network readiness | Not claimed | This UI pass does not certify publication readiness |
 
@@ -81,9 +81,18 @@ containers with a read-only source mount. No household library was used.
   passed, including `TestSignedInSettingsShellAndSessionPINBoundaries`.
 - The coordinator then ran `TestPersonalPINPermitRevokedOnProfileLogout` and
   `TestSignedInSettingsShellAndSessionPINBoundaries` in Go 1.27.5 Docker: passed.
-- Final Linux backend, connector, Python and live-profile checks are recorded
-  below when complete. Windows-only Python xattr errors are not treated as
-  application failures or passing Linux evidence.
+- The coordinator's profile review corrections passed 55 focused browser tests
+  (`profile-polish` and `family-experience`), including failed sign-out recovery.
+- AGY4's pre-merge root Go vet/test pass ran non-root in Linux: 206 top-level
+  passes, no failures, one opt-in live-browser skip. Connector vet/tests passed
+  all three top-level tests. The opt-in live-profile test then passed separately
+  against a disposable real Go server using host Node/Chrome.
+- The Linux Python pass ran 55 tests: 47 passed, eight skipped because no
+  separate `main` checkout was supplied. The publisher shell test passed.
+- These pre-merge results are archived under ignored
+  `reports/edge-regressions-20261211/snapshot-df3f6e8/`. Integration of upstream
+  `edge` commit `986ea2796a035128cc8732695f684fb8b50d6a30` requires a final rerun;
+  these results alone do not verify the merged source.
 
 ## Review decisions and remaining limits
 

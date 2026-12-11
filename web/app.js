@@ -9,9 +9,11 @@ function importPreferences(values){for(const key of preferenceKeys)if(typeof val
    Global State
    ============================= */
 function detectedUIScale(){
- const display=globalThis.screen;const width=Number(display?.width),height=Number(display?.height),ratio=Number(globalThis.devicePixelRatio)||1;
+ const display=globalThis.screen;const width=Number(display?.width),height=Number(display?.height);
  if(!Number.isFinite(width)||!Number.isFinite(height)||width<1||height<1)return 1;
- const short=Math.min(width,height)*ratio,long=Math.max(width,height)*ratio;
+ // CSS screen dimensions already account for display scaling. Pixel density
+ // also changes with browser zoom and must not trigger another enlargement.
+ const short=Math.min(width,height),long=Math.max(width,height);
  return short>=2100&&long>=3700?1.5:short>=1400&&long>=2500?1.25:1;
 }
 let dynamicScale=localStorage.getItem('gameshelf:dynamic-scale')!=='false';
@@ -42,6 +44,7 @@ let listImageClick = ['single', 'double', 'disabled'].includes(storedImageClick)
 let favoritesFirst = localStorage.getItem('gameshelf:favorites-first') === 'true';
 let favoritesOrderDecided = localStorage.getItem('gameshelf:favorites-order-decided') === 'true' || favoritesFirst;
 let favoritePending = null;
+let favoriteFromPointer = false;
 let serverSettings = null;
 let currentSearch = '';
 let suggestedGameId = null;
@@ -112,7 +115,7 @@ function openModal(dialog) {
       dialog._returnFocus = null;
       if (returnTarget?.isConnected && (!parent || parent.contains(returnTarget)) && returnTarget.getClientRects().length) {
         returnTarget.focus?.({ preventScroll: true });
-      } else if (parent) parent.focus?.({ preventScroll: true });
+      } else if (parent && !parent.contains(document.activeElement)) parent.focus?.({ preventScroll: true });
       if (openDialogs.size === 0) {
         document.body.classList.remove('gs-modal-open');
         document.documentElement?.classList.remove('gs-modal-open');
@@ -161,12 +164,13 @@ function showNotification(message, variant = 'success') {
   clearTimeout(notificationTimer);clearTimeout(notificationHideTimer);notificationMotion?.cancel();
   banner.hidden=false;if(banner.showPopover&&!banner.matches(':popover-open'))banner.showPopover();
   banner.classList.remove('gs-notification-leaving');banner.classList.add('gs-notification-visible');
-  const animate=(frames,duration)=>{const motion=disableEffects?null:banner.animate?.(frames,{duration:motionDuration(duration),easing:'ease',fill:'both'});if(motion)motion.id='gs-notification';return motion;};
+  const reduced = disableEffects || globalThis.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
+  const animate=(frames,duration)=>{const motion=reduced?null:banner.animate?.(frames,{duration:motionDuration(duration),easing:'ease',fill:'both'});if(motion)motion.id='gs-notification';return motion;};
   notificationMotion=animate([{opacity:0,transform:'translate(-50%, -8px)'},{opacity:1,transform:'translate(-50%, 0)'}],200);
   notificationTimer=setTimeout(()=>{notificationMotion?.cancel();banner.classList.remove('gs-notification-visible');banner.classList.add('gs-notification-leaving');
     notificationMotion=animate([{opacity:1,transform:'translate(-50%, 0)'},{opacity:0,transform:'translate(-50%, -8px)'}],180);
     const hide=()=>{if(banner.hidePopover&&banner.matches(':popover-open'))banner.hidePopover();banner.hidden=true;banner.classList.remove('gs-notification-leaving');notificationMotion?.cancel();document.body.appendChild(banner);};
-    notificationHideTimer=setTimeout(hide,disableEffects?0:motionDuration(190));
+    notificationHideTimer=setTimeout(hide,reduced?0:motionDuration(190));
   },3500);
 }
 
@@ -282,7 +286,20 @@ async function exportLibraryData() {
   }
 }
 
-function openFavoriteConfirm(game) {
+function syncDetailsFavorite(isFavorite) {
+  const button = document.getElementById('game-details-favorite');
+  if (!button) return;
+  const label = isFavorite ? 'Remove from favorites' : 'Add to favorites';
+  button.textContent = isFavorite ? '★' : '☆';
+  button.classList.toggle('is-favorite', Boolean(isFavorite));
+  button.setAttribute('aria-label', label);
+  button.dataset.tooltip = label;
+  button.title = label;
+  button.dataset.accessAction = isFavorite ? 'favoriteRemove' : 'favoriteAdd';
+}
+
+function openFavoriteConfirm(game, fromPointer = false) {
+  favoriteFromPointer = Boolean(fromPointer);
   if (!game.favorite) { favoritePending = game; void saveFavorite(); return; }
   favoritePending = game;
   document.getElementById('favorite-question').textContent = 'Remove this game from favorites?';
@@ -308,12 +325,9 @@ async function saveFavorite() {
       star.textContent = game.favorite ? '★' : '☆';
       star.setAttribute('aria-label', game.favorite ? `Remove ${game.name} from favorites` : `Add ${game.name} to favorites`);
       star.title = game.favorite ? 'Remove from favorites' : 'Add to favorites';
-      star.blur();
+      if (favoriteFromPointer) star.blur();
     }
-    document.getElementById('game-details-favorite').textContent = game.favorite ? '★' : '☆';
-    document.getElementById('game-details-favorite-mobile').textContent = game.favorite ? '★' : '☆';
-    document.getElementById('game-details-favorite').classList.toggle('is-favorite', game.favorite);
-    document.getElementById('game-details-favorite-mobile').classList.toggle('is-favorite', game.favorite);
+    syncDetailsFavorite(game.favorite);
     applySort();
     applySearchFilter();
     if (document.getElementById('favorite-dialog').open) document.getElementById('favorite-dialog').close();
@@ -362,6 +376,42 @@ function formatAddedDate(value) {
   return Number.isNaN(date.getTime()) ? '' : new Intl.DateTimeFormat(undefined, { dateStyle: 'medium' }).format(date);
 }
 
+function syncSpotlightCart(game = null) {
+  const spotlightButton = document.getElementById('spotlight-cart');
+  if (!spotlightButton) return;
+  const activeGame = game || (suggestedGameId ? gamesCache.find(item => item.id === suggestedGameId) : null);
+  const added = Boolean(suggestedGameId && cartGameIds.has(suggestedGameId));
+  spotlightButton.classList.toggle('is-added', added);
+  spotlightButton.textContent = added ? '✓' : '+';
+  spotlightButton.dataset.tooltip = added ? 'Remove from Playlist' : 'Add to Playlist';
+  spotlightButton.title = spotlightButton.dataset.tooltip;
+  spotlightButton.setAttribute('aria-label', added
+    ? (activeGame ? `Remove ${activeGame.name} from Playlist` : 'Remove selected game from Playlist')
+    : (activeGame ? `Add ${activeGame.name} to Playlist` : 'Add selected game to Playlist'));
+  spotlightButton.dataset.accessAction = added ? 'playlistRemove' : 'playlistAdd';
+}
+
+function syncSpotlightActions(game) {
+  if (!game) { syncSpotlightCart(null); return; }
+  const spotlightDownload = document.getElementById('spotlight-download');
+  spotlightDownload.href = `/download/${encodeURIComponent(game.id)}`;
+  spotlightDownload.setAttribute('aria-label', `Download ${game.name}`);
+  setDownloadAvailability(spotlightDownload, game.unavailable);
+  document.getElementById('spotlight-info').setAttribute('aria-label', `Information about ${game.name}`);
+  syncSpotlightCart(game);
+}
+
+function replaceGameCard(game) {
+  const oldCard = cardMap.get(game.id);
+  const newCard = createGameCard(game);
+  if (suggestedGameId === game.id) newCard.classList.add('gs-random-selected');
+  if (oldCard) oldCard.replaceWith(newCard);
+  cardMap.set(game.id, newCard);
+  syncCart();
+  if (suggestedGameId === game.id) syncSpotlightActions(game);
+  return newCard;
+}
+
 function syncCart() {
   const available = new Set(gamesCache.map(game => game.id));
   for (const id of cartGameIds) if (!available.has(id)) cartGameIds.delete(id);
@@ -379,17 +429,17 @@ function syncCart() {
       button.dataset.tooltip = added ? 'Remove from Playlist' : 'Add to Playlist';
       button.title = button.dataset.tooltip;
       button.textContent = added ? '✓' : '+';
+      button.dataset.accessAction = added ? 'playlistRemove' : 'playlistAdd';
     }
   }
   const detailButton = document.getElementById('game-details-cart');
-  detailButton.classList.toggle('is-added', cartGameIds.has(detailsGameId));
-  detailButton.textContent = cartGameIds.has(detailsGameId) ? '✓' : '+';
-  detailButton.setAttribute('aria-label', cartGameIds.has(detailsGameId) ? 'Remove from Playlist' : 'Add to Playlist');
-  detailButton.dataset.tooltip = cartGameIds.has(detailsGameId) ? 'Remove from Playlist' : 'Add to Playlist';
-  const spotlightButton = document.getElementById('spotlight-cart');
-  spotlightButton.classList.toggle('is-added', cartGameIds.has(suggestedGameId));
-  spotlightButton.textContent = cartGameIds.has(suggestedGameId) ? '✓' : '+';
-  spotlightButton.dataset.tooltip = cartGameIds.has(suggestedGameId) ? 'Remove from Playlist' : 'Add to Playlist';
+  const detailAdded = cartGameIds.has(detailsGameId);
+  detailButton.classList.toggle('is-added', detailAdded);
+  detailButton.textContent = detailAdded ? '✓' : '+';
+  detailButton.setAttribute('aria-label', detailAdded ? 'Remove from Playlist' : 'Add to Playlist');
+  detailButton.dataset.tooltip = detailAdded ? 'Remove from Playlist' : 'Add to Playlist';
+  detailButton.dataset.accessAction = detailAdded ? 'playlistRemove' : 'playlistAdd';
+  syncSpotlightCart();
   renderCart();
 }
 
@@ -620,7 +670,7 @@ function createGameCard(game) {
   star.textContent = game.favorite ? '★' : '☆';
   star.setAttribute('aria-label', game.favorite ? `Remove ${game.name} from favorites` : `Add ${game.name} to favorites`);
   star.title = game.favorite ? 'Remove from favorites' : 'Add to favorites';
-  star.addEventListener('click', event => { event.preventDefault(); event.stopPropagation(); star.blur(); openFavoriteConfirm(game); });
+  star.addEventListener('click', event => { event.preventDefault(); event.stopPropagation(); const fromPointer = event.detail > 0; if (fromPointer) star.blur(); openFavoriteConfirm(game, fromPointer); });
 
   if (game.hasCover === false) {
     const coverTitle = document.createElement('span');
@@ -652,7 +702,7 @@ function createGameCard(game) {
   setDownloadAvailability(dl, game.unavailable);
   dl.addEventListener('click', event => {
     showDownloadStarted(event);
-    dl.blur();
+    if (event.detail > 0) dl.blur();
   });
 
   const details = document.createElement('button');
@@ -663,12 +713,16 @@ function createGameCard(game) {
   details.textContent = 'i';
   details.addEventListener('click', () => openGameDetails(game, details, card));
   const cart = document.createElement('button');
+  const inCart = cartGameIds.has(game.id);
   cart.className = 'gs-card-cart';
+  cart.classList.toggle('is-added', inCart);
   cart.type = 'button';
-  cart.textContent = '+';
-  cart.setAttribute('aria-label', `Add ${game.name} to Playlist`);
-  cart.title = 'Add to Playlist';
-  cart.addEventListener('click', event => { event.preventDefault(); event.stopPropagation(); animateControl(cart); toggleCart(game.id); cart.blur(); });
+  cart.textContent = inCart ? '✓' : '+';
+  cart.setAttribute('aria-label', inCart ? 'Remove from Playlist' : 'Add to Playlist');
+  cart.dataset.tooltip = inCart ? 'Remove from Playlist' : 'Add to Playlist';
+  cart.title = cart.dataset.tooltip;
+  cart.dataset.accessAction = inCart ? 'playlistRemove' : 'playlistAdd';
+  cart.addEventListener('click', event => { event.preventDefault(); event.stopPropagation(); animateControl(cart); toggleCart(game.id); if (event.detail > 0) cart.blur(); });
   actions.appendChild(dl);
   actions.appendChild(cart);
   actions.appendChild(details);
@@ -689,10 +743,14 @@ function createGameCard(game) {
 
   const listImage = document.createElement('img');
   listImage.className = 'gs-list-image';
-  const listFrame=document.createElement('span');listFrame.className='gs-list-cover';setCoverStretch(listFrame,game);
- setCoverImage(listImage,listFrame,game.hasCover === false ? '/placeholder.png' : img.src,game.name);
-  const expandImage = event => {
-    if (event.type !== (listImageClick === 'double' ? 'dblclick' : 'click')) return;
+  const listFrame=document.createElement('button');
+  listFrame.type='button';
+  listFrame.className='gs-list-cover';
+  listFrame.setAttribute('aria-label', `Expand ${game.name} cover`);
+  listFrame.disabled = listImageClick === 'disabled';
+  setCoverStretch(listFrame,game);
+  setCoverImage(listImage,listFrame,game.hasCover === false ? '/placeholder.png' : img.src,game.name);
+  const openExpandedCover = event => {
     if (listImageClick === 'disabled' || !showListImages || !document.getElementById('games-container').classList.contains('list-view')) return;
     event.preventDefault(); event.stopPropagation();
     const expanded = document.getElementById('list-image-expanded');
@@ -700,8 +758,22 @@ function createGameCard(game) {
     expanded.alt = `${game.name} cover`;
     openModal(document.getElementById('list-image-dialog'));
   };
+  const expandImage = event => {
+    if (event.type !== (listImageClick === 'double' ? 'dblclick' : 'click')) return;
+    openExpandedCover(event);
+  };
   listImage.addEventListener('click', expandImage);
   listImage.addEventListener('dblclick', expandImage);
+  listFrame.addEventListener('click', event => {
+    if (event.target !== listFrame) return;
+    if (listImageClick === 'single' || (listImageClick === 'double' && event.detail === 0)) {
+      openExpandedCover(event);
+    }
+  });
+  listFrame.addEventListener('dblclick', event => {
+    if (event.target !== listFrame || listImageClick !== 'double') return;
+    openExpandedCover(event);
+  });
   listImage.alt = '';
   listImage.loading = 'lazy';
   listFrame.appendChild(listImage);body.appendChild(listFrame);
@@ -750,21 +822,16 @@ function openGameDetails(game, trigger, card) {
   setDownloadAvailability(document.getElementById('game-details-download'), game.unavailable);
   const fileSummary = Number.isInteger(game.fileCount) ? `${game.fileCount} ${game.fileCount === 1 ? 'file' : 'files'} · ` : '';
   document.getElementById('game-details-download-summary').textContent = game.unavailable ? `Offline · last known: ${fileSummary}${formatSize(game.sizeBytes)}` : `${fileSummary}${formatSize(game.sizeBytes)} ZIP`;
-  document.getElementById('game-details-files-mobile').textContent = `${game.fileCount ?? 0} ${game.fileCount === 1 ? 'file' : 'files'} · Show Files`;
   document.getElementById('game-details-cover').textContent = game.coverSource === 'uploaded'
     ? 'Uploaded' : game.hasCover ? 'Available' : 'Missing';
   document.getElementById('edit-game-cover').textContent = game.hasCover ? 'Edit Cover' : 'Add Cover';
   document.getElementById('game-details-added').textContent = formatAddedDate(game.addedAt);
-  const favorite = document.getElementById('game-details-favorite');
-  favorite.textContent = game.favorite ? '★' : '☆';
-  document.getElementById('game-details-favorite-mobile').textContent = favorite.textContent;
-  favorite.classList.toggle('is-favorite', game.favorite);
-  document.getElementById('game-details-favorite-mobile').classList.toggle('is-favorite', game.favorite);
-  favorite.setAttribute('aria-label', game.favorite ? 'Remove from favorites' : 'Add to favorites');
-  favorite.title = game.favorite ? 'Remove from favorites' : 'Add to favorites';
-  document.getElementById('game-details-favorite-mobile').title = favorite.title;
-  document.getElementById('game-details-cart').dataset.tooltip = cartGameIds.has(game.id) ? 'Remove from Playlist' : 'Add to Playlist';
-  document.getElementById('game-details-cart').setAttribute('aria-label', document.getElementById('game-details-cart').dataset.tooltip);
+  syncDetailsFavorite(game.favorite);
+  const detailsCart = document.getElementById('game-details-cart');
+  const detailsInCart = cartGameIds.has(game.id);
+  detailsCart.dataset.tooltip = detailsInCart ? 'Remove from Playlist' : 'Add to Playlist';
+  detailsCart.setAttribute('aria-label', detailsCart.dataset.tooltip);
+  detailsCart.dataset.accessAction = detailsInCart ? 'playlistRemove' : 'playlistAdd';
   openModal(dialog);
 
   dialog.addEventListener('close', () => {
@@ -1083,11 +1150,7 @@ function bindCoverEditor() {
       game.hasCover = true;
       game.coverSource = 'uploaded';
       coverVersions.set(game.id, Date.now());
-      const oldCard = cardMap.get(game.id);
-      const newCard = createGameCard(game);
-      if (suggestedGameId === game.id) newCard.classList.add('gs-random-selected');
-      oldCard.replaceWith(newCard);
-      cardMap.set(game.id, newCard);
+      replaceGameCard(game);
       applySearchFilter();
       if (!isCurrentSession()) return;
       status.textContent = '';
@@ -1222,6 +1285,7 @@ function clearSuggestion() {
   returnActions.classList.add('hidden');
   returnActions.classList.remove('gs-return-visible');
   document.getElementById('spotlight-download').removeAttribute('href');
+  syncSpotlightCart(null);
   document.getElementById('suggestion-status').textContent = '';
   applyViewMode();
   applySearchFilter();
@@ -1266,11 +1330,7 @@ function suggestRandomGame() {
 
     if(!deckWasShown)card.scrollIntoView?.({ block: 'center',behavior:'instant' });
     const returnActions = document.getElementById('spotlight-actions');
-    const spotlightDownload = document.getElementById('spotlight-download');
-    spotlightDownload.href = `/download/${encodeURIComponent(game.id)}`;
-    spotlightDownload.setAttribute('aria-label', `Download ${game.name}`);
-    setDownloadAvailability(spotlightDownload, game.unavailable);
-    document.getElementById('spotlight-info').setAttribute('aria-label', `Information about ${game.name}`);
+    syncSpotlightActions(game);
     returnActions.classList.remove('hidden');
     void returnActions.offsetWidth;
     returnActions.classList.add('gs-return-visible');
@@ -1365,7 +1425,7 @@ async function loadGames(isRefresh = false) {
     container.innerHTML = '';
     gamesCache.forEach((game, index) => {
       const card = createGameCard(game);
-      if (animateTiles && !disableEffects && !refreshingExisting) {
+      if (animateTiles && !disableEffects && !globalThis.matchMedia?.('(prefers-reduced-motion: reduce)').matches && !refreshingExisting) {
         card.classList.add('gs-tile-fill');
         card.style.animationDelay = `${Math.min(index * 18, 180)}ms`;
       }
@@ -1492,7 +1552,7 @@ document.addEventListener('DOMContentLoaded', () => {
     refreshLock = true;
     logoText.textContent = originalText;
     const stage = document.getElementById('library-stage');
-    if (!disableEffects) stage.classList.add('gs-refreshing');
+    if (!disableEffects && !uiWindow.matchMedia('(prefers-reduced-motion: reduce)').matches) stage.classList.add('gs-refreshing');
 
     const succeeded = await loadGames(isRefresh);
     if(isRefresh&&succeeded===true)manualRefreshUntil=Date.now()+10000;
@@ -1524,9 +1584,7 @@ document.addEventListener('DOMContentLoaded', () => {
       currentView = 'grid';
       localStorage.setItem('gameshelf:view', currentView);recordSettingChange({view:currentView});
       document.getElementById('sort-heading').classList.add('hidden');
-      document.getElementById('sort-menu').classList.add('hidden');
-      document.getElementById('sort-button').classList.remove('gs-control-active');
-      document.body.classList.remove('gs-sort-open');
+      closeSortMenu();
       updateSortIcon('all');
       applySort();
       applyViewMode();
@@ -1535,10 +1593,12 @@ document.addEventListener('DOMContentLoaded', () => {
     if (document.startViewTransition && !disableEffects && !uiWindow.matchMedia('(prefers-reduced-motion: reduce)').matches) document.startViewTransition(resetHome);
     else {
       resetHome();
-      const stage = document.getElementById('library-stage');
-      stage.classList.remove('gs-home-enter');
-      void stage.offsetWidth;
-      stage.classList.add('gs-home-enter');
+      if (!disableEffects && !uiWindow.matchMedia('(prefers-reduced-motion: reduce)').matches) {
+        const stage = document.getElementById('library-stage');
+        stage.classList.remove('gs-home-enter');
+        void stage.offsetWidth;
+        stage.classList.add('gs-home-enter');
+      }
     }
     uiWindow.scrollTo({ top: 0, behavior: disableEffects || uiWindow.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' });
   });
@@ -1546,7 +1606,7 @@ document.addEventListener('DOMContentLoaded', () => {
   const syncScrollTop = () => { scrollTopButton.hidden = uiWindow.scrollY < 420; };
   uiWindow.addEventListener?.('scroll', syncScrollTop, { passive: true });
   syncScrollTop();
-  scrollTopButton.addEventListener('click', () => uiWindow.scrollTo({ top: 0, behavior: uiWindow.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' }));
+  scrollTopButton.addEventListener('click', () => uiWindow.scrollTo({ top: 0, behavior: disableEffects || uiWindow.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' }));
   document.getElementById('retry-button').addEventListener('click', () => runRefresh(retryRefresh));
 
   const randomButton = document.getElementById('random-game');
@@ -1595,7 +1655,7 @@ document.addEventListener('DOMContentLoaded', () => {
     if (event.currentTarget.dataset.unavailable === 'true') { showDownloadStarted(event); return; }
     if (!suggestedGameId) event.preventDefault();
     else showDownloadStarted();
-    event.currentTarget.blur();
+    if (event.detail > 0) event.currentTarget.blur();
   });
   document.getElementById('game-details-download').addEventListener('click', showDownloadStarted);
   document.getElementById('spotlight-info').addEventListener('click', event => {
@@ -1626,8 +1686,6 @@ document.addEventListener('DOMContentLoaded', () => {
   scaleInput.addEventListener('change',async()=>{if(dynamicScale)return;await transitionScale(Math.max(.75,Math.min(1.5,Number(scaleInput.value))));recordSettingChange({'ui-scale':String(uiScale)});showNotification('UI Scale saved.');});
   dynamicInput.addEventListener('change',async()=>{dynamicScale=dynamicInput.checked;localStorage.setItem('gameshelf:dynamic-scale',String(dynamicScale));await transitionScale(dynamicScale?detectedUIScale():uiScale);recordSettingChange({'dynamic-scale':String(dynamicScale)});showNotification('Dynamic resolution scaling saved.');});
   let displayResize;globalThis.addEventListener?.('resize',()=>{clearTimeout(displayResize);if(dynamicScale)displayResize=setTimeout(()=>{const next=detectedUIScale();if(next!==uiScale)transitionScale(next);},150);});
-  document.addEventListener('wheel',event=>{if(event.ctrlKey||event.metaKey)event.preventDefault();},{passive:false});
-  document.addEventListener('keydown',event=>{if((event.ctrlKey||event.metaKey)&&['+','=','-','0'].includes(event.key))event.preventDefault();});
   const speedInput = document.getElementById('animation-speed');
   const hoverTextInput = document.getElementById('show-hover-text');
   const gameTitlesInput = document.getElementById('show-game-titles');
@@ -1693,7 +1751,7 @@ document.addEventListener('DOMContentLoaded', () => {
     localStorage.setItem('gameshelf:settings-level', level);recordSettingChange({'settings-level':level});
     applySettingsLevel();
     const after = settingsDialog.getBoundingClientRect?.().height;
-    if (!window.GameShelfMotion && !disableEffects && before && after && before !== after) settingsDialog.animate?.(
+    if (!window.GameShelfMotion && !disableEffects && !globalThis.matchMedia?.('(prefers-reduced-motion: reduce)').matches && before && after && before !== after) settingsDialog.animate?.(
       [{ height: `${before}px`, overflow: 'hidden' }, { height: `${after}px`, overflow: 'hidden' }],
       { duration: motionDuration(240), easing: 'cubic-bezier(.22,.7,.2,1)' }
     );
@@ -1725,6 +1783,11 @@ document.addEventListener('DOMContentLoaded', () => {
   const exportDialog = document.getElementById('export-dialog');
   const exportOptions = document.getElementById('export-options');
   const exportAll = document.getElementById('export-all');
+  function syncExportProfileOptions(){
+    const includeProfiles = !document.getElementById('export-profile-options').hidden && document.getElementById('export-profiles').checked;
+    document.getElementById('export-profile-key-field').hidden = !includeProfiles;
+    document.getElementById('export-unprotected-option').hidden = !includeProfiles || !!document.getElementById('export-profile-key').value;
+  }
   function syncExportSelection(){const options=[...exportOptions.querySelectorAll('input')].filter(input=>!input.disabled);if(!document.getElementById('export-profile-options').hidden)options.push(document.getElementById('export-profiles'));exportAll.checked=options.length>0&&options.every(input=>input.checked);exportAll.indeterminate=!exportAll.checked&&options.some(input=>input.checked);}
   document.getElementById('export-library-data').addEventListener('click', async () => {
     exportOptions.replaceChildren();
@@ -1759,12 +1822,12 @@ document.addEventListener('DOMContentLoaded', () => {
     exportAll.checked = true; exportAll.indeterminate = false;
     document.getElementById('export-status').textContent = '';
     document.getElementById('export-credentials-note').hidden = !(serverSettings?.sources || []).some(source => source.protocol !== 'nfs' && (source.hasPassword || source.username));
-    document.getElementById('export-profile-key').value='';document.getElementById('export-profile-key').type='password';if(typeof Event==='function')document.getElementById('export-profile-key').dispatchEvent(new Event('input'));document.getElementById('export-unprotected-ack').checked=false;document.getElementById('export-unprotected-option').hidden=false;document.getElementById('export-profile-options').hidden=true;document.getElementById('export-profiles').checked=false;
-    if(window.GameShelfProfiles){try{const available=await GameShelfProfiles.hasProfiles();document.getElementById('export-profile-options').hidden=!available;document.getElementById('export-profiles').checked=available;document.getElementById('export-profile-key-field').hidden=!available;}catch{/* A normal export remains available. */}}
+    document.getElementById('export-profile-key').value='';document.getElementById('export-profile-key').type='password';if(typeof Event==='function')document.getElementById('export-profile-key').dispatchEvent(new Event('input'));document.getElementById('export-unprotected-ack').checked=false;document.getElementById('export-profile-options').hidden=true;document.getElementById('export-profiles').checked=false;syncExportProfileOptions();
+    if(window.GameShelfProfiles){try{const available=await GameShelfProfiles.hasProfiles();document.getElementById('export-profile-options').hidden=!available;document.getElementById('export-profiles').checked=available;syncExportProfileOptions();}catch{/* A normal export remains available. */}}
     openModal(exportDialog);
   });
-  exportAll.addEventListener('change', () => { exportOptions.querySelectorAll('input').forEach(input => { if(!input.disabled)input.checked = exportAll.checked; }); exportAll.indeterminate = false;if(!document.getElementById('export-profile-options').hidden){document.getElementById('export-profiles').checked=exportAll.checked;document.getElementById('export-profile-key-field').hidden=!exportAll.checked;} });
-  document.getElementById('export-profiles').addEventListener('change',()=>{document.getElementById('export-profile-key-field').hidden=!document.getElementById('export-profiles').checked;syncExportSelection();});
+  exportAll.addEventListener('change', () => { exportOptions.querySelectorAll('input').forEach(input => { if(!input.disabled)input.checked = exportAll.checked; }); exportAll.indeterminate = false;if(!document.getElementById('export-profile-options').hidden){document.getElementById('export-profiles').checked=exportAll.checked;syncExportProfileOptions();} });
+  document.getElementById('export-profiles').addEventListener('change',()=>{syncExportProfileOptions();syncExportSelection();});
   exportDialog.addEventListener('close',()=>document.getElementById('export-profile-key').value='');
   document.getElementById('export-confirm').addEventListener('click', exportLibraryData);
   for (const id of ['export-close', 'export-cancel']) document.getElementById(id).addEventListener('click', () => exportDialog.close());
@@ -1848,14 +1911,13 @@ document.addEventListener('DOMContentLoaded', () => {
     } catch (error) { restoreStatus.textContent = `Could not restore backup: ${error.message}`; updateRestoreButton(); }
   });
   const favoriteDialog = document.getElementById('favorite-dialog');
-  document.getElementById('game-details-favorite').addEventListener('click', () => { const game = gamesCache.find(item => item.id === detailsGameId); if (game) openFavoriteConfirm(game); });
-  document.getElementById('game-details-favorite-mobile').addEventListener('click', () => { const game = gamesCache.find(item => item.id === detailsGameId); if (game) openFavoriteConfirm(game); });
+  document.getElementById('game-details-favorite').addEventListener('click', event => { const game = gamesCache.find(item => item.id === detailsGameId); if (game) openFavoriteConfirm(game, event.detail > 0); });
   document.getElementById('favorite-confirm').addEventListener('click', saveFavorite);
   for (const id of ['favorite-close', 'favorite-cancel']) document.getElementById(id).addEventListener('click', () => favoriteDialog.close());
   closeOnBackdropClick(favoriteDialog);
   favoriteDialog.addEventListener('close', () => {
     const card = favoritePending && cardMap.get(favoritePending.id);
-    card?.querySelector('.gs-favorite-star')?.blur();
+    if (favoriteFromPointer) card?.querySelector('.gs-favorite-star')?.blur();
   });
   const orderDialog=document.getElementById('favorite-order-dialog');
   for(const id of ['favorite-order-close','favorite-order-keep'])document.getElementById(id).addEventListener('click',()=>orderDialog.close());
@@ -1878,11 +1940,19 @@ document.addEventListener('DOMContentLoaded', () => {
   const daysInput = document.getElementById('recent-days');
   daysInput.value = String(recentDays);
   const recentDialog = document.getElementById('recent-settings-dialog');
-  document.getElementById('open-recent-settings').addEventListener('click', () => { daysInput.value = String(recentDays); openModal(recentDialog); });
+  document.getElementById('open-recent-settings').addEventListener('click', () => { daysInput.value = String(recentDays); document.getElementById('recent-settings-status').textContent = ''; openModal(recentDialog); });
   for (const id of ['recent-settings-close', 'recent-settings-cancel']) document.getElementById(id).addEventListener('click', () => recentDialog.close());
   closeOnBackdropClick(recentDialog);
   document.getElementById('recent-settings-save').addEventListener('click', () => {
-    recentDays = Math.max(1, Math.min(3650, Number(daysInput.value) || 7));
+    const raw = String(daysInput.value ?? '').trim();
+    const parsed = Number(raw);
+    const status = document.getElementById('recent-settings-status');
+    if (!raw || !Number.isInteger(parsed) || parsed < 1 || parsed > 3650) {
+      status.textContent = 'Choose 1–3650 whole days.';
+      return;
+    }
+    status.textContent = '';
+    recentDays = parsed;
     daysInput.value = String(recentDays);
     localStorage.setItem('gameshelf:recent-days', String(recentDays));
     showSaveFeedback(document.getElementById('recent-settings-save'));
@@ -1892,7 +1962,15 @@ document.addEventListener('DOMContentLoaded', () => {
   expandInput.value = listImageClick;
   sizeSettingsSelect(expandInput);
   document.body.classList.toggle('gs-expand-list-image', listImageClick !== 'disabled');
-  expandInput.addEventListener('change', () => { listImageClick = expandInput.value; sizeSettingsSelect(expandInput); localStorage.setItem('gameshelf:list-image-click', listImageClick); document.body.classList.toggle('gs-expand-list-image', listImageClick !== 'disabled'); });
+  expandInput.addEventListener('change', () => {
+    listImageClick = expandInput.value; sizeSettingsSelect(expandInput);
+    localStorage.setItem('gameshelf:list-image-click', listImageClick);
+    document.body.classList.toggle('gs-expand-list-image', listImageClick !== 'disabled');
+    for (const card of cardMap.values()) {
+      const frame = card.querySelector('.gs-list-cover');
+      if (frame) frame.disabled = listImageClick === 'disabled';
+    }
+  });
   const listImageDialog = document.getElementById('list-image-dialog');
   let previewPress=null;
   listImageDialog.addEventListener('pointerdown',event=>{previewPress={x:event.clientX,y:event.clientY};});
@@ -1966,8 +2044,9 @@ document.addEventListener('DOMContentLoaded', () => {
     const button = document.getElementById('refresh-settings-save');
     button.disabled = true;
     try {
-      const hours = Number(document.getElementById('server-refresh-interval').value);
-      if (!Number.isInteger(hours) || hours < 0 || hours > 8760) throw new Error('Choose 0–8760 whole hours.');
+      const raw = String(document.getElementById('server-refresh-interval').value ?? '').trim();
+      const hours = Number(raw);
+      if (!raw || !Number.isInteger(hours) || hours < 0 || hours > 8760) throw new Error('Choose 0–8760 whole hours.');
       await saveServerSettings({ ...serverSettings, refreshInterval:hours === 0 ? '0' : `${hours}h` });
       showSaveFeedback(button);
       refreshDialog.close();
@@ -1986,7 +2065,7 @@ document.addEventListener('DOMContentLoaded', () => {
   function syncLogConfigInputs() {
     logTypeInputs.forEach(input => { input.disabled = !logVerbose.checked; });
     logDays.disabled = !logDaysOverride.checked;if(logDaysOverride.checked && !logDays.value)logDays.value='7';
-    logSize.disabled = !logSizeOverride.checked;
+    logSize.disabled = !logSizeOverride.checked;if(logSizeOverride.checked && !logSize.value)logSize.value='10';
   }
   for (const input of [logVerbose, logDaysOverride, logSizeOverride]) input.addEventListener('change', syncLogConfigInputs);
   document.getElementById('configure-logs').addEventListener('click', () => {
@@ -2007,10 +2086,12 @@ document.addEventListener('DOMContentLoaded', () => {
   document.getElementById('log-config-save').addEventListener('click', async () => {
     if (!serverSettings) return;
     const button = document.getElementById('log-config-save');
+    const rawDays = String(logDays.value ?? '').trim();
+    const rawSize = String(logSize.value ?? '').trim();
     const options = {
       baseConfigured:true, system:logTypeInputs[0].checked, library:logTypeInputs[1].checked, errors:logTypeInputs[2].checked,
       requests:logTypeInputs[3].checked, scans:logTypeInputs[4].checked, downloads:logTypeInputs[5].checked, health:logTypeInputs[6].checked, healthConfigured:true,profile:logTypeInputs[7].checked,profileConfigured:true,
-      overrideDays:logDaysOverride.checked, days:logDaysOverride.checked?Number(logDays.value):0, overrideSize:logSizeOverride.checked, sizeMB:Number(logSize.value)
+      overrideDays:logDaysOverride.checked, days:logDaysOverride.checked?(rawDays?Number(rawDays):NaN):0, overrideSize:logSizeOverride.checked, sizeMB:logSizeOverride.checked?(rawSize?Number(rawSize):NaN):10
     };
     if (!Number.isInteger(options.days) || options.days < 0 || options.days > 3650 || (options.overrideDays && options.days < 1) || !Number.isInteger(options.sizeMB) || options.sizeMB < 1 || options.sizeMB > 100) {
       document.getElementById('log-config-status').textContent = 'Use 1–3650 days and 1–100 MB.'; return;
@@ -2055,6 +2136,13 @@ document.addEventListener('DOMContentLoaded', () => {
     logsContent.textContent = lines.join('\n');
     clearLogFilters.hidden = logFilters.every(input => input.checked);
     document.getElementById('logs-filter-count').textContent=included.size===logFilters.length?'All':included.size+' of '+logFilters.length;
+    if (rawLogs) {
+      logsStatus.textContent = included.size === 0
+        ? 'All log sources are unchecked. Select at least one source or clear filters.'
+        : lines.length === 0
+          ? 'No log entries match the selected sources.'
+          : '';
+    }
     logsContent.scrollTop = logsContent.scrollHeight;
     logsCopy.disabled = !logsContent.textContent;
     logsDownload.disabled = !logsContent.textContent;
@@ -2076,8 +2164,8 @@ document.addEventListener('DOMContentLoaded', () => {
       const contents = await response.text();
       if (!logsDialog.open || requestVersion !== logsRequestVersion) return;
       rawLogs = contents;
-      showFilteredLogs();
-      logsStatus.textContent = contents ? '' : 'No application logs yet.';
+      if (contents) showFilteredLogs();
+      else { showFilteredLogs(); logsStatus.textContent = 'No application logs yet.'; }
     } catch {
       if (logsDialog.open && requestVersion === logsRequestVersion) logsStatus.textContent = 'Could not load logs. Close and try again.';
     }
@@ -2112,7 +2200,6 @@ document.addEventListener('DOMContentLoaded', () => {
   document.getElementById('settings-close').addEventListener('click', () => settingsDialog.close());
   document.getElementById('game-details-close').addEventListener('click', () => detailsDialog.close());
   document.getElementById('game-details-download-summary').addEventListener('click', toggleGameFiles);
-  document.getElementById('game-details-files-mobile').addEventListener('click', toggleGameFiles);
   document.getElementById('game-files-close').addEventListener('click', () => document.getElementById('game-files-dialog').close());
   closeOnBackdropClick(document.getElementById('game-files-dialog'));
   document.getElementById('game-files-dialog').addEventListener('close', () => { fileListController?.abort(); fileListController = null; });
@@ -2146,10 +2233,7 @@ document.addEventListener('DOMContentLoaded', () => {
       Object.assign(game, updated);
       if(resetSelection.cover)delete game.coverStretch;
       if (resetSelection.cover) coverVersions.set(game.id, Date.now());
-      const oldCard = cardMap.get(game.id);
-      const newCard = createGameCard(game);
-      oldCard.replaceWith(newCard);
-      cardMap.set(game.id, newCard);
+      replaceGameCard(game);
       document.getElementById('game-details-title').textContent = game.name;
       document.getElementById('game-details-image-title').textContent = game.name;
       document.getElementById('game-title-input').value = game.name;
@@ -2157,10 +2241,7 @@ document.addEventListener('DOMContentLoaded', () => {
       document.getElementById('edit-game-cover').textContent = game.hasCover ? 'Edit Cover' : 'Add Cover';
       document.getElementById('game-details-image').src = `/covers/${encodeURIComponent(game.id)}?v=${coverVersions.get(game.id) || 0}`;
       document.getElementById('game-details-art').classList.toggle('gs-no-cover', !game.hasCover);
-      document.getElementById('game-details-favorite').textContent = game.favorite ? '★' : '☆';
-      document.getElementById('game-details-favorite-mobile').textContent = game.favorite ? '★' : '☆';
-      document.getElementById('game-details-favorite').classList.toggle('is-favorite', game.favorite);
-      document.getElementById('game-details-favorite-mobile').classList.toggle('is-favorite', game.favorite);
+      syncDetailsFavorite(game.favorite);
       refreshCoverFit(game);applySort(); applySearchFilter();
       resetConfirm.close();
       showNotification('Metadata reset successfully.');
@@ -2189,11 +2270,7 @@ document.addEventListener('DOMContentLoaded', () => {
       document.getElementById('game-details-title').textContent = game.name;
       document.getElementById('game-details-image-title').textContent = game.name;
       titleInput.value = game.name;
-      const oldCard = cardMap.get(game.id);
-      const newCard = createGameCard(game);
-      if (suggestedGameId === game.id) newCard.classList.add('gs-random-selected');
-      oldCard.replaceWith(newCard);
-      cardMap.set(game.id, newCard);
+      replaceGameCard(game);
       applySort();
       applySearchFilter();
       showSaveFeedback(titleSave);
@@ -2213,7 +2290,9 @@ document.addEventListener('DOMContentLoaded', () => {
     fileListController = null;
     detailsGameId = null;
   });
-  settingsDialog.addEventListener('close', () => settingsButton.focus());
+  settingsDialog.addEventListener('close', () => {
+    if (![...openDialogs].some(dialog => dialog.open && !dialog.dataset.closing)) settingsButton.focus();
+  });
   const syncSpeed = () => {
     const next = Number(speedInput.value);
     animationSpeed = Number.isFinite(next) ? Math.max(0, Math.min(3, next)) : 1.1;
@@ -2271,6 +2350,13 @@ document.addEventListener('DOMContentLoaded', () => {
   const viewToggle = document.getElementById('view-toggle');
   const sortButtons = document.querySelectorAll('.gs-sort-menu button');
 
+  function closeSortMenu() {
+    sortMenu.classList.add('hidden');
+    sortButton.classList.remove('gs-control-active');
+    sortButton.setAttribute('aria-expanded', 'false');
+    document.body.classList.remove('gs-sort-open');
+  }
+
   function updateActiveSort() {
     sortButtons.forEach(btn => {
       btn.classList.toggle('active', btn.dataset.sort === currentSort);
@@ -2302,10 +2388,7 @@ document.addEventListener('DOMContentLoaded', () => {
     const clickedSortMenu = e.target.closest('#sort-menu');
 
     if (!clickedSortButton && !clickedSortMenu && (sortPressOutside || e.detail===0)) {
-      sortMenu.classList.add('hidden');
-      sortButton.classList.remove('gs-control-active');
-      sortButton.setAttribute('aria-expanded','false');
-      document.body.classList.remove('gs-sort-open');
+      closeSortMenu();
     }
   });
 
@@ -2314,10 +2397,7 @@ document.addEventListener('DOMContentLoaded', () => {
       currentSort = btn.dataset.sort;
       updateSortIcon(currentSort);
       updateActiveSort();
-      sortMenu.classList.add('hidden');
-      sortButton.classList.remove('gs-control-active');
-      sortButton.setAttribute('aria-expanded','false');
-      document.body.classList.remove('gs-sort-open');
+      closeSortMenu();
       (suggestedGameId||isShuffling?change=>change():transitionLibrary)(() => {
         applySort();
         applySearchFilter();
@@ -2337,35 +2417,37 @@ document.addEventListener('DOMContentLoaded', () => {
       localStorage.setItem('gameshelf:view', currentView);recordSettingChange({view:currentView});
       transitionLibrary(applyViewMode);
 
-    // Close sort menu if open
-    sortMenu.classList.add('hidden');
-    sortButton.classList.remove('gs-control-active');
-      sortButton.setAttribute('aria-expanded','false');
-    document.body.classList.remove('gs-sort-open');
+      // Close sort menu if open
+      closeSortMenu();
     });
   }
 
   /* -------- Keyboard Shortcuts -------- */
   document.addEventListener('keydown', e => {
-    if (settingsDialog.open || detailsDialog.open) return;
+    if (document.body.classList.contains('gs-needs-setup') || document.body.classList.contains('gs-profile-required')) return;
+    if (settingsDialog.open || detailsDialog.open || openDialogs.size > 0 || document.querySelector?.('dialog[open]')) return;
     const searchInput = document.getElementById('search-input');
     if (!searchInput) return;
 
     const activeTag = document.activeElement?.tagName;
 
     /* "/" always focus search (unless already typing an input) */
-    if (e.key === '/' && activeTag !== 'INPUT' && activeTag !== 'TEXTAREA') {
+    if (e.key === '/' && !e.ctrlKey && !e.metaKey && !e.altKey && activeTag !== 'INPUT' && activeTag !== 'TEXTAREA' && activeTag !== 'SELECT' && !document.activeElement?.isContentEditable) {
       e.preventDefault();
       searchInput.focus();
       searchInput.select();
       return;
     }
 
-    /* "Escape" clears search or the random spotlight and closes sort menu */
+    /* "Escape" closes sort menu first, or clears search / random spotlight */
     if (e.key === 'Escape') {
-      const sortMenu = document.getElementById('sort-menu');
-      if (sortMenu) {
-        sortMenu.classList.add('hidden');
+      const sortWasOpen = Boolean(sortMenu && !sortMenu.classList.contains('hidden'));
+      if (sortWasOpen) {
+        closeSortMenu();
+        if (sortMenu.contains?.(document.activeElement) || document.activeElement === sortButton) {
+          sortButton.focus();
+        }
+        return;
       }
 
       if (searchInput.value !== '') {
@@ -2407,8 +2489,9 @@ async function saveCoverStretch(){
  catch(error){showNotification(error.message);}finally{button.disabled=false;}
 }
 function syncSetupResume(){
- const value=serverSettings;if(!value)return;const hasLibrary=value.rootDir||value.rootDirs?.length||value.sources?.length;
- const unfinished=!value.setupCompleted&&(value.setupStatus==='skipped'||value.setupStatus==='pending'||!value.setupStatus);document.getElementById('resume-setup-option').hidden=!unfinished;document.getElementById('resume-setup-option').classList.toggle('gs-setup-pending',unfinished);document.body.classList.toggle('gs-setup-unfinished',unfinished);
+ const value=serverSettings;if(!value)return;
+ const unfinished=value.setupStatus==='skipped'||(!value.setupCompleted&&(value.setupStatus==='pending'||!value.setupStatus));
+ document.getElementById('resume-setup-option').hidden=!unfinished;document.getElementById('resume-setup-option').classList.toggle('gs-setup-pending',unfinished);document.body.classList.toggle('gs-setup-unfinished',unfinished);
 }
 
 function backupPassphraseChecks(value){return {length:[...value].length>=8,upper:/\p{Lu}/u.test(value),lower:/\p{Ll}/u.test(value),number:/\p{Nd}/u.test(value),symbol:/[\p{P}\p{S}]/u.test(value)};}
@@ -2416,7 +2499,7 @@ function profileBackupKey(id){const value=document.getElementById(id).value;if(!
 
 document.addEventListener('DOMContentLoaded',()=>{
  const $=id=>document.getElementById(id),field=$('export-profile-key');
- function syncKey(){const checks=backupPassphraseChecks(field.value);for(const item of $('backup-key-requirements').children)item.classList.toggle('is-met',checks[item.dataset.check]);$('export-unprotected-option').hidden=!!field.value;const show=$('backup-key-show'),visible=field.type==='text';show.dataset.tooltip=visible?'Hide passphrase':'Show passphrase';show.setAttribute('aria-label',show.dataset.tooltip);show.setAttribute('aria-pressed',String(visible));show.innerHTML=visible?'<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 3l18 18M10 5.2A12 12 0 0 1 12 5c6 0 10 7 10 7a20 20 0 0 1-4.2 4.7M6.2 6.2A21 21 0 0 0 2 12s4 7 10 7a12 12 0 0 0 4.1-.7M10 10a3 3 0 0 0 4 4"/></svg>':'<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2 12s4-7 10-7 10 7 10 7-4 7-10 7S2 12 2 12Z"/><circle cx="12" cy="12" r="3"/></svg>';}
+ function syncKey(){const checks=backupPassphraseChecks(field.value);for(const item of $('backup-key-requirements').children)item.classList.toggle('is-met',checks[item.dataset.check]);const includeProfiles=!$('export-profile-options').hidden&&$('export-profiles').checked;$('export-unprotected-option').hidden=!includeProfiles||!!field.value;const show=$('backup-key-show'),visible=field.type==='text';show.dataset.tooltip=visible?'Hide passphrase':'Show passphrase';show.setAttribute('aria-label',show.dataset.tooltip);show.setAttribute('aria-pressed',String(visible));show.innerHTML=visible?'<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 3l18 18M10 5.2A12 12 0 0 1 12 5c6 0 10 7 10 7a20 20 0 0 1-4.2 4.7M6.2 6.2A21 21 0 0 0 2 12s4 7 10 7a12 12 0 0 0 4.1-.7M10 10a3 3 0 0 0 4 4"/></svg>':'<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2 12s4-7 10-7 10 7 10 7-4 7-10 7S2 12 2 12Z"/><circle cx="12" cy="12" r="3"/></svg>';}
  field.addEventListener('input',syncKey);$('export-dialog').addEventListener('close',()=>{field.type='password';syncKey();});syncKey();
  $('backup-key-generate').addEventListener('click',()=>{const bytes=crypto.getRandomValues(new Uint8Array(20)),alphabet='ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnopqrstuvwxyz23456789-_$!';const generated=['A','a','7','!',...[...bytes].map(b=>alphabet[b%alphabet.length])];for(let i=generated.length-1;i>0;i--){const j=crypto.getRandomValues(new Uint32Array(1))[0]%(i+1);[generated[i],generated[j]]=[generated[j],generated[i]];}field.value=generated.join('');field.dispatchEvent(new Event('input'));showNotification('Backup Passphrase generated. Copy it somewhere safe.');animateControl($('backup-key-generate'));});
  $('backup-key-copy').addEventListener('click',async()=>{if(!field.value){showNotification('Enter or generate a passphrase first.','error');return;}try{await navigator.clipboard.writeText(field.value);showNotification('Backup Passphrase copied.');animateControl($('backup-key-copy'));}catch{showNotification('Clipboard is unavailable. Select and copy the passphrase.','error');}});

@@ -104,7 +104,7 @@ test('folder selection waits for edits and invalid repeated submissions stay dis
  const r=fullUI(`$('setup-add-folder').click();result.empty=$('source-folder-use').disabled;$('source-folder-path').value='/bad/folder';$('source-folder-path').dispatchEvent(new Event('input'));result.edited=!$('source-folder-use').disabled;$('source-folder-use').click();await pause();result.validationMessage=$('source-folder-status').textContent;result.unchanged=$('source-folder-use').disabled;$('source-folder-path').value='/library/Other';$('source-folder-path').dispatchEvent(new Event('input'));result.newEdit=!$('source-folder-use').disabled;`,{setup:true});assert.equal(r.empty,true);assert.equal(r.edited,true);assert.match(r.validationMessage,/mounted library/);assert.equal(r.unchanged,true);assert.equal(r.newEdit,true);
 });
 test('Playlist controls use standard text heights, borderless large info icons, and synchronized accessible details actions',()=>{
- const r=fullUI(`document.querySelector('.gs-card-cart').click();$('open-cart').click();await pause();const remove=document.querySelector('#cart-items button');result.removeHeight=remove.offsetHeight;result.font=getComputedStyle(remove).fontSize;$('cart-close').click();await pause();result.beforeLabel=$('game-details-cart').getAttribute('aria-label');document.querySelector('.gs-card-info').click();await pause();const icon=$('game-details-cart');result.label=icon.getAttribute('aria-label');icon.focus();result.border=getComputedStyle(icon).borderWidth;result.outline=getComputedStyle(icon).outlineWidth;result.iconSize=getComputedStyle(icon).fontSize;`);assert.equal(r.removeHeight,40);assert.equal(r.beforeLabel,'Add to Playlist');assert.equal(r.label,'Remove from Playlist');assert.equal(r.border,'0px');assert.equal(r.outline,'0px');assert.equal(r.iconSize,'24px');
+ const r=fullUI(`document.querySelector('.gs-card-cart').click();$('open-cart').click();await pause();const remove=document.querySelector('#cart-items button');result.removeHeight=remove.offsetHeight;result.font=getComputedStyle(remove).fontSize;$('cart-close').click();await pause();result.beforeLabel=$('game-details-cart').getAttribute('aria-label');document.querySelector('.gs-card-info').click();await pause();const icon=$('game-details-cart');result.label=icon.getAttribute('aria-label');icon.focus();result.border=getComputedStyle(icon).borderWidth;result.outline=getComputedStyle(icon).outlineWidth;result.iconSize=getComputedStyle(icon).fontSize;`);assert.equal(r.removeHeight,40);assert.equal(r.beforeLabel,'Add to Playlist');assert.equal(r.label,'Remove from Playlist');assert.equal(r.border,'0px');assert.equal(r.outline,'2px');assert.equal(r.iconSize,'24px');
 });
 
 test('dynamic help and menu options animate height in both directions and honor motion off',()=>{
@@ -129,7 +129,23 @@ test('PIN prompt offers optional five-minute remembrance and Guardian can hide a
 });
 test('UI scaling is bounded, saved on release, exported, and preserves normal wheel scrolling',()=>{
  const r=fullUI(`result.initial=uiScale;result.exported=capturePreferences()['ui-scale'];$('dynamic-scale').checked=false;$('dynamic-scale').dispatchEvent(new Event('change'));await pause();$('ui-scale').value='.75';$('ui-scale').dispatchEvent(new Event('input'));result.beforeRelease=uiScale;$('ui-scale').dispatchEvent(new Event('change'));await pause();result.low=uiScale;$('ui-scale').value='1.5';$('ui-scale').dispatchEvent(new Event('change'));await pause();result.high=uiScale;result.saved=localStorage.getItem('gameshelf:ui-scale');result.output=$('ui-scale-value').textContent;const zoom=new WheelEvent('wheel',{ctrlKey:true,cancelable:true}),scroll=new WheelEvent('wheel',{cancelable:true});document.dispatchEvent(zoom);document.dispatchEvent(scroll);result.zoomPrevented=zoom.defaultPrevented;result.scrollPrevented=scroll.defaultPrevented;`);
- assert.equal(r.initial,1);assert.equal(r.beforeRelease,1);assert.equal(r.exported,'1');assert.equal(r.low,.75);assert.equal(r.high,1.5);assert.equal(r.saved,'1.5');assert.equal(r.output,'150%');assert.equal(r.zoomPrevented,true);assert.equal(r.scrollPrevented,false);
+ assert.equal(r.initial,1);assert.equal(r.beforeRelease,1);assert.equal(r.exported,'1');assert.equal(r.low,.75);assert.equal(r.high,1.5);assert.equal(r.saved,'1.5');assert.equal(r.output,'150%');assert.equal(r.zoomPrevented,false);assert.equal(r.scrollPrevented,false);
+});
+
+test('browser zoom shortcuts stay native and pixel density cannot amplify automatic UI scaling',()=>{
+ const r=fullUI(`
+  result.shortcuts=[];
+  for(const modifier of ['ctrlKey','metaKey'])for(const key of ['+','=','-','0']){
+   const event=new KeyboardEvent('keydown',{key,[modifier]:true,cancelable:true,bubbles:true});document.dispatchEvent(event);result.shortcuts.push(event.defaultPrevented);
+  }
+  result.scales=[];
+  for(const [width,height,expected]of [[1920,1080,1],[2560,1440,1.25],[3840,2160,1.5]]){
+   Object.defineProperty(screen,'width',{configurable:true,value:width});Object.defineProperty(screen,'height',{configurable:true,value:height});
+   for(const ratio of [1,1.5,2,3]){Object.defineProperty(window,'devicePixelRatio',{configurable:true,value:ratio});result.scales.push({expected,actual:detectedUIScale()});}
+  }
+ `);
+ assert.ok(r.shortcuts.every(prevented=>!prevented),JSON.stringify(r.shortcuts));
+ assert.ok(r.scales.every(({actual,expected})=>actual===expected),JSON.stringify(r.scales));
 });
 
 test('cover tools and sliders are compact, evenly sized, draggable beyond snapping, and give live hints',()=>{
@@ -212,3 +228,64 @@ for (const setup of [true, false]) {
   }
  });
 }
+
+
+test('closing log configuration releases its logging menu lease and requires PIN again on reopen',()=>{
+ const r=fullUI(`
+  $('build-info').click();await pause();$('settings-advanced').click();await pause();
+  const before=requests.filter(x=>x.url==='/api/access/leave').length;
+  $('configure-logs').click();await pause();
+  result.firstPrompt=$('pin-dialog').open;
+  $('pin-entry').value='7392';$('pin-form').requestSubmit();await pause(120);
+  result.opened=$('log-config-dialog').open;
+  $('log-config-close').click();await pause(80);
+  result.leaves=requests.filter(x=>x.url==='/api/access/leave').slice(before).map(x=>JSON.parse(x.body).scope);
+  $('configure-logs').click();await pause();
+  result.secondPrompt=$('pin-dialog').open;result.reopenedDirectly=$('log-config-dialog').open;
+ `,{configured:true,live:true,rules:{logging:{mode:'pin'}}});
+ assert.equal(r.firstPrompt,true);assert.equal(r.opened,true);assert.ok(r.leaves.includes('logging'),JSON.stringify(r.leaves));
+ assert.equal(r.secondPrompt,true);assert.equal(r.reopenedDirectly,false);
+});
+
+test('health dialog supports drag-safe backdrop dismissal, semantic status badges, contextual Configure name, and valid section aria-labelledby targets',()=>{
+ const r=fullUI(`
+  const dangling=[];
+  for(const el of document.querySelectorAll('[aria-labelledby]')){
+   for(const id of el.getAttribute('aria-labelledby').split(/\\s+/).filter(Boolean)){
+    if(!document.getElementById(id))dangling.push({tag:el.tagName,id:el.id||el.className,missing:id});
+   }
+  }
+  result.dangling=dangling;
+  $('open-library-health').click();await pause(120);
+  const dialog=$('health-dialog'),rect=dialog.getBoundingClientRect();
+  const badge=dialog.querySelector('.gs-health-indicator');
+  badge.focus();
+  result.badgeRole=badge.getAttribute('role');result.badgeLabel=badge.getAttribute('aria-label');result.badgeOutline=getComputedStyle(badge).outlineWidth;
+  result.configureLabel=$('health-configure').getAttribute('aria-label');
+  const outsideX=Math.max(1,rect.left-20),outsideY=Math.max(1,rect.top-20);
+  dialog.dispatchEvent(new PointerEvent('pointerdown',{bubbles:true,button:0,clientX:rect.left+20,clientY:rect.top+20}));
+  dialog.dispatchEvent(new PointerEvent('pointerup',{bubbles:true,button:0,clientX:outsideX,clientY:outsideY}));
+  dialog.dispatchEvent(new MouseEvent('click',{bubbles:true,clientX:outsideX,clientY:outsideY}));
+  result.retainedAfterDrag=dialog.open;
+  dialog.dispatchEvent(new PointerEvent('pointerdown',{bubbles:true,button:0,clientX:outsideX,clientY:outsideY}));
+  dialog.dispatchEvent(new PointerEvent('pointerup',{bubbles:true,button:0,clientX:outsideX,clientY:outsideY}));
+  dialog.dispatchEvent(new MouseEvent('click',{bubbles:true,clientX:outsideX,clientY:outsideY}));
+  await pause(40);result.closedOnBackdrop=!dialog.open;
+ `,{configured:false,live:true});
+ assert.deepEqual(r.dangling,[]);
+ assert.equal(r.badgeRole,'img');assert.match(r.badgeLabel,/Healthy|Degraded/);assert.equal(r.badgeOutline,'2px');
+ assert.equal(r.configureLabel,'Configure monitoring options');
+ assert.equal(r.retainedAfterDrag,true);assert.equal(r.closedOnBackdrop,true);
+});
+
+
+test('Settings uses one readable column in a narrow landscape browser viewport',()=>{
+ const r=fullUI(`$('build-info').click();await pause(250);const dialog=$('settings-dialog'),box=dialog.getBoundingClientRect();result.columns=getComputedStyle(dialog).gridTemplateColumns.split(' ').length;result.bounds=box.left>=0&&box.right<=innerWidth+1&&box.top>=0&&box.bottom<=innerHeight+1;result.overflow=document.documentElement.scrollWidth>innerWidth;`,{width:632,height:452,live:true});
+ assert.equal(r.columns,1);assert.equal(r.bounds,true);assert.equal(r.overflow,false);
+});
+
+
+test('browser fixture honors explicitly requested narrow and short viewport heights',()=>{
+ const r=fullUI(`result.width=innerWidth;result.height=innerHeight;`,{width:390,height:520,live:true});
+ assert.equal(r.width,390);assert.equal(r.height,520);
+});

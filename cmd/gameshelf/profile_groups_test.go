@@ -1,15 +1,24 @@
 package main
 
 import (
+	"archive/zip"
+	"bytes"
+	"context"
 	"crypto/rand"
 	"encoding/base64"
 	"encoding/json"
+	"io"
+	"net"
 	"net/http"
+	"net/http/httptest"
 	"os"
+	"os/exec"
+	"path/filepath"
 	"reflect"
 	"sort"
 	"strings"
 	"testing"
+	"time"
 )
 
 func TestPersonalApprovalCannotBecomeGuardianApproval(t *testing.T) {
@@ -738,4 +747,321 @@ func TestRemoveGuardianPreservesOtherIdentityAndLastRemovalNeedsConsent(t *testi
 	if !disabled || count != 1 {
 		t.Fatal("saved profiles lost or remain enabled")
 	}
+}
+
+type migrationAcceptanceFixture struct {
+	Root, Data string
+	RemoteID   string
+	Remote     bool
+	Rules      map[string]map[string]accessRule
+}
+
+func TestLegacyGroupsToDirectRolesAcceptance(t *testing.T) {
+	root, data := setupFreshServer(t)
+	allowed, hidden := filepath.Join(root, "AllowedShelf"), filepath.Join(root, "HiddenShelf")
+	writeFixture := func(directory, name string) {
+		t.Helper()
+		path := filepath.Join(directory, name)
+		if err := os.MkdirAll(path, 0700); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(filepath.Join(path, "game.bin"), []byte(name+" fixture bytes"), 0600); err != nil {
+			t.Fatal(err)
+		}
+	}
+	writeFixture(allowed, "Allowed")
+	writeFixture(allowed, "Excluded")
+	writeFixture(hidden, "Hidden")
+	settings := serverSettings{RootDir: allowed, RootDirs: []string{allowed, hidden}, DataDir: data, RefreshInterval: "0", SetupCompleted: true, SetupStatus: "complete"}
+	remoteID := newSourceID()
+	remote := false
+	if binary, err := exec.LookPath(rcloneBinary); err == nil {
+		remoteRoot := t.TempDir()
+		writeFixture(remoteRoot, "Remote")
+		listener, err := net.Listen("tcp", "127.0.0.1:0")
+		if err != nil {
+			t.Fatal(err)
+		}
+		address := listener.Addr().String()
+		listener.Close()
+		ctx, cancel := context.WithCancel(t.Context())
+		server := exec.CommandContext(ctx, binary, "serve", "webdav", remoteRoot, "--addr", address, "--user", "reader", "--pass", "fixture-password", "--read-only", "--log-level", "ERROR")
+		var logs bytes.Buffer
+		server.Stderr = &logs
+		if err := server.Start(); err != nil {
+			cancel()
+			t.Fatal(err)
+		}
+		t.Cleanup(func() { cancel(); server.Wait() })
+		ready := false
+		for attempt := 0; attempt < 100; attempt++ {
+			if conn, err := net.DialTimeout("tcp", address, 50*time.Millisecond); err == nil {
+				conn.Close()
+				ready = true
+				break
+			}
+			time.Sleep(20 * time.Millisecond)
+		}
+		if !ready {
+			t.Fatal("WebDAV fixture did not start")
+		}
+		settings.Sources = []networkSource{{ID: remoteID, Name: "Fixture remote", Protocol: "webdav", URL: "http://" + address, Username: "reader", Password: "fixture-password", ServerBoundaryConfirmed: true}}
+		remote = true
+	} else {
+		t.Run("remote-fixture", func(t *testing.T) { t.Skip("rclone unavailable; local matrix still runs") })
+	}
+	mountedLibraryRoots = []string{root}
+	if err := saveServerSettings(settings); err != nil {
+		t.Fatal(err)
+	}
+	familyCreate(t, nil)
+	db := defaultProfileDB()
+	db.Enabled, db.GroupDefaultsVersion, db.SelectionVersion = true, 1, 1
+	db.Groups = map[string]familyGroup{
+		"g-local":       {ID: "g-local", Name: "Local", Roles: []string{"child"}, LibraryPolicy: "selected", Libraries: []string{localLibraryID(allowed)}},
+		"g-remote":      {ID: "g-remote", Name: "Remote", Roles: []string{"child"}, LibraryPolicy: "selected", Libraries: []string{remoteID}},
+		"g-denied":      {ID: "g-denied", Name: "Denied", Roles: []string{"child"}, LibraryPolicy: "selected", Libraries: []string{"unassigned"}},
+		"g-no-download": {ID: "g-no-download", Name: "Browse only", Roles: []string{"child"}, Rules: map[string]accessRule{"downloads": {Mode: "disable"}}, LibraryPolicy: "selected", Libraries: []string{localLibraryID(allowed)}},
+	}
+	noPIN := false
+	fixture := migrationAcceptanceFixture{Root: root, Data: data, RemoteID: remoteID, Remote: remote, Rules: map[string]map[string]accessRule{}}
+	for _, id := range []string{"local", "remote", "denied", "no-download"} {
+		p := familyProfile{ID: id, Nickname: id, Groups: []string{"g-" + id}, PINRequired: &noPIN, InheritLibraries: true, AllLibraries: true, AllGames: true}
+		db.Profiles[id] = p
+		fixture.Rules[id] = legacyEffectiveRulesOracle(db, p)
+	}
+	db.Profiles["game"] = familyProfile{ID: "game", Nickname: "Game limited", Groups: []string{"g-local"}, PINRequired: &noPIN, InheritLibraries: true, AllLibraries: true, Games: []string{"allowed"}}
+	fixture.Rules["game"] = legacyEffectiveRulesOracle(db, db.Profiles["game"])
+	legacy, err := json.Marshal(db)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err = os.WriteFile(profilePath(), legacy, 0600); err != nil {
+		t.Fatal(err)
+	}
+	fixturePath := filepath.Join(t.TempDir(), "fixture.json")
+	if err = saveJSONFile(fixturePath, fixture, 0600); err != nil {
+		t.Fatal(err)
+	}
+	binary, err := os.Executable()
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, phase := range []string{"load-and-save", "restart"} {
+		cmd := exec.CommandContext(t.Context(), binary, "-test.run=^TestLegacyGroupsMigrationProcess$", "-test.v")
+		cmd.Env = append(os.Environ(), "GAMESHELF_MIGRATION_FIXTURE="+fixturePath, "GAMESHELF_MIGRATION_PHASE="+phase)
+		output, err := cmd.CombinedOutput()
+		t.Logf("%s:\n%s", phase, output)
+		if err != nil {
+			t.Fatalf("migration subprocess %s: %v", phase, err)
+		}
+	}
+	t.Log("Compatible legacy runtime baseline not run; expected rules use the independent legacy oracle.")
+}
+
+func TestLegacyGroupsMigrationProcess(t *testing.T) {
+	path := os.Getenv("GAMESHELF_MIGRATION_FIXTURE")
+	if path == "" {
+		t.Skip("subprocess helper for TestLegacyGroupsToDirectRolesAcceptance")
+	}
+	var fixture migrationAcceptanceFixture
+	raw, err := os.ReadFile(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err = json.Unmarshal(raw, &fixture); err != nil {
+		t.Fatal(err)
+	}
+	t.Setenv("GAMESHELF_ROOT", fixture.Root)
+	t.Setenv("GAMESHELF_DATA_DIR", fixture.Data)
+	t.Setenv("GAMESHELF_REFRESH_INTERVAL", "0")
+	settings := initializeServerSettings()
+	rootDir, rootDirs, dataDir = settings.RootDir, libraryRoots(settings), settings.DataDir
+	mountedLibraryRoots = []string{fixture.Root}
+	setActiveSources(settings.Sources)
+	setupRequired.Store(false)
+	if err = refreshGames(); err != nil {
+		t.Fatal(err)
+	}
+	before, err := os.ReadFile(profilePath())
+	if err != nil {
+		t.Fatal(err)
+	}
+	mux := http.NewServeMux()
+	registerAppRoutes(mux)
+	gate := setupGate(profileGate(accessGate(mux)))
+	call := func(method, path string, body any, cookies ...*http.Cookie) *httptest.ResponseRecorder {
+		t.Helper()
+		return profileTestCall(t, gate, method, path, body, cookies, nil)
+	}
+	ids := map[string]string{}
+	for id, entry := range gamesMap {
+		ids[entry.Game.Name] = id
+	}
+	wantGames := 3
+	if fixture.Remote {
+		wantGames++
+	}
+	if len(ids) != wantGames {
+		t.Fatalf("indexed fixture games: %v", ids)
+	}
+	verifyDB := func(persisted bool) {
+		t.Helper()
+		profileMu.Lock()
+		db, err := readProfileDBLocked()
+		profileMu.Unlock()
+		if err != nil {
+			t.Fatal(err)
+		}
+		if len(db.Groups) != 0 || db.GroupDefaultsVersion != groupMigrationVersion {
+			t.Fatal("legacy groups were not migrated")
+		}
+		for id, want := range fixture.Rules {
+			p := db.Profiles[id]
+			if len(p.Groups) != 0 || p.InheritLibraries || p.AllLibraries || p.AllGames != (id != "game") {
+				t.Fatalf("%s assignment widened or retained legacy state: %+v", id, p)
+			}
+			expectedLibrary := "unassigned"
+			if id == "local" || id == "no-download" || id == "game" {
+				expectedLibrary = localLibraryID(filepath.Join(fixture.Root, "AllowedShelf"))
+			}
+			if id == "remote" {
+				expectedLibrary = fixture.RemoteID
+			}
+			if !reflect.DeepEqual(p.Libraries, []string{expectedLibrary}) {
+				t.Fatalf("%s libraries: %v", id, p.Libraries)
+			}
+			if id == "game" && !reflect.DeepEqual(p.Games, []string{"allowed"}) {
+				t.Fatalf("individual game limits changed: %v", p.Games)
+			}
+			if got := mergedProfileRules(db, p); !reflect.DeepEqual(got, want) {
+				t.Fatalf("%s migrated rules differ from legacy oracle", id)
+			}
+			if persisted && id == "local" && p.Nickname != "Local Updated" {
+				t.Fatal("saved nickname did not survive")
+			}
+		}
+		if persisted {
+			disk, err := os.ReadFile(profilePath())
+			if err != nil {
+				t.Fatal(err)
+			}
+			if bytes.Contains(disk, []byte(`"groups"`)) || bytes.Contains(disk, []byte(`"inheritLibraries"`)) {
+				t.Fatal("legacy fields persisted")
+			}
+		}
+	}
+	verifyZIP := func(body []byte, name string) {
+		t.Helper()
+		archive, err := zip.NewReader(bytes.NewReader(body), int64(len(body)))
+		if err != nil {
+			t.Fatal(err)
+		}
+		if len(archive.File) != 1 || !strings.HasSuffix(archive.File[0].Name, "game.bin") {
+			t.Fatalf("unexpected archive entries: %v", archive.File)
+		}
+		reader, err := archive.File[0].Open()
+		if err != nil {
+			t.Fatal(err)
+		}
+		payload, err := io.ReadAll(reader)
+		reader.Close()
+		if err != nil || !bytes.Equal(payload, []byte(name+" fixture bytes")) {
+			t.Fatalf("%s download payload mismatch: %v", name, err)
+		}
+	}
+	matrix := func(phase string) *http.Cookie {
+		t.Helper()
+		var first *http.Cookie
+		for _, profileID := range []string{"local", "remote", "denied", "no-download", "game"} {
+			login := call("POST", "/api/profiles/login", map[string]string{"id": profileID, "pin": ""})
+			if login.Code != 200 {
+				t.Fatalf("%s/%s login: %d %s", phase, profileID, login.Code, login.Body.String())
+			}
+			cookie := cookieNamed(t, login, "gameshelf-profile")
+			if first == nil {
+				first = cookie
+			}
+			browse := call("GET", "/api/games", nil, cookie)
+			if browse.Code != 200 {
+				t.Fatalf("%s/%s browse: %d", phase, profileID, browse.Code)
+			}
+			var games []Game
+			if err := json.Unmarshal(browse.Body.Bytes(), &games); err != nil {
+				t.Fatal(err)
+			}
+			visible := map[string]bool{}
+			for _, game := range games {
+				visible[game.Name] = true
+			}
+			for name, id := range ids {
+				allowedLibrary := ((name == "Allowed" || name == "Excluded") && (profileID == "local" || profileID == "no-download")) || (name == "Remote" && profileID == "remote") || (name == "Allowed" && profileID == "game")
+				if visible[name] != allowedLibrary {
+					t.Fatalf("%s/%s visibility for %s: %v", phase, profileID, name, visible)
+				}
+				status := 404
+				if allowedLibrary {
+					status = 200
+					if profileID == "no-download" {
+						status = 403
+					}
+				}
+				for _, route := range []string{"/download/" + id, "/api/game-file/" + id + "?path=game.bin", "/download-cart?game=" + id, "/download-playlist?game=" + id} {
+					response := call("GET", route, nil, cookie)
+					if response.Code != status {
+						t.Fatalf("%s/%s %s: got %d want %d (%s)", phase, profileID, route, response.Code, status, response.Body.String())
+					}
+					if status == 200 {
+						if strings.HasPrefix(route, "/api/game-file/") {
+							if !bytes.Equal(response.Body.Bytes(), []byte(name+" fixture bytes")) {
+								t.Fatal("individual file bytes mismatch")
+							}
+						} else {
+							verifyZIP(response.Body.Bytes(), name)
+						}
+					} else if bytes.Contains(response.Body.Bytes(), []byte("fixture bytes")) {
+						t.Fatal("denied response exposed file content")
+					}
+				}
+			}
+		}
+		t.Logf("%s: browse/file/ZIP/cart/Playlist matrix passed (remote=%v)", phase, fixture.Remote)
+		return first
+	}
+	phase := os.Getenv("GAMESHELF_MIGRATION_PHASE")
+	if phase == "restart" {
+		verifyDB(true)
+		matrix("after process restart")
+		return
+	}
+	if phase != "load-and-save" {
+		t.Fatalf("unknown fixture phase: %s", phase)
+	}
+	verifyDB(false)
+	oldCookie := matrix("candidate load")
+	disk, err := os.ReadFile(profilePath())
+	if err != nil || !bytes.Equal(before, disk) {
+		t.Fatal("loading/logging in rewrote legacy data before save")
+	}
+	unlock := call("POST", "/api/access/unlock", map[string]any{"pin": "7392", "actions": []string{"admin"}, "remember": true})
+	if unlock.Code != 200 {
+		t.Fatalf("Guardian unlock: %d %s", unlock.Code, unlock.Body.String())
+	}
+	guardian := cookieNamed(t, unlock, "gameshelf-family")
+	profileMu.Lock()
+	db, err := readProfileDBLocked()
+	profileMu.Unlock()
+	if err != nil {
+		t.Fatal(err)
+	}
+	p := db.Profiles["local"]
+	saved := call("POST", "/api/profiles", map[string]any{"operation": "profile", "profile": map[string]any{"id": p.ID, "nickname": "Local Updated", "roles": p.Roles, "allLibraries": p.AllLibraries, "libraries": p.Libraries, "allGames": p.AllGames, "games": p.Games, "pinRequired": false}}, guardian)
+	if saved.Code != 200 {
+		t.Fatalf("authenticated profile save: %d %s", saved.Code, saved.Body.String())
+	}
+	if response := call("GET", "/api/games", nil, oldCookie); response.Code != 401 {
+		t.Fatalf("pre-save session survived: %d", response.Code)
+	}
+	verifyDB(true)
+	matrix("after authenticated save")
 }
