@@ -9,6 +9,10 @@ const assert=require('node:assert/strict'),{spawn}=require('node:child_process')
  const command=(method,params={},sessionId=session)=>new Promise((resolve,reject)=>{const current=++id;pending.set(current,{resolve,reject});browser.stdio[3].write(JSON.stringify({id:current,method,params,sessionId})+'\0');});
  const evaluate=async expression=>{const result=await command('Runtime.evaluate',{expression,returnByValue:true,awaitPromise:true});if(result.exceptionDetails)throw new Error(JSON.stringify(result.exceptionDetails));return result.result.value;};
  async function waitFor(expression){for(let i=0;i<160;i++){if(await evaluate(expression))return;await pause(50);}const state=await evaluate("({dialogs:[...document.querySelectorAll('dialog[open]')].map(d=>({id:d.id,closing:!!d.dataset.closing})),notice:document.querySelector('#notification-text')?.textContent,submitDisabled:document.querySelector('#pin-submit')?.disabled})");throw new Error('Timed out waiting for '+expression+'; state='+JSON.stringify(state));}
+ async function saveProfileAndWaitForClose(action){
+  await evaluate("window.liveProfileEditorClosed=false;document.querySelector('#profile-editor-dialog').addEventListener('close',()=>{window.liveProfileEditorClosed=true},{once:true});"+action);
+  await waitFor("window.liveProfileEditorClosed===true");
+ }
  const deadline=setTimeout(()=>{browser.kill();process.stderr.write('Profile integration timed out');process.exitCode=1;},30000);deadline.unref();
  try{
   const {targetId}=await command('Target.createTarget',{url:'about:blank'},undefined);session=(await command('Target.attachToTarget',{targetId,flatten:true},undefined)).sessionId;
@@ -88,26 +92,27 @@ const assert=require('node:assert/strict'),{spawn}=require('node:child_process')
   await evaluate("document.querySelector('#pin-entry').value='7392';document.querySelector('#pin-form').requestSubmit()");
   await waitFor("document.querySelector('#profiles-dialog').open&&!document.querySelector('#pin-dialog').open&&!document.querySelector('#profiles-list').textContent.includes('Sam Second')&&document.querySelector('#profiles-list').textContent.includes('Jamie Personal')");
   assert.equal(await evaluate("fetch('/api/profiles?manage=1').then(r=>r.json()).then(r=>r.profiles.find(p=>p.nickname==='Jamie Personal').favorites.allowed)"),true);
-  await evaluate("document.querySelector('#profiles-list [aria-label=\"Edit Jamie Personal\"]').click()");await waitFor("document.querySelector('#profile-editor-dialog').open");
+  await evaluate("document.querySelector('#profiles-list [aria-label=\"Edit Jamie Personal\"]').click()");await waitFor("document.querySelector('#profile-editor-dialog').open&&!document.querySelector('#profile-editor-dialog').dataset.closing&&!document.querySelector('#profile-editor-save').disabled");
   await evaluate("document.querySelector('#profile-photo').click()");await waitFor("document.querySelector('#avatar-dialog').open");
   await waitFor("document.querySelector('[data-avatar=\"builtin:cosmic-fox\"] img').naturalWidth===256");
   await evaluate("document.querySelector('[data-avatar=\"builtin:cosmic-fox\"]').click()");
   await waitFor("!document.querySelector('#avatar-select').disabled");
   await evaluate("document.querySelector('#avatar-select').click()");
   await waitFor("!document.querySelector('#avatar-dialog').open&&document.querySelector('#profile-photo-image').src.includes('cosmic-fox')");
-  await evaluate("document.querySelector('#profile-nickname').value='Jamie Updated';document.querySelector('#profile-editor-save').click()");
-  await waitFor("document.querySelector('#profiles-list').textContent.includes('Jamie Updated')");
+  await saveProfileAndWaitForClose("document.querySelector('#profile-nickname').value='Jamie Updated';document.querySelector('#profile-editor-save').click()");
+  await waitFor("document.querySelector('#profiles-list').textContent.includes('Jamie Updated')&&!document.querySelector('#profile-editor-dialog').open");
   assert.equal(await evaluate("document.querySelector('#pin-dialog').open"),false,'save repeated Guardian PIN prompt');
   assert.equal(await evaluate("fetch('/api/profiles').then(r=>r.json()).then(r=>r.needsProfile)"),true,'profile edit failed to revoke login');
   assert.equal(await evaluate("fetch('/api/profiles').then(r=>r.json()).then(r=>r.profiles.find(p=>p.nickname==='Jamie Updated').avatar)"),'builtin:cosmic-fox');
   // Change individual library grants through the profile editor and exercise fresh sessions.
   await evaluate("document.querySelector('#profiles-list [aria-label=\"Edit Jamie Updated\"]').click()");
-  await waitFor("document.querySelector('#profile-editor-dialog').open");
+  await waitFor("document.querySelector('#profile-editor-dialog').open&&!document.querySelector('#profile-editor-dialog').dataset.closing&&!document.querySelector('#profile-editor-save').disabled");
   assert.equal(await evaluate("document.querySelector('#profile-all-libraries').checked"),false);
   await evaluate("{const input=document.querySelector('#profile-library-choices input');input.checked=false;input.dispatchEvent(new Event('change'));document.querySelector('#profile-editor-save').click()}");
   await waitFor("document.querySelector('#profile-no-library-dialog').open");
-  await evaluate("document.querySelector('#profile-no-library-save').click()");
-  await waitFor("!document.querySelector('#profile-editor-dialog').open");
+  await saveProfileAndWaitForClose("document.querySelector('#profile-no-library-save').click()");
+  const savedLimits=await evaluate("fetch('/api/profiles?manage=1').then(r=>r.json()).then(data=>{const p=data.profiles.find(p=>p.nickname==='Jamie Updated');return {allLibraries:p.allLibraries,libraries:p.libraries||[]}})");
+  assert.deepEqual(savedLimits,{allLibraries:false,libraries:[]},'library removal did not persist');
   const signIn="fetch('/api/profiles?manage=1').then(r=>r.json()).then(data=>fetch('/api/profiles/login',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({id:data.profiles.find(p=>p.nickname==='Jamie Updated').id,pin:'2468'})})).then(r=>r.status)";
   assert.equal(await evaluate(signIn),200);
   assert.deepEqual(await evaluate("fetch('/api/games').then(r=>r.json())"),[]);
@@ -116,9 +121,8 @@ const assert=require('node:assert/strict'),{spawn}=require('node:child_process')
   // Signing in clears prior Guardian approvals; approve management again.
   assert.equal(await evaluate("fetch('/api/access/unlock',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({pin:'7392',actions:['admin'],remember:true})}).then(r=>r.status)"),200);
   await evaluate("document.querySelector('#profiles-list [aria-label=\"Edit Jamie Updated\"]').click()");
-  await waitFor("document.querySelector('#profile-editor-dialog').open");
-  await evaluate("{const input=document.querySelector('#profile-library-choices input');input.checked=true;input.dispatchEvent(new Event('change'));document.querySelector('#profile-editor-save').click()}");
-  await waitFor("!document.querySelector('#profile-editor-dialog').open");
+  await waitFor("document.querySelector('#profile-editor-dialog').open&&!document.querySelector('#profile-editor-dialog').dataset.closing&&!document.querySelector('#profile-editor-save').disabled");
+  await saveProfileAndWaitForClose("{const input=document.querySelector('#profile-library-choices input');input.checked=true;input.dispatchEvent(new Event('change'));document.querySelector('#profile-editor-save').click()}");
   assert.equal(await evaluate("fetch('/api/profiles').then(r=>r.json()).then(r=>r.needsProfile)"),true,'profile library edit failed to revoke login');
   assert.equal(await evaluate(signIn),200);
   assert.deepEqual(await evaluate("fetch('/api/games').then(r=>r.json()).then(games=>games.map(g=>g.name))"),['Allowed']);

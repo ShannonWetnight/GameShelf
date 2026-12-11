@@ -6,7 +6,7 @@ async function waitForEndpoint(browser,profile,{timeoutMs=30000,pollMs=50,launch
  while(performance.now()<deadline){
   if(launchError())throw launchError();
   if(browser.exitCode!==null||browser.signalCode)throw Error('Chrome exited before opening its debugging endpoint. '+diagnostics());
-  let contents;try{contents=fs.readFileSync(path.join(profile,'DevToolsActivePort'),'utf8');}catch(error){if(error.code!=='ENOENT')throw error;}
+  let contents;try{contents=fs.readFileSync(path.join(profile,'DevToolsActivePort'),'utf8');}catch(error){if(!['ENOENT','EBUSY','EACCES'].includes(error.code))throw error;}
   if(contents){const [port,url]=contents.trim().split(/\r?\n/);if(/^\d+$/.test(port)&&Number(port)>0&&Number(port)<=65535&&url?.startsWith('/devtools/browser/'))return 'ws://127.0.0.1:'+port+url;}
   await pause(pollMs);
  }

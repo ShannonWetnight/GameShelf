@@ -60,3 +60,127 @@ for(const width of [320,390])test(`library file targets and cover upload focus w
  assert.equal(r.editorOverflow,false);
  for(const x of r.themes){assert.ok(x.w>=44&&x.h>=44,JSON.stringify(x));assert.equal(x.visible,'1',x.theme);assert.equal(x.separate,true,x.theme);assert.equal(x.overflow,false,x.theme);}
 });
+
+
+for(const width of [320,390])test(`mobile list actions remain 44px, unclipped, and hit-testable across all 14 palettes at ${width}px`,()=>{
+ const r=fullUI(`
+  window.libraryViewGames=[
+   {id:'g1',name:'Halo',hasCover:false,favorite:true,path:'/library/Halo',fileCount:2,sizeBytes:1024},
+   {id:'g2',name:'SuperUltraLongUnbrokenGameTitleForWrappingAndOverflowTesting2026',hasCover:false,favorite:false,path:'/library/Long',fileCount:3,sizeBytes:2048}
+  ];
+  await loadGames();await pause(80);$('view-toggle').click();await pause(60);
+  result.palettes=[];
+  for(const theme of ['classic','light','dark','retro','neon','cartridge','cosmos','ion','rose','midnight','lattice','rain','storm','autumn']){
+   document.documentElement.dataset.theme=theme;
+   const card=cardMap.get('g2'),cardR=card.getBoundingClientRect();
+   const titleR=card.querySelector('.gs-card-title').getBoundingClientRect();
+   const controls=['.gs-favorite-star','.gs-card-download','.gs-card-cart','.gs-card-info'].map(sel=>card.querySelector(sel));
+   const boxes=controls.map(el=>{const b=el.getBoundingClientRect();const hit=document.elementFromPoint(b.left+b.width/2,b.top+b.height/2);return {w:b.width,h:b.height,inside:b.left>=cardR.left-1&&b.right<=cardR.right+1&&b.top>=cardR.top-1&&b.bottom<=cardR.bottom+1,hit:Boolean(hit&&el.contains(hit)),left:b.left,right:b.right};});
+   const noOverlap=boxes.every((b,i)=>i===0||boxes[i-1].right<=b.left+1);
+   result.palettes.push({theme,overflow:document.documentElement.scrollWidth>innerWidth,titleVisible:titleR.width>=100&&titleR.height>=14,minW:Math.min(...boxes.map(b=>b.w)),minH:Math.min(...boxes.map(b=>b.h)),allInside:boxes.every(b=>b.inside),allHit:boxes.every(b=>b.hit),noOverlap});
+  }
+ `,{width,height:844,live:true});
+ for(const p of r.palettes){
+  assert.equal(p.overflow,false,JSON.stringify(p));
+  assert.equal(p.titleVisible,true,JSON.stringify(p));
+  assert.ok(p.minW>=44&&p.minH>=44,JSON.stringify(p));
+  assert.equal(p.allInside,true,JSON.stringify(p));
+  assert.equal(p.allHit,true,JSON.stringify(p));
+  assert.equal(p.noOverlap,true,JSON.stringify(p));
+ }
+});
+
+test('spotlight playlist state and card replacements preserve playlist, spotlight, and details favorite labels',()=>{
+ const r=fullUI(`
+  window.libraryViewGames=[
+   {id:'g1',name:'Aurora Circuit',hasCover:true,coverSource:'folder',favorite:false,path:'/library/Aurora',fileCount:3,sizeBytes:1048576},
+   {id:'g2',name:'Beta Run',hasCover:false,favorite:false,path:'/library/Beta',fileCount:1,sizeBytes:512}
+  ];
+  const origFetch=window.fetch;
+  window.fetch=async(input,opts)=>{
+   const url=typeof input==='string'?input:input?.url||'';
+   if(url.startsWith('/api/favorite/'))return new Response(JSON.stringify({favorite:true}),{status:200,headers:{'Content-Type':'application/json'}});
+   if(url.startsWith('/api/game-title/'))return new Response(JSON.stringify({name:'Renamed Aurora'}),{status:200,headers:{'Content-Type':'application/json'}});
+   if(url.startsWith('/api/metadata-reset/'))return new Response(JSON.stringify({id:'g1',name:'Aurora Circuit',hasCover:false,coverSource:'placeholder',favorite:false}),{status:200,headers:{'Content-Type':'application/json'}});
+   return origFetch(input,opts);
+  };
+  await loadGames();await pause(60);
+  toggleCart('g1');
+  const realRandom=Math.random;Math.random=()=>0;suggestRandomGame();Math.random=realRandom;await pause(40);
+  const sc=$('spotlight-cart');
+  result.spotlightInitial={added:sc.classList.contains('is-added'),text:sc.textContent,aria:sc.getAttribute('aria-label'),tip:sc.dataset.tooltip,action:sc.dataset.accessAction};
+  $('spotlight-info').click();await pause(40);
+  const fav=$('game-details-favorite');
+  fav.click();await pause(60);
+  if($('favorite-order-dialog').open)$('favorite-order-dialog').close();
+  result.favAfterAdd={text:fav.textContent,aria:fav.getAttribute('aria-label'),tip:fav.dataset.tooltip,action:fav.dataset.accessAction};
+  $('game-title-input').value='Renamed Aurora';$('save-game-title').click();await pause(60);
+  result.afterTitle={inCart:cardMap.get('g1').querySelector('.gs-card-cart').classList.contains('is-added'),spotlightSelected:cardMap.get('g1').classList.contains('gs-random-selected'),spotlightAria:$('spotlight-cart').getAttribute('aria-label')};
+  $('reset-game-metadata').click();await pause(30);
+  document.querySelector('#reset-metadata-options input[value="favorite"]').checked=true;
+  $('reset-metadata-next').click();await pause(30);$('reset-confirm-save').click();await pause(60);
+  result.afterReset={inCart:cardMap.get('g1').querySelector('.gs-card-cart').classList.contains('is-added'),spotlightSelected:cardMap.get('g1').classList.contains('gs-random-selected'),favAria:fav.getAttribute('aria-label'),favTip:fav.dataset.tooltip,favAction:fav.dataset.accessAction};
+ `,{live:true});
+ assert.deepEqual(r.spotlightInitial,{added:true,text:'✓',aria:'Remove Aurora Circuit from Playlist',tip:'Remove from Playlist',action:'playlistRemove'});
+ assert.deepEqual(r.favAfterAdd,{text:'★',aria:'Remove from favorites',tip:'Remove from favorites',action:'favoriteRemove'});
+ assert.deepEqual(r.afterTitle,{inCart:true,spotlightSelected:true,spotlightAria:'Remove Renamed Aurora from Playlist'});
+ assert.deepEqual(r.afterReset,{inCart:true,spotlightSelected:true,favAria:'Add to favorites',favTip:'Add to favorites',favAction:'favoriteAdd'});
+});
+
+test('global shortcuts ignore open modals and setup, sort Escape cleans up, and card keyboard focus and motion-off paths hold',()=>{
+ const r=fullUI(`
+  await loadGames();await pause(60);
+  const cartBtn=document.querySelector('.gs-card-cart');
+  cartBtn.focus();cartBtn.dispatchEvent(new MouseEvent('click',{bubbles:true,cancelable:true,detail:0}));await pause(30);
+  result.keyboardKeptFocus=document.activeElement===cartBtn;
+  $('sort-button').focus();$('sort-button').click();await pause(30);
+  document.querySelector('#sort-menu button').focus();
+  document.dispatchEvent(new KeyboardEvent('keydown',{key:'Escape',bubbles:true,cancelable:true}));await pause(30);
+  result.sortEscape={hidden:$('sort-menu').classList.contains('hidden'),expanded:$('sort-button').getAttribute('aria-expanded'),activeClass:$('sort-button').classList.contains('gs-control-active'),bodyClass:document.body.classList.contains('gs-sort-open'),focus:$('sort-button')===document.activeElement};
+  const realRandom=Math.random;Math.random=()=>0;suggestRandomGame();Math.random=realRandom;await pause(30);
+  $('open-cart').click();await pause(30);
+  const slashEv=new KeyboardEvent('keydown',{key:'/',bubbles:true,cancelable:true});document.dispatchEvent(slashEv);
+  document.dispatchEvent(new KeyboardEvent('keydown',{key:'Escape',bubbles:true,cancelable:true}));
+  result.modalGuard={slashPrevented:slashEv.defaultPrevented,spotlightIntact:suggestedGameId!==null};
+  $('cart-close').click();await pause(30);
+  const calls=[];window.scrollTo=opts=>calls.push(opts);
+  $('scroll-to-top').hidden=false;$('scroll-to-top').click();
+  result.scrollBehavior=calls.at(-1)?.behavior;
+ `,{live:true,motion:0});
+ assert.equal(r.keyboardKeptFocus,true);
+ assert.deepEqual(r.sortEscape,{hidden:true,expanded:'false',activeClass:false,bodyClass:false,focus:true});
+ assert.deepEqual(r.modalGuard,{slashPrevented:false,spotlightIntact:true});
+ assert.equal(r.scrollBehavior,'auto');
+});
+
+for(const width of [320,390])test(`narrow touch targets hold at ${width}px for refresh, details cart, library filter, and setup`,()=>{
+ const lib=fullUI(`
+  window.libraryViewSources=[{id:'lib-a',name:'Local',state:'healthy',games:1},{id:'lib-b',name:'NAS',state:'healthy',games:1}];
+  await loadGames();await pause(80);
+  const box=el=>{const b=el.getBoundingClientRect();return {w:b.width,h:b.height};};
+  result.refresh=box($('gs-refresh-trigger'));
+  result.librarySelect=box($('library-view-select'));
+  document.querySelector('.gs-card-info').click();await pause(40);
+  result.detailsCart=box($('game-details-cart'));
+  result.detailsFav=box($('game-details-favorite'));
+  result.detailsDl=box($('game-details-download'));
+ `,{width,height:844,live:true});
+ for(const [name,b] of Object.entries(lib)){
+  assert.ok(b.w>=44&&b.h>=44,`${width} ${name}: ${JSON.stringify(b)}`);
+ }
+ const setup=fullUI(`
+  await pause(80);
+  const box=el=>{const b=el.getBoundingClientRect();return {w:b.width,h:b.height};};
+  result.importBtn=box($('setup-import'));result.nextBtn=box($('setup-next'));
+  $('setup-next').click();await pause(40);
+  result.backBtn=box($('setup-back'));result.saveBtn=box($('setup-save'));
+  result.themeSelect=box($('setup-theme'));result.refreshSelect=box($('setup-refresh-preset'));
+  result.familyBtn=box($('setup-family-profiles'));
+  result.slashIgnored=(()=>{const ev=new KeyboardEvent('keydown',{key:'/',bubbles:true,cancelable:true});document.dispatchEvent(ev);return !ev.defaultPrevented;})();
+ `,{width,height:844,setup:true,live:true});
+ assert.equal(setup.slashIgnored,true);
+ for(const [name,b] of Object.entries(setup)){
+  if(name==='slashIgnored')continue;
+  assert.ok(b.w>=44&&b.h>=44,`${width} setup ${name}: ${JSON.stringify(b)}`);
+ }
+});

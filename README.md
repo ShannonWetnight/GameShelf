@@ -210,7 +210,7 @@ Dropdowns share app-themed, joined option lists with keyboard and type-ahead sup
 
 **Application Logs** is visible in Basic settings; **Configure** is Advanced. View, filter, copy, or download the process's log snapshot. New servers enable all logging sources by default; existing servers retain their saved logging choices. Use **Customize logging** to toggle individual system, library, error, health, profile, request, scan, and download categories (when customization is turned off, core system, library, error, health, and profile events remain enabled). Default retention has no age limit and is bounded to 10 MB, with optional age and size overrides. System logging records server and display-setting changes without credential values. Each log download appends its export event as the last line of the downloaded snapshot without resizing the open log window. Logs are kept in process memory and do not survive a restart.
 
-Advanced Appearance settings include **UI Scale** (75–150%). Dynamic resolution scaling is enabled by default: 1080p uses 100%, 1440p uses 125%, and 4K uses 150%; unknown displays use 100%. Turn dynamic scaling off to choose a manual size. The slider commits when released, with a soft transition; wheel gestures scroll instead of changing the app's scale. The preference is included in backups.
+Advanced Appearance settings include **UI Scale** (75–150%). Dynamic resolution scaling is enabled by default: an available CSS screen size of 1080p uses 100%, 1440p uses 125%, and 4K uses 150%; unknown displays use 100%. Display scaling is already reflected in that screen size. Turn dynamic scaling off to choose a manual size. Standard browser zoom shortcuts and Ctrl/Cmd + wheel remain available, including 200% zoom; browser zoom does not increase the automatic UI Scale again. The slider commits when released, with a soft transition; ordinary wheel gestures scroll instead of changing the app's scale. The preference is included in backups.
 
 **Game Over → Wipe** (in Advanced Data and Diagnostics) permanently erases saved GameShelf settings, credentials, Guardian PINs, profiles, metadata, edited covers, cached catalogs, and logs while leaving original game folders untouched. See [Game Over: erase all GameShelf data](#game-over-erase-all-gameshelf-data).
 
@@ -442,7 +442,7 @@ Restrict access through your network or proxy. Forward-auth integrations such as
 
 GameShelf uses Go and static browser assets. Docker images include a restricted [rclone](https://rclone.org/) connector for SMB/SFTP/WebDAV/FTP/FTPS and a read-only [libnfs](https://github.com/sahlberg/libnfs) adapter. Third-party versions and notices ship under `/usr/share/licenses/gameshelf-network`.
 
-Building from source requires **Go 1.27.3 or later**, `connectors/rclone` built as `rclone`, and `native/network-nfs.c` compiled with `libnfs` as `/app/gameshelf-nfs`. Docker builds handle these steps automatically.
+Building from source requires **Go 1.27.5 or later**, `connectors/rclone` built as `rclone`, and `native/network-nfs.c` compiled with `libnfs` as `/app/gameshelf-nfs`. Docker builds handle these steps automatically.
 
 ## Responsible Use & Distribution
 GameShelf is a general-purpose file indexing and download utility. While it is designed to organize and serve locally stored game files, it does not enforce or restrict the type of content being served. As such, it can be used to distribute any files accessible within its configured root directory.

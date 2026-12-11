@@ -241,8 +241,10 @@ test('cover actions download the game and open read-only details', async () => {
   assert.equal(action.href, '/download/alpha');
   assert.equal(action.attributes['aria-label'], 'Download Alpha');
   action.focus();
-  action.emit('click');
+  action.emit('click', { detail: 0 });
   assert.equal(ui.element('notification-text').textContent, 'Download started.');
+  assert.equal(action.focused, true);
+  action.emit('click', { detail: 1 });
   assert.equal(action.focused, false);
   assert.equal(card.classList.contains('gs-hover-suppressed'), false);
   card.emit('pointerleave');
@@ -632,7 +634,9 @@ test('adding favorites saves directly and removing asks for confirmation', async
   await settle();
   assert.equal(ui.cards().find(card => card.dataset.id === 'alpha').dataset.favorite, 'true');
   assert.equal(ui.element('notification-text').textContent, 'Added to favorites.');
-  alpha.children[0].children[2].emit('click');
+  const star = alpha.querySelector('.gs-favorite-star');
+  star.focus();
+  star.emit('click', { detail: 0 });
   assert.equal(ui.element('favorite-dialog').open, true);
   ui.click('favorite-confirm');
   ui.requests.at(-1).resolve(response({ favorite: false }));
@@ -640,7 +644,11 @@ test('adding favorites saves directly and removing asks for confirmation', async
   assert.equal(alpha.dataset.favorite, 'false');
   assert.equal(alpha.classList.contains('gs-hover-suppressed'), false);
   assert.equal(alpha.classList.contains('gs-random-selected'), false);
-  assert.equal(alpha.querySelector('.gs-favorite-star').focused, false);
+  assert.equal(star.focused, true);
+  star.emit('click', { detail: 1 });
+  ui.requests.at(-1).resolve(response({ favorite: true }));
+  await settle();
+  assert.equal(star.focused, false);
 });
 
 test('favorites-first defaults off and can group favorites within every sort', async () => {

@@ -22,8 +22,9 @@
     if (!response.ok) throw new Error((await response.text()).trim() || 'Could not connect to GameShelf.');
     return response.json();
   }
-  function iconButton(label, svg, action, danger = false) {
+  function iconButton(label, svg, action, danger = false, actionName = '') {
     const button = document.createElement('button'); button.type = 'button'; button.className = 'gs-source-icon' + (danger ? ' gs-source-remove' : '');
+    if (actionName) button.dataset.sourceAction = actionName;
     button.setAttribute('aria-label', label); button.title = label; button.innerHTML = svg; button.addEventListener('click', action); return button;
   }
   let pendingRemoval=null;
@@ -32,25 +33,57 @@
   for(const id of ['source-remove-close','source-remove-cancel'])$(id).addEventListener('click',()=>{$('source-remove-dialog').close();});
   $('source-remove-dialog').addEventListener('close',()=>{pendingRemoval=null;});closeOnBackdropClick($('source-remove-dialog'));
   function render(owner) {
-    const list = $(owner === 'setup' ? 'setup-source-list' : 'server-source-list'); list.replaceChildren();
-    const addCard = (title, location, badge, icon, edit, remove, state) => {
+    const list = $(owner === 'setup' ? 'setup-source-list' : 'server-source-list');
+    const active = document.activeElement;
+    const activeCard = list.contains(active) ? active.closest('.gs-source-card') : null;
+    const focusIdentity = activeCard ? { key: activeCard.dataset.sourceKey, action: active.dataset.sourceAction } : null;
+    list.replaceChildren();
+    const addCard = (title, location, badge, icon, edit, remove, state, key) => {
  const offline=state==="offline";
-      const card = document.createElement('article'); card.className = 'gs-source-card';
+      const card = document.createElement('article'); card.className = 'gs-source-card'; card.dataset.sourceKey = key;
       const symbol = document.createElement('span'); symbol.className = 'gs-source-symbol'; symbol.innerHTML = icon;
       const content = document.createElement('div'); content.className = 'gs-source-card-content';
       const heading = document.createElement('strong'); heading.textContent = title;if(badge!=='Folder'){const dot=document.createElement('i');dot.className='gs-health-dot';dot.dataset.state=state==='offline'?'critical':(state==='healthy'||state==='ready')?'healthy':state==='degraded'?'degraded':'unknown';dot.dataset.tooltip=(state==='healthy'||state==='ready')?'Connected':state==='offline'?'Offline':state==='degraded'?'Connection needs attention':'Not checked yet';heading.prepend(dot);}
       const address = document.createElement('span'); address.textContent = location; address.title = location;
-      const label = document.createElement('small'); label.textContent = offline ? 'Offline — check connection' : badge; if (offline) label.className = 'gs-source-offline';
+      const label = document.createElement('small'); label.dataset.badge = badge; label.textContent = offline ? 'Offline — check connection' : badge; if (offline) label.className = 'gs-source-offline';
       content.append(heading, address, label); const actions = document.createElement('div'); actions.className = 'gs-source-card-actions';
-      actions.append(iconButton('Edit ' + title, editIcon, edit), iconButton('Remove ' + title, removeIcon, () => confirmRemoval(title,remove), true));
+      actions.append(iconButton('Edit ' + title, editIcon, edit, false, 'edit'), iconButton('Remove ' + title, removeIcon, () => confirmRemoval(title,remove), true, 'remove'));
       card.append(symbol, content, actions); list.append(card);
     };
     roots(owner).forEach((path, index) => addCard(path.split('/').filter(Boolean).pop() || path, path, 'Folder', folderIcon,
-      () => openFolder(owner, path), () => { const next = roots(owner); next.splice(index, 1); rootsInput(owner).value = next.join('\n'); render(owner); }));
+      () => openFolder(owner, path), () => { const next = roots(owner); next.splice(index, 1); rootsInput(owner).value = next.join('\n'); render(owner); }, undefined, 'folder:' + path));
     drafts[owner].forEach((source, index) => addCard(source.name || source.url, source.url, source.protocol === 'webdav' ? 'WebDAV' : source.protocol.toUpperCase(), networkIcon,
-      () => openNetwork(owner, index), () => { drafts[owner].splice(index, 1); render(owner); }, lastStates.find(state => state.id === source.id)?.state));
+      () => openNetwork(owner, index), () => { drafts[owner].splice(index, 1); render(owner); }, lastStates.find(state => state.id === source.id)?.state, 'network:' + (source.id || source.url || index)));
     $(owner === 'setup' ? 'setup-source-empty' : 'server-source-empty').hidden = sourceCount(owner) > 0;
     if(owner==='setup'){$('setup-status').textContent='';$('setup-next').disabled=sourceCount(owner)===0;delete $('setup-next').dataset.tooltip;}
+    if (focusIdentity?.key && focusIdentity?.action) {
+      const target = [...list.querySelectorAll('.gs-source-card')].find(card => card.dataset.sourceKey === focusIdentity.key)?.querySelector(`[data-source-action="${focusIdentity.action}"]`);
+      target?.focus({ preventScroll: true });
+    }
+  }
+  function syncSourceStates(owner) {
+    const list = $(owner === 'setup' ? 'setup-source-list' : 'server-source-list');
+    const cards = [...list.querySelectorAll('.gs-source-card')];
+    if (cards.length !== sourceCount(owner)) { render(owner); return; }
+    const byKey = new Map(cards.map(card => [card.dataset.sourceKey, card]));
+    for (let index = 0; index < drafts[owner].length; index++) {
+      const source = drafts[owner][index];
+      const key = 'network:' + (source.id || source.url || index);
+      const card = byKey.get(key);
+      if (!card) { render(owner); return; }
+      const state = lastStates.find(item => item.id === source.id)?.state;
+      const offline = state === 'offline';
+      const dot = card.querySelector('.gs-health-dot');
+      if (dot) {
+        dot.dataset.state = offline ? 'critical' : (state === 'healthy' || state === 'ready') ? 'healthy' : state === 'degraded' ? 'degraded' : 'unknown';
+        dot.dataset.tooltip = (state === 'healthy' || state === 'ready') ? 'Connected' : offline ? 'Offline' : state === 'degraded' ? 'Connection needs attention' : 'Not checked yet';
+      }
+      const label = card.querySelector('.gs-source-card-content small');
+      if (label) {
+        label.textContent = offline ? 'Offline — check connection' : (label.dataset.badge || (source.protocol === 'webdav' ? 'WebDAV' : source.protocol.toUpperCase()));
+        label.className = offline ? 'gs-source-offline' : '';
+      }
+    }
   }
   function populate(owner, value) {
     rootsInput(owner).value = rootsOf(value).join('\n'); drafts[owner] = (value.sources || []).map(source => ({ ...source })); render(owner);
@@ -88,7 +121,7 @@
     try {
       const state = await jsonRequest('/api/source-status', { cache: 'no-store' });
       if (!Array.isArray(state.sources)) return null;
-      lastStates = state.sources;for(const owner of ['setup','settings'])render(owner);
+      lastStates = state.sources;for(const owner of ['setup','settings'])syncSourceStates(owner);
       const offline = state.sources.filter(source => source.state === 'offline');
       const alert = $('source-alert'); alert.hidden = !state.busy && !offline.length;
       $('source-alert-text').textContent = state.busy ? state.message || 'Connecting to your libraries…' : `${offline.length} location${offline.length === 1 ? ' is' : 's are'} offline. Cached games remain visible; downloads require a connection and refresh.`;
@@ -238,7 +271,7 @@
   $('network-use').addEventListener('click',()=>{if(testing)return;if(tested===signature())commitNetwork();else testConnection(true);});
   for (const id of ['network-url', 'network-username', 'network-password', 'network-domain', 'network-uid', 'network-gid', 'network-nfs-version']) $(id).addEventListener('input', () => { $('network-boundary-confirmed').checked = false; invalidateTest(); });
   $('network-boundary-confirmed').addEventListener('change', invalidateTest);
-  $('network-url').addEventListener('input', () => { const match = /^([a-z]+):\/\//i.exec($('network-url').value.trim()); const protocol = match ? ({ http: 'webdav', https: 'webdav', webdav: 'webdav', webdavs: 'webdav' }[match[1]] || match[1]) : null; if (['smb', 'nfs', 'sftp', 'webdav', 'ftp', 'ftps'].includes(protocol)) { $('network-protocol').value = protocol; updateProtocol(); } });
+  $('network-url').addEventListener('input', () => { const match = /^([a-z]+):\/\//i.exec($('network-url').value.trim()); const scheme = match ? match[1].toLowerCase() : ''; const protocol = scheme ? ({ http: 'webdav', https: 'webdav', webdav: 'webdav', webdavs: 'webdav' }[scheme] || scheme) : null; if (['smb', 'nfs', 'sftp', 'webdav', 'ftp', 'ftps'].includes(protocol)) { $('network-protocol').value = protocol; updateProtocol(); } });
   $('network-protocol').addEventListener('change', () => { $('network-boundary-confirmed').checked = false; const prefix = $('network-protocol').value === 'webdav' ? 'https' : $('network-protocol').value; $('network-url').value = $('network-url').value.replace(/^[a-z]+:\/\//i, prefix + '://'); invalidateTest(); updateProtocol(); });
   $('network-recheck-key').addEventListener('click', () => { editorHostKey = ''; invalidateTest(); updateProtocol(); testConnection(); });
   $('network-trust-confirm').addEventListener('click', () => { editorHostKey = pendingTrust || ''; pendingTrust = null; $('network-trust-dialog').close(); updateProtocol();const save=saveAfterTrust;saveAfterTrust=false;testConnection(save); });

@@ -15,7 +15,7 @@
       const fieldset = document.createElement('fieldset');
       for (const attribute of section.attributes) fieldset.setAttribute(attribute.name, attribute.value);
       const legend = document.createElement('legend');
-      legend.className = title.className;
+      for (const attribute of title.attributes) legend.setAttribute(attribute.name, attribute.value);
       while (title.firstChild) legend.append(title.firstChild);
       title.replaceWith(legend);
       while (section.firstChild) fieldset.append(section.firstChild);

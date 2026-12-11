@@ -13,7 +13,7 @@ const {spawn}=require('node:child_process'),fs=require('node:fs'),os=require('no
  try{
   context=(await command('Target.createBrowserContext',{disposeOnDetach:true})).browserContextId;
   const {targetId}=await command('Target.createTarget',{url:'about:blank',browserContextId:context});const {sessionId}=await command('Target.attachToTarget',{targetId,flatten:true});
-  await command('Emulation.setDeviceMetricsOverride',{width:Number(width),height:Number(width)<600?844:Number(height),deviceScaleFactor:1,mobile:Number(width)<600},sessionId);
+  await command('Emulation.setDeviceMetricsOverride',{width:Number(width),height:Number(height),deviceScaleFactor:1,mobile:Number(width)<600},sessionId);
   await command('Page.navigate',{url},sessionId);
   // Multi-scale animation probes intentionally spend over four seconds in UI waits.
   let report;for(let attempt=0;attempt<320;attempt++){await delay(25);const value=await command('Runtime.evaluate',{expression:"document.querySelector('#family-report')?.outerHTML||''",returnByValue:true},sessionId);report=value.result.value;if(report)break;}
