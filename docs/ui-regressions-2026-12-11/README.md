@@ -93,6 +93,16 @@ containers with a read-only source mount. No household library was used.
   `reports/edge-regressions-20261211/snapshot-df3f6e8/`. Integration of upstream
   `edge` commit `986ea2796a035128cc8732695f684fb8b50d6a30` requires a final rerun;
   these results alone do not verify the merged source.
+- The post-merge `faafc09` snapshot passed connector vet/tests and Linux
+  Python/publisher/hygiene checks. Its Go compilation caught a dropped `time`
+  import in the merged test file; commit `3ffdb6f` restores it.
+- The exact committed `faafc09` browser sweep ran 257 tests: 256 passed and one
+  failed. The failure exposed Add Profile buttons remaining busy after an
+  in-flight submission was cancelled. The fix resets action state on open and
+  cancel while retaining stale-response isolation. The affected profile suite
+  then passed all 53 tests, including the restored Guardian PIN submenu check.
+  This is reported as a full-sweep result plus an affected-suite rerun, not a
+  new passing full sweep.
 
 ## Review decisions and remaining limits
 
@@ -125,6 +135,12 @@ coverage. Reported missing desktop tile styles already exist in
 `web/experience.css`; native `disabled` semantics do not need duplicate
 `aria-disabled`. Existing `accent-color` declarations remain useful for the
 native forced-colors fallback.
+
+The Deslop pass reviewed the actual PR #164 file list and diff from `edge`
+`986ea2796a035128cc8732695f684fb8b50d6a30` to
+`3ffdb6f2973c07a64271f5dd66754bab56f8a1f7`, plus the proposed wizard-action
+reset fix. No further cleanup was needed; deliberate security checks and
+existing project patterns were retained.
 
 Adult defaults still require Guardian approval for Advanced and management
 actions. Changing those defaults is a separate policy follow-up; this pass

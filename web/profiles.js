@@ -382,6 +382,9 @@
  $('wizard-photo-image').addEventListener('error',()=>{const img=$('wizard-photo-image');if(!img.getAttribute('src'))return;wizardPhoto('');});
  function restoreWizardTheme(){if(!wizardThemePreviewed)return Promise.resolve();wizardThemePreviewed=false;return window.GameShelfTheme?.restore();}
  function setWizardError(message=''){ $('wizard-status').textContent=message; }
+ function resetWizardActionState(){
+  $('wizard-create').disabled=false;$('wizard-create').removeAttribute('aria-busy');$('wizard-back').disabled=false;
+ }
  function wizardIsLinkingExisting(){return !!(wizard&&wizard.role==='administrator'&&wizard.guardianSlotMode?.startsWith('link:'));}
  function wizardChosenLinkSlot(){return wizard?.guardianSlotMode?.startsWith('link:')?wizard.guardianSlotMode.slice(5):'';}
  function wizardChosenNewSlot(){return wizard?.guardianSlotMode?.startsWith('new:')?wizard.guardianSlotMode.slice(4):availableNewGuardianSlot();}
@@ -572,6 +575,7 @@
    $('wizard-theme').value=wizard.theme;
    wizardThemePreviewed=false;
    renderWizardStep(false);
+   resetWizardActionState();
    openModal($('profile-wizard-dialog'));
    setTimeout(()=>{if(version===wizardVersion&&$('profile-wizard-dialog').open)$('wizard-nickname').focus({preventScroll:true});},typeof motionDuration==='function'?motionDuration(120):120);
    return new Promise(resolve=>{wizardResolve=resolve;});
@@ -581,6 +585,7 @@
   }
  }
  function cancelProfileWizard(){
+  resetWizardActionState();
   wizardVersion++;
   wizard=null;
   setWizardError('');
@@ -754,7 +759,7 @@
   }finally{
    if(version===wizardVersion){
     if(wizard){wizard.submitting=false;syncWizardStepHeaders();}
-    createBtn.disabled=false;createBtn.removeAttribute('aria-busy');backBtn.disabled=false;
+    resetWizardActionState();
    }
   }
  }
