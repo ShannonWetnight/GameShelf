@@ -96,6 +96,28 @@ containers with a read-only source mount. No household library was used.
 
 ## Review decisions and remaining limits
 
+### Existing regression coverage
+
+The removed `tests/profile-polish.test.cjs` test `the second Guardian offer
+appears after first Guardian creation and No leaves the manager open` is covered
+by `creating the first Guardian profile atomically links it, offers a second
+Guardian, leaves the manager open on No, and locks Guardian permissions in Edit
+Profile without another PIN` in the same file. Its assertions map directly:
+`wizardOpen` to `wizard`, `parent` to `parent`, `offerAfter` to `offerAfter`,
+`no` to `no`, and `noUnlock` to `noUnlock`. The survivor retains the setup,
+profiles-disabled, no-PIN and `motion: 1.1` fixture and adds editor checks.
+The separate Guardian PIN submenu test is retained with all four assertions.
+
+Other changed test names reflect the requested behavior changes: the existing
+profile walkthrough, avatar preferences, first-Guardian and help-row cases
+remain in `tests/profile-polish.test.cjs`; compact settings remains in
+`tests/profiles.test.cjs`; Profile Manager geometry remains in
+`tests/family-experience.test.cjs`. Their assertions now follow the three-step
+flow, dropdown entry, text-only help and photo-corner actions. The old
+question-mark and narrow-footer expectations were intentionally replaced by the
+user's new requirements; palette/viewport, permission, draft and recovery
+coverage was retained.
+
 IBM Bob independently reviewed the shared controls, PIN changes and profile
 flow. The coordinator checked findings against source, fixed menu Tab recovery
 and failed-sign-out clearing, and added permit-isolation and member-boundary
