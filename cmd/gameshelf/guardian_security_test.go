@@ -9,6 +9,7 @@ import (
 	"reflect"
 	"strings"
 	"testing"
+	"time"
 )
 
 func TestGuardiansMaySharePINWithoutLosingIdentity(t *testing.T) {
