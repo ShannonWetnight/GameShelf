@@ -1019,3 +1019,28 @@ test('wizard focus padding, consistent busy cancel, Edit Profile editVersion/ari
   assert.ok(r.selfOverflow<=1);
  }
 });
+
+
+test('completed profile and role saves cannot close newer drafts after a delayed management refresh',()=>{
+ for(const kind of ['profile','role']){
+  const r=fullUI(`
+   const until=async check=>{for(let n=0;n<100;n++){if(check())return;await pause(20);}throw Error('Editor state did not settle');};
+   profileState.profiles=[{id:'a',nickname:'Alex',roles:['child'],pinRequired:false,allLibraries:true,allGames:true},{id:'b',nickname:'Blair',roles:['child'],pinRequired:false,allLibraries:true,allGames:true}];
+   await GameShelfProfiles.open();
+   const role=${JSON.stringify(kind)}==='role';
+   if(role)$('roles-manage').click();
+   const open=()=>role?$('roles-list').querySelector('[aria-label="Edit Adult"]').click():$('profiles-list').querySelector('[aria-label="Edit Alex"]').click();
+   open();const dialog=$(role?'role-editor-dialog':'profile-editor-dialog'),input=$(role?'role-name':'profile-nickname'),save=$(role?'role-editor-save':'profile-editor-save');
+   await until(()=>dialog.open&&!save.disabled);
+   const original=window.fetch;let release,held=false,armed=false;
+   window.fetch=async(url,options={})=>{const response=await original(url,options);if(url==='/api/profiles'&&options.method==='POST')armed=true;else if(armed&&!held&&url==='/api/profiles?manage=1'){held=true;await new Promise(resolve=>release=resolve);}return response;};
+   input.value='Saved first';save.click();await until(()=>held);
+   $(role?'role-editor-cancel':'profile-editor-cancel').click();await until(()=>!dialog.open);
+   if(role)$('roles-list').querySelector('[aria-label="Edit Child"]').click();else $('profiles-list').querySelector('[aria-label="Edit Blair"]').click();
+   await until(()=>dialog.open&&input.value===(role?'Child':'Blair'));input.value='New unsaved draft';$('notification-text').textContent='';
+   release();await until(()=>!save.hasAttribute('aria-busy'));await pause(40);
+   result.open=dialog.open;result.name=input.value;result.staleToast=/saved\. Active profile sessions/.test($('notification-text').textContent);
+  `,{withProfiles:true,configured:false,live:true});
+  assert.equal(r.open,true,JSON.stringify({kind,r}));assert.equal(r.name,'New unsaved draft');assert.equal(r.staleToast,false);
+ }
+});

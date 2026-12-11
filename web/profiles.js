@@ -684,10 +684,11 @@
     return;
    }
    await restoreProfileTheme();
-   $('guardian-promote-dialog').close();
-   $('profile-editor-dialog').close();
    if($('profiles-dialog').open)await reloadManagement();
    if(management?.enabled&&!document.body.classList.contains('gs-needs-setup'))clearIdentityState();
+   if(version!==editVersion||!$('profile-editor-dialog').open)return;
+   $('guardian-promote-dialog').close();
+   $('profile-editor-dialog').close();
    showNotification('Profile promoted to Guardian. Sign in again to use the new access.');
   }catch(error){
    if(version===editVersion&&$('guardian-promote-dialog').open){
@@ -792,7 +793,9 @@
     if(management?.enabled)clearIdentityState();
     return;
    }
-   await restoreProfileTheme();await reloadManagement();if(management.enabled)clearIdentityState();$('profile-editor-dialog').close();showNotification('Family profile saved. Active profile sessions must sign in again.');
+   await restoreProfileTheme();await reloadManagement();if(management.enabled)clearIdentityState();
+   if(version!==editVersion||!$('profile-editor-dialog').open)return;
+   $('profile-editor-dialog').close();showNotification('Family profile saved. Active profile sessions must sign in again.');
   }catch(error){if(version===editVersion&&$('profile-editor-dialog').open)notifyError(error);}finally{save.disabled=false;save.removeAttribute('aria-busy');}
  }
  $('profile-editor-save').addEventListener('click',()=>saveEditedProfile());
@@ -907,6 +910,7 @@
       }
       await reloadManagement();
       if (management.enabled && !document.body.classList.contains('gs-needs-setup')) clearIdentityState();
+      if (version !== roleEditVersion || !$('role-editor-dialog').open) return;
       $('role-editor-dialog').close();
       showNotification('Role saved. Active profile sessions must sign in again.');
     } catch (error) {
