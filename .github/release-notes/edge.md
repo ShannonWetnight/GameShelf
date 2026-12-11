@@ -17,6 +17,8 @@
 
 ## Changes
 
+- Adult defaults allow Advanced display preferences without weakening protected actions; existing households can adopt them by explicitly resetting the Adult role.
+
 - Standard browser zoom works alongside UI Scale without increasing automatic scaling a second time.
 - Add Profile keeps theme selection beside name generation in a stable three-step walkthrough, with functional photo editing, clickable completed steps, and standard navigation buttons.
 - Profile Manager unifies Guardian creation, promotion, PIN changes, and removal while preserving existing standalone PINs.

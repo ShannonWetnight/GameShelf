@@ -289,3 +289,30 @@ test('browser fixture honors explicitly requested narrow and short viewport heig
  const r=fullUI(`result.width=innerWidth;result.height=innerHeight;`,{width:390,height:520,live:true});
  assert.equal(r.width,390);assert.equal(r.height,520);
 });
+
+
+test('mocked Adult Advanced defaults remove preference prompts while retaining administration prompts',()=>{
+ for(const mode of ['guardian','allow']){
+  const r=fullUI(`
+   const until=async check=>{for(let n=0;n<100;n++){if(check())return;await pause(20);}throw Error('Adult workflow did not settle');};
+   accessState.sessionPIN=true;accessState.personalPIN=true;await GameShelfAccess.refresh();
+   let challenges=0;const observer=new MutationObserver(()=>{if($('pin-dialog').open)challenges++;});observer.observe($('pin-dialog'),{attributes:true,attributeFilter:['open']});
+   $('build-info').click();await until(()=>$('settings-dialog').open);$('settings-advanced').click();
+   if(${JSON.stringify(mode)}==='guardian'){
+    await until(()=>$('pin-dialog').open);result.preferences=challenges;
+    const closed=new Promise(resolve=>$('pin-dialog').addEventListener('close',resolve,{once:true}));$('pin-cancel').click();await closed;
+    result.cancelled=$('settings-advanced').getAttribute('aria-pressed')==='false';
+   }else{
+    await until(()=>$('settings-advanced').getAttribute('aria-pressed')==='true');
+    $('dynamic-scale').checked=false;$('dynamic-scale').dispatchEvent(new Event('change'));
+    await until(()=>!$('ui-scale').disabled);$('ui-scale').value='1.25';$('ui-scale').dispatchEvent(new Event('change'));
+    await until(()=>requests.some(r=>r.url==='/api/settings-events'&&JSON.parse(r.body||'{}')['ui-scale']==='1.25'));
+    result.preferences=challenges;result.scale=localStorage.getItem('gameshelf:ui-scale');
+    $('open-family-controls').click();await until(()=>$('pin-dialog').open);result.admin=challenges;
+   }
+   observer.disconnect();
+  `,{configured:true,rules:{settings:{mode:'allow'},advanced:{mode},admin:{mode:'guardian'}},live:true});
+  assert.equal(r.preferences,mode==='guardian'?1:0,JSON.stringify({mode,r}));
+  if(mode==='guardian')assert.equal(r.cancelled,true);else {assert.equal(r.scale,'1.25');assert.equal(r.admin,1);}
+ }
+});
