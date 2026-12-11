@@ -1035,7 +1035,8 @@ test('completed profile and role saves cannot close newer drafts after a delayed
    const original=window.fetch;let release,held=false,armed=false;
    window.fetch=async(url,options={})=>{const response=await original(url,options);if(url==='/api/profiles'&&options.method==='POST')armed=true;else if(armed&&!held&&url==='/api/profiles?manage=1'){held=true;await new Promise(resolve=>release=resolve);}return response;};
    input.value='Saved first';save.click();await until(()=>held);
-   $(role?'role-editor-cancel':'profile-editor-cancel').click();await until(()=>!dialog.open);
+   const closed=new Promise(resolve=>dialog.addEventListener('close',resolve,{once:true}));
+   $(role?'role-editor-cancel':'profile-editor-cancel').click();await closed;
    if(role)$('roles-list').querySelector('[aria-label="Edit Child"]').click();else $('profiles-list').querySelector('[aria-label="Edit Blair"]').click();
    await until(()=>dialog.open&&input.value===(role?'Child':'Blair'));input.value='New unsaved draft';$('notification-text').textContent='';
    release();await until(()=>!save.hasAttribute('aria-busy'));await pause(40);

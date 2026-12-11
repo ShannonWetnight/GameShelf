@@ -4,13 +4,14 @@ const wait=`const until=async check=>{for(let i=0;i<80;i++){if(check())return;aw
 test('health history clears old exports while loading and ignores dismissed failures',()=>{
  const r=fullUI(`${wait}
  $('open-library-health').click();await until(()=>$('health-sources').children.length);
- $('health-view-logs').click();await until(()=>$('health-history').textContent);$('health-logs-close').click();await pause(60);
+ const closeHistory=()=>new Promise(resolve=>{$('health-logs-dialog').addEventListener('close',resolve,{once:true});$('health-logs-close').click();});
+ $('health-view-logs').click();await until(()=>$('health-history').textContent);await closeHistory();
  const original=window.fetch;let rejectOld,resolveNew;
  window.fetch=(url,options)=>url==='/api/health'?new Promise((resolve,reject)=>{rejectOld=reject;}):original(url,options);
- $('health-view-logs').click();await pause();result.loading=[$('health-history').textContent,$('health-logs-copy').disabled,$('health-logs-download').disabled];
- $('health-logs-close').click();await pause(60);
+ $('health-view-logs').click();await until(()=>typeof rejectOld==='function');result.loading=[$('health-history').textContent,$('health-logs-copy').disabled,$('health-logs-download').disabled];
+ await closeHistory();
  window.fetch=(url,options)=>url==='/api/health'?new Promise(resolve=>resolveNew=resolve):original(url,options);
- $('health-view-logs').click();await pause();resolveNew(new Response(JSON.stringify({events:[]})));await until(()=>$('health-logs-status').textContent==='No health checks yet.');
+ $('health-view-logs').click();await until(()=>typeof resolveNew==='function');resolveNew(new Response(JSON.stringify({events:[]})));await until(()=>$('health-logs-status').textContent==='No health checks yet.');
  rejectOld(Error('offline'));await pause();result.status=$('health-logs-status').textContent;
  `,{configured:false,live:true});
  assert.deepEqual(r.loading,['',true,true]);assert.equal(r.status,'No health checks yet.');
