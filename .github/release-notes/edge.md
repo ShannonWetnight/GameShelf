@@ -48,6 +48,8 @@
 
 ## Fixed
 
+- Invalid Recently Added and Refresh Interval entries keep focus on the visible field, announce the error, and recover cleanly after correction or cancelled approval.
+
 - Mobile list actions, Playlist and favorite state, keyboard focus, settings validation, and interrupted setup recovery remain consistent after edits and navigation.
 - Role labels retain readable contrast with custom colors, and profile/role editors preserve drafts and clear validation feedback.
 - Profile Manager restores photo-led square tiles and high-contrast edit/delete corner actions across desktop and narrow layouts, removing redundant card frames and bottom footers.

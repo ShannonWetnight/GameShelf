@@ -180,6 +180,44 @@ function showSaveFeedback(button) {
   saveFeedbackTimers.set(button, setTimeout(() => button.classList.remove('is-saved'), 1100));
 }
 
+function focusWhenDialogTop(dialog, target) {
+  const focusTarget = () => {
+    if (dialog && (!dialog.open || dialog.dataset?.closing)) return;
+    const stack = [...openDialogs];
+    const index = dialog ? stack.lastIndexOf(dialog) : -1;
+    const above = index >= 0 ? stack.slice(index + 1).at(-1) : stack.filter(item => item !== dialog && item.open).at(-1);
+    if (above) {
+      if (!above.open || above.dataset?.closing) above.addEventListener('close', focusTarget, { once: true });
+      return;
+    }
+    if (!target || target.isConnected === false || target.disabled) return;
+    (target.closest?.('label') || target).scrollIntoView?.({ block: 'nearest', inline: 'nearest' });
+    target.scrollIntoView?.({ block: 'nearest', inline: 'nearest' });
+    target.focus?.();
+  };
+  focusTarget();
+}
+
+function setFieldError(input, status, message = '', dialog = null) {
+  const statusId = status?.id || '';
+  const describedBy = (input.getAttribute?.('aria-describedby') || '').split(/\s+/).filter(id => id && id !== statusId);
+  if (!message) {
+    if (status) status.textContent = '';
+    input.removeAttribute?.('aria-invalid');
+    input.removeAttribute?.('aria-errormessage');
+    if (describedBy.length) input.setAttribute?.('aria-describedby', describedBy.join(' '));
+    else input.removeAttribute?.('aria-describedby');
+    return;
+  }
+  if (status) status.textContent = message;
+  input.setAttribute?.('aria-invalid', 'true');
+  if (statusId) {
+    input.setAttribute?.('aria-errormessage', statusId);
+    input.setAttribute?.('aria-describedby', [statusId, ...describedBy].join(' '));
+  }
+  focusWhenDialogTop(dialog, input);
+}
+
 function showDownloadStarted(event) {
   if (event?.currentTarget?.dataset.unavailable === 'true') {
     event.preventDefault();
@@ -1940,18 +1978,21 @@ document.addEventListener('DOMContentLoaded', () => {
   const daysInput = document.getElementById('recent-days');
   daysInput.value = String(recentDays);
   const recentDialog = document.getElementById('recent-settings-dialog');
-  document.getElementById('open-recent-settings').addEventListener('click', () => { daysInput.value = String(recentDays); document.getElementById('recent-settings-status').textContent = ''; openModal(recentDialog); });
+  const recentStatus = document.getElementById('recent-settings-status');
+  document.getElementById('open-recent-settings').addEventListener('click', () => { daysInput.value = String(recentDays); setFieldError(daysInput, recentStatus); openModal(recentDialog); });
+  daysInput.addEventListener('input', () => { if (daysInput.getAttribute?.('aria-invalid') === 'true') setFieldError(daysInput, recentStatus); });
+  daysInput.addEventListener('keydown', event => { if (event.key === 'Enter') { event.preventDefault(); document.getElementById('recent-settings-save').click(); } });
+  recentDialog.addEventListener('close', () => { if (!recentDialog.open) setFieldError(daysInput, recentStatus); });
   for (const id of ['recent-settings-close', 'recent-settings-cancel']) document.getElementById(id).addEventListener('click', () => recentDialog.close());
   closeOnBackdropClick(recentDialog);
   document.getElementById('recent-settings-save').addEventListener('click', () => {
     const raw = String(daysInput.value ?? '').trim();
     const parsed = Number(raw);
-    const status = document.getElementById('recent-settings-status');
     if (!raw || !Number.isInteger(parsed) || parsed < 1 || parsed > 3650) {
-      status.textContent = 'Choose 1–3650 whole days.';
+      setFieldError(daysInput, recentStatus, 'Choose 1–3650 whole days.', recentDialog);
       return;
     }
-    status.textContent = '';
+    setFieldError(daysInput, recentStatus);
     recentDays = parsed;
     daysInput.value = String(recentDays);
     localStorage.setItem('gameshelf:recent-days', String(recentDays));
@@ -2029,30 +2070,52 @@ document.addEventListener('DOMContentLoaded', () => {
     finally { stopProgress?.(); button.disabled = false; }
   });
   const refreshDialog = document.getElementById('refresh-settings-dialog');
+  const refreshInput = document.getElementById('server-refresh-interval');
+  const refreshStatus = document.getElementById('refresh-settings-status');
+  let refreshSaveEpoch = 0;
   document.getElementById('open-refresh-settings').addEventListener('click', () => {
     if (!serverSettings) return;
+    refreshSaveEpoch++;
     const interval = serverSettings.refreshInterval;
     const legacyMinutes = /^([0-9]+)m$/.exec(interval);
-    document.getElementById('server-refresh-interval').value = interval === '0' ? '0' : String(legacyMinutes ? Math.ceil(Number(legacyMinutes[1]) / 60) : (Number.parseInt(interval, 10) || 168));
-    document.getElementById('refresh-settings-status').textContent = '';
+    refreshInput.value = interval === '0' ? '0' : String(legacyMinutes ? Math.ceil(Number(legacyMinutes[1]) / 60) : (Number.parseInt(interval, 10) || 168));
+    setFieldError(refreshInput, refreshStatus);
     openModal(refreshDialog);
   });
+  refreshInput.addEventListener('input', () => { if (refreshInput.getAttribute?.('aria-invalid') === 'true') setFieldError(refreshInput, refreshStatus); });
+  refreshInput.addEventListener('keydown', event => { if (event.key === 'Enter') { event.preventDefault(); document.getElementById('refresh-settings-save').click(); } });
+  refreshDialog.addEventListener('close', () => { if (!refreshDialog.open) { refreshSaveEpoch++; setFieldError(refreshInput, refreshStatus); } });
   for (const id of ['refresh-settings-close', 'refresh-settings-cancel']) document.getElementById(id).addEventListener('click', () => refreshDialog.close());
   closeOnBackdropClick(refreshDialog);
   document.getElementById('refresh-settings-save').addEventListener('click', async () => {
     if (!serverSettings) return;
     const button = document.getElementById('refresh-settings-save');
+    if (button.disabled) return;
+    const raw = String(refreshInput.value ?? '').trim();
+    const hours = Number(raw);
+    if (!raw || !Number.isInteger(hours) || hours < 0 || hours > 8760) {
+      setFieldError(refreshInput, refreshStatus, 'Choose 0–8760 whole hours (0 disables automatic scans).', refreshDialog);
+      return;
+    }
+    setFieldError(refreshInput, refreshStatus);
+    const epoch = refreshSaveEpoch;
     button.disabled = true;
     try {
-      const raw = String(document.getElementById('server-refresh-interval').value ?? '').trim();
-      const hours = Number(raw);
-      if (!raw || !Number.isInteger(hours) || hours < 0 || hours > 8760) throw new Error('Choose 0–8760 whole hours.');
       await saveServerSettings({ ...serverSettings, refreshInterval:hours === 0 ? '0' : `${hours}h` });
+      if (epoch !== refreshSaveEpoch || !refreshDialog.open || refreshDialog.dataset?.closing) return;
       showSaveFeedback(button);
       refreshDialog.close();
       showNotification('Refresh interval saved.');
-    } catch (error) { document.getElementById('refresh-settings-status').textContent = `Could not save interval: ${error.message}`; }
-    finally { button.disabled = false; }
+    } catch (error) {
+      if (epoch !== refreshSaveEpoch || !refreshDialog.open || refreshDialog.dataset?.closing) return;
+      if (error.message === 'Action cancelled.') {
+        setFieldError(refreshInput, refreshStatus);
+        button.disabled = false;
+        focusWhenDialogTop(refreshDialog, button);
+        return;
+      }
+      setFieldError(refreshInput, refreshStatus, `Could not save interval: ${error.message}`, refreshDialog);
+    } finally { button.disabled = false; }
   });
   const logConfigDialog = document.getElementById('log-config-dialog');
   const logVerbose = document.getElementById('log-verbose');
