@@ -50,6 +50,8 @@
 
 ## Fixed
 
+- Large libraries defer offscreen cover requests and avoid repeated animation scans during Grid/List switches; missing artwork uses the placeholder directly.
+
 - Invalid Recently Added and Refresh Interval entries keep focus on the visible field, announce the error, and recover cleanly after correction or cancelled approval.
 
 - Mobile list actions, Playlist and favorite state, keyboard focus, settings validation, and interrupted setup recovery remain consistent after edits and navigation.

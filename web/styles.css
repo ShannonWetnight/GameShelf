@@ -760,6 +760,24 @@ input[type="checkbox"]:disabled { cursor: not-allowed; }
    Toggle list
    ============================= */
 
+.gs-card-cover:not([data-cover-shape])::before {
+  display: none;
+}
+
+.gs-grid.gs-view-switching .gs-card,
+.gs-grid.gs-view-switching .gs-card *,
+.gs-grid.gs-view-switching .gs-card *::before,
+.gs-grid.gs-view-switching .gs-card *::after {
+  transition: none !important;
+}
+
+@media (min-width: 681px) {
+  .gs-grid.list-view .gs-card {
+    content-visibility: auto;
+    contain-intrinsic-size: auto 72px;
+  }
+}
+
 .gs-grid.list-view {
   display: flex;
   flex-direction: column;
@@ -890,7 +908,7 @@ input[type="checkbox"]:disabled { cursor: not-allowed; }
   display: flex;
   flex-direction: column;
   min-height: 0;
-  backdrop-filter: blur(16px);
+  contain: layout style;
 
   transition: transform 0.16s ease,
               box-shadow 0.16s ease,
