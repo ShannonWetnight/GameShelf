@@ -2045,49 +2045,60 @@ dialog.gs-settings-dialog, dialog.gs-list-image-dialog { animation: none; }
 #edit-game-cover:is(:hover, :focus-visible) { background: var(--input-background); border-color: var(--accent); color: var(--text); }
 .gs-show-placeholders .gs-grid:not(.list-view) .gs-no-cover .gs-card-cover img { object-fit: fill; }
 /* One continuous deck animation; the real result card never changes layout. */
-.gs-grid.gs-spotlight { position: relative; isolation: isolate; }
-/* Two patterned card backs frame the pick without borrowing other games' art. */
+.gs-main:has(> .gs-spotlight-stage) { padding-inline: max(1rem, 3vw); }
 .gs-grid.gs-spotlight {
+  position: relative;
+  isolation: isolate;
   --pick-width: min(74%, clamp(186px, 35dvh, 320px));
   background: radial-gradient(ellipse closest-side, var(--accent-soft), transparent);
 }
 .gs-grid.gs-spotlight .gs-card { width: var(--pick-width); }
-.gs-grid.gs-spotlight::before, .gs-grid.gs-spotlight::after {
-  content: "";
-  position: absolute;
-  z-index: -1;
-  width: var(--pick-width);
-  aspect-ratio: 2 / 3;
-  border-radius: 18px;
-  border: 1px solid color-mix(in srgb, var(--accent) 46%, var(--border-subtle));
-  background: repeating-linear-gradient(45deg, transparent 0 6px, var(--accent-soft) 6px 8px), var(--bg-elevated);
-  box-shadow: inset 0 0 0 6px var(--bg-elevated), inset 0 0 0 7px var(--accent-soft), var(--shadow-soft);
-  transform: translateX(-15%) rotate(-9deg) scale(.91);
-  pointer-events: none;
-}
-.gs-grid.gs-spotlight::after { transform: translateX(15%) rotate(9deg) scale(.91); }
 .gs-grid.gs-spotlight .gs-card-body { display: flex; padding: 10px 12px; height: auto; max-height: none; flex: none; text-align: center; }
 .gs-grid.gs-spotlight .gs-card-title { font-size: var(--type-title); }
 .gs-grid.gs-spotlight .gs-card-hover-title,
 .gs-grid.gs-spotlight .gs-no-cover .gs-placeholder-title { display: none !important; }
-.gs-shuffle-deck { position: absolute; z-index: 5; inset: 0; display: grid; place-items: center; pointer-events: none; perspective: 1000px; }
-.gs-shuffle-face { position: absolute; top: 1px; width: calc(var(--pick-width) - 2px); aspect-ratio: 2 / 3; border-radius: var(--radius-lg, 12px); box-shadow: var(--shadow-soft); will-change: transform; animation: gs-deck-cut var(--shuffle-duration) ease-in-out both; }
-.gs-shuffle-face:nth-child(2) { animation-name: gs-deck-return; }
-.gs-shuffle-face:nth-child(3) { animation-name: gs-deck-settle; }
+.gs-shuffle-deck {
+  position: absolute;
+  z-index: 5;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  container-type: inline-size;
+  pointer-events: none;
+}
+.gs-shuffle-face {
+  position: absolute;
+  top: 1px;
+  width: calc(var(--pick-width) - 2px);
+  aspect-ratio: 2 / 3;
+  border-radius: 17px;
+  box-shadow: var(--shadow-soft);
+  /* Keep each cut inside the stage, including on a narrow shelf. */
+  --cut: min(68%, 50cqi - 52%);
+  z-index: 3;
+  animation: gs-deck-cut var(--shuffle-duration) ease-in-out both;
+}
+.gs-shuffle-face:nth-child(2) { z-index: 2; animation-name: gs-deck-return; }
+.gs-shuffle-face:nth-child(3) { z-index: 1; animation-name: gs-deck-settle; }
 .gs-card.gs-shuffle-anchor { visibility: hidden; pointer-events: none; }
+
+/* Alternate cuts, fading each preview as it slides back into the stack. */
 @keyframes gs-deck-cut {
-  0% { z-index: 3; transform: rotate(-6deg) scale(.94); }
-  30%,100% { z-index: 3; transform: translate(-16%,-5%) rotate(-13deg) scale(.85); opacity: 0; }
+  0% { transform: none; }
+  26% { transform: translate(calc(-1 * var(--cut)), -3%) rotate(-8deg) scale(.83); opacity: 1; }
+  48%, 100% { transform: translateY(2%) scale(.8); opacity: 0; }
 }
 @keyframes gs-deck-return {
-  0%,20% { z-index: 2; transform: rotate(6deg) scale(.94); }
-  32% { transform: none; opacity: 1; }
-  62%,100% { z-index: 2; transform: translate(16%,-5%) rotate(13deg) scale(.85); opacity: 0; }
+  0% { transform: translate(5%, 2%) rotate(4deg) scale(.9); }
+  30% { transform: none; }
+  56% { transform: translate(var(--cut), -3%) rotate(8deg) scale(.83); opacity: 1; }
+  78%, 100% { transform: translateY(2%) scale(.8); opacity: 0; }
 }
 @keyframes gs-deck-settle {
-  0%,38% { transform: rotateY(-65deg) scale(.84); opacity: 0; }
-  72% { transform: rotateY(5deg) scale(1.025); opacity: 1; }
-  100% { transform: none; }
+  0%, 30% { transform: translate(-5%, 2%) rotate(-4deg) scale(.9); }
+  62% { transform: translateY(-1%) scale(.97); }
+  82% { transform: scale(1.012); }
+  100% { transform: none; border-radius: 17px 17px 0 0; }
 }
 
 @media (hover: none) { .gs-grid .gs-card .gs-favorite-star { opacity: 1; pointer-events: auto; transform: none; } }
@@ -2487,7 +2498,6 @@ body.gs-no-animations dialog::backdrop{transition:none;}
 :root .gs-grid .gs-cover-image{border-radius:0;}
 :root .gs-grid .gs-card:is(:hover,:focus-within){outline:0;}
 .gs-card.gs-shuffle-confirm{animation:none;}
-@keyframes gs-deck-settle{0%,38%{z-index:1;transform:translate(-8px,9px) rotate(-3deg)}70%{z-index:4;transform:translate(0,-2px) rotate(.4deg)}89%{z-index:4;transform:translateY(-3px) scale(1.006)}100%{z-index:4;transform:none}}
 .gs-onboarding-ambient i:nth-child(10){animation-duration:26s;animation-delay:-9s;rotate:13deg;}
 .gs-onboarding-ambient i:nth-child(10)::before{background-image:url('/setup-cover-tidebreaker.png');background-size:cover;background-position:center;}
 .gs-access-hidden{display:none!important;}.gs-access-disabled{opacity:.45;cursor:default;}.gs-access-disabled *{cursor:default!important;}
@@ -2499,10 +2509,6 @@ body.gs-no-animations dialog::backdrop{transition:none;}
 #health-summary,#health-status,#family-status,#pin-status{min-height:1.4em;}#family-rules select:is(:hover,:focus-visible){border-color:var(--accent);}
 .gs-rain-splash-canvas{position:absolute;inset:auto 0 0;z-index:4;width:100%;height:70px;pointer-events:none;}
 @media(max-width:600px){.gs-family-pin-fields{grid-template-columns:1fr;gap:4px}.gs-family-rule,.gs-family-table-head{grid-template-columns:minmax(0,1fr) 118px 32px;gap:8px;padding:9px;font-size:var(--type-control)}.gs-health-source-heading{align-items:flex-start}.gs-family-dialog .gs-export-actions{flex-wrap:wrap}}
-
-/* Clear the rear cases before the deck hands off to its identical result frame. */
-@keyframes gs-deck-cut{0%{z-index:3;opacity:1;transform:none}25%{z-index:3;transform:translate(-100%,-3%) rotate(-12deg)}26%{z-index:1;transform:translate(-100%,-3%) rotate(-12deg)}58%,78%{z-index:1;opacity:1;transform:translate(9px,7px) rotate(3deg)}96%,100%{z-index:1;opacity:0;transform:translate(9px,7px) rotate(3deg)}}
-@keyframes gs-deck-return{0%{z-index:2;opacity:1;transform:translate(9px,7px) rotate(3deg)}28%{z-index:3;transform:none}55%{z-index:3;transform:translate(100%,-3%) rotate(12deg)}56%{z-index:1;transform:translate(100%,-3%) rotate(12deg)}85%{z-index:1;opacity:1;transform:translate(-9px,7px) rotate(-3deg)}98%,100%{z-index:1;opacity:0;transform:translate(-9px,7px) rotate(-3deg)}}
 
 .gs-family-dialog [hidden]{display:none!important;}
 

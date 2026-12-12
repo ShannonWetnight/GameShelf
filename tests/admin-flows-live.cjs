@@ -34,7 +34,7 @@ const assert=require('node:assert/strict'),{spawn}=require('node:child_process')
   const key=async(key,code=key,vk=key==='Escape'?27:9,modifiers=0)=>{for(const type of ['keyDown','keyUp'])await command('Input.dispatchKeyEvent',{type,key,code,windowsVirtualKeyCode:vk,modifiers,...(key==='Enter'&&type==='keyDown'?{text:'\r',unmodifiedText:'\r'}:{})});await pause(400);};
   const shot=async name=>{if(!process.env.GAMESHELF_UI_SCREENSHOTS)return;const {data}=await command('Page.captureScreenshot',{format:'png'});fs.mkdirSync(process.env.GAMESHELF_UI_SCREENSHOTS,{recursive:true});fs.writeFileSync(path.join(process.env.GAMESHELF_UI_SCREENSHOTS,name+'.png'),Buffer.from(data,'base64'));};
   const close=async selector=>{await click(selector);await waitFor("!document.querySelectorAll('dialog[data-closing]').length");};
-  const palettes=['classic','light','dark','retro','neon','cartridge','cosmos','ion','rose','midnight','lattice','rain','storm','autumn'];
+  const palettes=['classic','light','dark','retro','neon','cartridge','cosmos','ion','rose','midnight','lattice','rain','storm','autumn','spring','summer','winter'];
   async function matrix(dialogID,surface){
    assert.equal(await evaluate(`document.getElementById('${dialogID}').open`),true,surface+' must be open');
    for(const width of [320,390,768,1280]){
@@ -90,6 +90,6 @@ const assert=require('node:assert/strict'),{spawn}=require('node:child_process')
   await click('#restore-ack');await click('#restore-apply');
   await waitFor("!document.querySelector('#restore-dialog').open&&!document.body.classList.contains('gs-booting')");
   assert.equal(await evaluate(`fetch('/api/profiles').then(r=>r.json()).then(state=>state.profiles.some(profile=>profile.nickname==='Disposable Backup Profile'))`),true);
-  console.log('PASS: live administration arrival/cancellation; 14 palettes x 4 widths x 13 surfaces; real backup/restore, validation, offline/recovery, log downloads, nested focus, cancellation and server-enforced denials');
+  console.log('PASS: live administration arrival/cancellation; 17 palettes x 4 widths x 13 surfaces; real backup/restore, validation, offline/recovery, log downloads, nested focus, cancellation and server-enforced denials');
  }finally{clearTimeout(deadline);command('Browser.close').catch(()=>{});await pause(100);browser.kill();await pause(150);const resolved=path.resolve(profile);if(resolved.startsWith(path.resolve(os.tmpdir())+path.sep)&&path.basename(resolved).startsWith('gs-admin-flows-')){try{fs.rmSync(resolved,{recursive:true,force:true});}catch{}}}
 })().catch(error=>{process.stderr.write(error.stack);process.exitCode=1;});

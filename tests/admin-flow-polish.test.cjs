@@ -85,7 +85,7 @@ test('restore submits an unencrypted profile backup without requiring a passphra
 
 test('restore file control stays clipped and has visible keyboard focus at narrow widths',()=>{
  const r=fullUI(`$('open-library-restore').click();await pause();result.palettes=[];
- for(const theme of ['classic','light','dark','retro','neon','cartridge','cosmos','ion','rose','midnight','lattice','rain','storm','autumn']){
+ for(const theme of ['classic','light','dark','retro','neon','cartridge','cosmos','ion','rose','midnight','lattice','rain','storm','autumn','spring','summer','winter']){
  document.documentElement.dataset.theme=theme;const d=$('restore-dialog'),input=$('restore-file');input.focus();result.palettes.push({theme,overflow:d.scrollWidth>d.clientWidth+1,width:input.getBoundingClientRect().width,outline:getComputedStyle(input.parentElement).outlineWidth});
  }`,{configured:false,width:320,live:true});
  for(const row of r.palettes){assert.equal(row.overflow,false,JSON.stringify(row));assert.equal(row.width,1);assert.equal(row.outline,'2px');}
@@ -440,7 +440,7 @@ test('invalid Recently Added and Refresh Interval fields stay visible in scrolle
   $('build-info').click();await until(()=>$('settings-dialog').open);
   $('settings-advanced').click();
   await until(()=>$('open-recent-settings').getClientRects().length>0);
-  const palettes=['classic','light','dark','retro','neon','cartridge','cosmos','ion','rose','midnight','lattice','rain','storm','autumn'];
+  const palettes=['classic','light','dark','retro','neon','cartridge','cosmos','ion','rose','midnight','lattice','rain','storm','autumn','spring','summer','winter'];
   result.palettes=[];
   $('open-recent-settings').click();await until(()=>$('recent-settings-dialog').open);
   $('recent-days').value='0';$('recent-settings-save').click();

@@ -7,7 +7,7 @@ for(const width of [320,390])test(`mobile shelf fills ${width}px without scrollb
   const grid=document.querySelector('.gs-grid'),card=grid.querySelector('.gs-card');
   for(let i=0;i<8;i++)grid.append(card.cloneNode(true));
   result.palettes=[];
-  for(const theme of ['classic','light','dark','retro','neon','cartridge','cosmos','ion','rose','midnight','lattice','rain','storm','autumn']){
+  for(const theme of ['classic','light','dark','retro','neon','cartridge','cosmos','ion','rose','midnight','lattice','rain','storm','autumn','spring','summer','winter']){
    document.documentElement.dataset.theme=theme;
    result.palettes.push({theme,body:document.body.getBoundingClientRect().width,viewport:innerWidth,overflow:document.documentElement.scrollWidth>innerWidth,bar:getComputedStyle(document.documentElement).scrollbarWidth});
   }
@@ -52,7 +52,7 @@ for(const width of [320,390])test(`library file targets and cover upload focus w
   $('cover-editor-cancel').click();await pause();$('game-details-download-summary').click();await pause();
   const link=document.createElement('a');link.href='#';link.setAttribute('aria-label','Download example');const item=document.createElement('li'),name=document.createElement('span'),size=document.createElement('span');name.textContent='Install/a-long-example-name.txt';size.textContent='41.0 B';item.append(name,size,link);$('game-files-list').append(item);
   result.themes=[];
-  for(const theme of ['classic','light','dark','retro','neon','cartridge','cosmos','ion','rose','midnight','lattice','rain','storm','autumn']){
+  for(const theme of ['classic','light','dark','retro','neon','cartridge','cosmos','ion','rose','midnight','lattice','rain','storm','autumn','spring','summer','winter']){
    document.documentElement.dataset.theme=theme;const box=link.getBoundingClientRect();
    result.themes.push({theme,w:box.width,h:box.height,visible:getComputedStyle(link).opacity,separate:name.getBoundingClientRect().right<=box.left+1&&box.right<=size.getBoundingClientRect().left+1,overflow:$('game-files-dialog').scrollWidth>$('game-files-dialog').clientWidth+1});
   }
@@ -63,7 +63,7 @@ for(const width of [320,390])test(`library file targets and cover upload focus w
 });
 
 
-for(const width of [320,390])test(`mobile list actions remain 44px, unclipped, and hit-testable across all 14 palettes at ${width}px`,()=>{
+for(const width of [320,390])test(`mobile list actions remain 44px, unclipped, and hit-testable across all 17 palettes at ${width}px`,()=>{
  const r=fullUI(`
   window.libraryViewGames=[
    {id:'g1',name:'Halo',hasCover:false,favorite:true,path:'/library/Halo',fileCount:2,sizeBytes:1024},
@@ -71,7 +71,7 @@ for(const width of [320,390])test(`mobile list actions remain 44px, unclipped, a
   ];
   await loadGames();await pause(80);$('view-toggle').click();await pause(60);
   result.palettes=[];
-  for(const theme of ['classic','light','dark','retro','neon','cartridge','cosmos','ion','rose','midnight','lattice','rain','storm','autumn']){
+  for(const theme of ['classic','light','dark','retro','neon','cartridge','cosmos','ion','rose','midnight','lattice','rain','storm','autumn','spring','summer','winter']){
    document.documentElement.dataset.theme=theme;
    const card=cardMap.get('g2'),cardR=card.getBoundingClientRect();
    const titleR=card.querySelector('.gs-card-title').getBoundingClientRect();
@@ -295,14 +295,14 @@ test('view switches suppress spurious card transitions, scope motion-speed updat
   result.backgroundRefreshesDuringSwitch=(ambienceRefreshes+rainRefreshes)-refBefore;
 
   result.gridPalettes=[];
-  for(const theme of ['classic','light','dark','retro','neon','cartridge','cosmos','ion','rose','midnight','lattice','rain','storm','autumn']){
+  for(const theme of ['classic','light','dark','retro','neon','cartridge','cosmos','ion','rose','midnight','lattice','rain','storm','autumn','spring','summer','winter']){
    document.documentElement.dataset.theme=theme;
    const box=document.querySelector('.gs-card').getBoundingClientRect();
    result.gridPalettes.push({theme,w:Math.round(box.width),h:Math.round(box.height)});
   }
   toggle.click();await pause(60);
   result.listPalettes=[];
-  for(const theme of ['classic','light','dark','retro','neon','cartridge','cosmos','ion','rose','midnight','lattice','rain','storm','autumn']){
+  for(const theme of ['classic','light','dark','retro','neon','cartridge','cosmos','ion','rose','midnight','lattice','rain','storm','autumn','spring','summer','winter']){
    document.documentElement.dataset.theme=theme;
    result.listPalettes.push({theme,h:Math.round(document.querySelector('.gs-card').getBoundingClientRect().height)});
   }
@@ -358,7 +358,7 @@ for(const width of [320,390,768,1280])test(`cover editor centers preview and kee
   $('reset-metadata-close').click();await pause(350);$('edit-game-cover').click();await pause();
   const dialog=$('cover-editor-dialog');
   result.palettes=[];
-  for(const theme of ['classic','light','dark','retro','neon','cartridge','cosmos','ion','rose','midnight','lattice','rain','storm','autumn']){
+  for(const theme of ['classic','light','dark','retro','neon','cartridge','cosmos','ion','rose','midnight','lattice','rain','storm','autumn','spring','summer','winter']){
    document.documentElement.dataset.theme=theme;
    const dlg=rect(dialog),preview=rect($('cover-editor-canvas')),trigger=rect($('cover-source-trigger'));
    const centered=Math.abs((preview.left+preview.right)/2-(dlg.left+dlg.right)/2)<=2;

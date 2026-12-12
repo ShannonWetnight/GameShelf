@@ -133,9 +133,9 @@ background, or focus color needs a specific reason and contrast evidence.
 
 The baseline explicit palette IDs are `classic`, `light`, `dark`, `retro`,
 `neon`, `cartridge`, `cosmos`, `ion`, `rose`, `midnight`, `lattice`, `rain`,
-`storm`, and `autumn`. The source theme selector and resolver are authoritative
-when this list changes. System and Randomize are selection behaviors, not
-additional fixed palettes.
+`storm`, `autumn`, `spring`, `summer`, and `winter`. The source theme selector and
+resolver are authoritative when this list changes. System and Randomize are
+selection behaviors, not additional fixed palettes.
 
 For a shared-component change:
 

@@ -1,5 +1,6 @@
 ## Added
 
+- Seasonal themes: Winter Frost (falling snowflakes, rolling snow hills, twinkling Christmas trees, header lights, and frosted hover edges), Spring Bloom, and Summer Solstice alongside Autumn Rain.
 - Optional owner and member certificates protect the shelf, with host-controlled enrollment before first setup.
 
 - Personal versus Guardian PIN approvals, editable Guardian nicknames, and confirmed Guardian-to-role migration with a safe last-Guardian choice.
@@ -50,6 +51,7 @@
 
 ## Fixed
 
+- Dice roll replaces the static card backdrop with a smooth, alternating card-shuffle animation centered cleanly across desktop and mobile viewports.
 - Header controls, profile selection, and Add Profile navigation stay reachable when browser zoom and manual UI Scale are combined, including short windows and inline validation.
 
 - Large libraries defer offscreen cover requests and avoid repeated animation scans during Grid/List switches; missing artwork uses the placeholder directly.

@@ -52,7 +52,7 @@ test('one themed tooltip replaces native titles, follows changes, and closes on 
 });
 test('all themes use the same rounded card clip, folder action widths, and readable return button',()=>{
  const r=fullUI(`
- result.radii=[];for(const theme of ['classic','light','dark','retro','neon','cartridge','cosmos','ion','rose','midnight','lattice','rain','storm','autumn']){document.documentElement.dataset.theme=theme;const card=document.querySelector('.gs-card');result.radii.push([theme,getComputedStyle(card).borderRadius,getComputedStyle(card.querySelector('img')).borderRadius]);}
+ result.radii=[];for(const theme of ['classic','light','dark','retro','neon','cartridge','cosmos','ion','rose','midnight','lattice','rain','storm','autumn','spring','summer','winter']){document.documentElement.dataset.theme=theme;const card=document.querySelector('.gs-card');result.radii.push([theme,getComputedStyle(card).borderRadius,getComputedStyle(card.querySelector('img')).borderRadius]);}
  document.documentElement.dataset.theme='cartridge';result.returnBackground=getComputedStyle($('show-all-games')).backgroundColor;result.returnColor=getComputedStyle($('show-all-games')).color;
  openModal($('source-folder-dialog'));result.folder=[$('source-folder-use').offsetWidth,$('source-folder-cancel').offsetWidth];$('source-folder-dialog').close();await pause();openModal($('export-dialog'));result.metadataBorder=getComputedStyle($('reset-game-metadata')).borderColor;result.exportFont=getComputedStyle($('export-confirm')).font;result.cancelFont=getComputedStyle($('export-cancel')).font;result.exportBase=getComputedStyle($('export-confirm')).color;result.cancelBase=getComputedStyle($('export-cancel')).color;
  `);for(const [theme,radius,image]of r.radii){assert.equal(radius,'18px',theme);assert.equal(image,'0px',theme);}assert.equal(r.returnBackground,'rgb(245, 244, 239)');assert.equal(r.returnColor,'rgb(36, 34, 37)');assert.equal(r.folder[0],r.folder[1]);assert.equal(r.exportFont,r.cancelFont);assert.equal(r.exportBase,r.cancelBase);assert.equal(r.metadataBorder,'rgb(202, 89, 100)');
@@ -74,6 +74,183 @@ test('rain draws visible splashes on a separate bottom-edge layer and removes bo
  const effect=window.GameShelfRain.start(ambience,'storm',()=>1);
  for(let i=0;i<100;i++){now+=16;const callbacks=[...frames.values()];frames.clear();for(const callback of callbacks)callback(now);}
  const splashes=canvases.find(canvas=>canvas.className==='gs-rain-splash-canvas');assert.ok(splashes.strokes>0,'splash arcs must be drawn');assert.equal(splashes.parentElement,cover,'splashes must sit above the title tray, outside the dim ambience');assert.equal(splashes.height,70);effect.stop();assert.ok(canvases.every(canvas=>canvas.removed));assert.equal(frames.size,0);
+});
+
+test('seasonal previews keep one background behind controls and frost only the active grid cover',()=>{
+ const r=fullUI(`
+  const card=document.querySelector('.gs-card'), layer=card.querySelector('.gs-card-ambience');
+  const canvas=()=>document.querySelector('.gs-season-canvas');
+  const speed=value=>{$('animation-speed').value=value;$('animation-speed').dispatchEvent(new Event('input'));};
+  result.seasons=[];result.edges=[];
+  card.querySelector('.gs-card-info').focus();
+  for(const theme of ['spring','summer','winter']){
+   await GameShelfTheme.commit(theme);
+   const sky=canvas(),style=getComputedStyle(sky);
+   result.seasons.push({theme:document.body.dataset.theme,saved:capturePreferences().theme,
+    count:document.querySelectorAll('.gs-season-canvas').length,hidden:sky.ariaHidden,
+    events:style.pointerEvents,z:style.zIndex,static:!GameShelfSeasons.moving,
+    painted:sky.getContext('2d').getImageData(0,0,sky.width,sky.height).data.some(v=>v>0)});
+   const edge=getComputedStyle(layer,'::after');
+   const still=edge.animationName;
+   speed(1);
+   result.edges.push({effect:edge.animationName,still,visible:edge.backgroundImage!=='none'});
+   speed(0);
+  }
+  result.mask=getComputedStyle(layer,'::after').maskImage;
+  const lip=getComputedStyle(card,'::after');
+  result.lip={events:lip.pointerEvents,radius:lip.borderRadius,mask:lip.maskImage};
+  result.hits=Array.from(card.querySelectorAll('.gs-card-actions > *, .gs-favorite-star'),button=>{
+    const b=button.getBoundingClientRect();
+    return button.contains(document.elementFromPoint(b.left+b.width/2,b.top+b.height/2));
+  });
+  result.frost={visible:getComputedStyle(layer).opacity,hidden:layer.ariaHidden,events:getComputedStyle(layer).pointerEvents,
+   edge:getComputedStyle(layer,'::before').boxShadow,still:getComputedStyle(layer,'::before').animationName};
+  speed(1);
+  result.sheen=getComputedStyle(layer,'::before').animationName;
+  card.dispatchEvent(new PointerEvent('pointermove',{clientX:60,clientY:200}));
+  result.tracking=!!card.querySelector('.gs-card-cover').style.getPropertyValue('--pointer-x');
+  $('games-container').classList.add('list-view');
+  result.list=getComputedStyle(layer,'::before').animationName;
+  result.listLip=getComputedStyle(card,'::after').content;
+  speed(0);
+  result.still=!GameShelfSeasons.moving;
+  await GameShelfTheme.commit('classic');
+  result.removed=!canvas();
+ `,{width:390});
+ assert.deepEqual(r.seasons,['spring','summer','winter'].map(theme=>({theme,saved:theme,count:1,hidden:'true',events:'none',z:'-1',static:true,painted:true})));
+ assert.deepEqual(r.edges,['gs-petal-fall','gs-fireflies','gs-rime-grow'].map(effect=>({effect,still:'none',visible:true})));
+ assert.equal(r.lip.events,'none');assert.equal(r.lip.radius,'18px');assert.match(r.lip.mask,/linear-gradient/);
+ assert.deepEqual(r.hits,[true,true,true,true]);assert.equal(r.listLip,'none');
+ assert.match(r.mask,/linear-gradient/);assert.match(r.mask,/radial-gradient/);
+ assert.equal(r.frost.visible,'1');assert.equal(r.frost.hidden,'true');assert.equal(r.frost.events,'none');
+ assert.match(r.frost.edge,/inset/);assert.equal(r.frost.still,'none');
+ assert.equal(r.sheen,'gs-frost-sheen');assert.ok(r.tracking);assert.equal(r.list,'none');
+ assert.ok(r.still&&r.removed);
+});
+
+test('snow falls and builds up, petals tumble and fireflies rise with motion and cleanup controls',()=>{
+ const r=fullUI(`
+  const frames=new Map(),media=new EventTarget(),original=window.matchMedia;
+  const nativeFrame=window.requestAnimationFrame,nativeCancel=window.cancelAnimationFrame;
+  const seasonalFrames=new Set();
+  let starting=false,next=0,now=performance.now(),rate=1;
+  window.matchMedia=q=>q.includes('reduced-motion')?media:original(q);
+  window.requestAnimationFrame=callback=>{
+   if(starting)seasonalFrames.add(callback);
+   if(!seasonalFrames.has(callback))return nativeFrame(callback);
+   frames.set(--next,callback);return next;
+  };
+  window.cancelAnimationFrame=id=>id<0?frames.delete(id):nativeCancel(id);
+  const step=()=>{now+=50;const callbacks=[...frames.values()];frames.clear();for(const callback of callbacks)callback(now);};
+  const start=theme=>{
+   // Keep particles in the middle of the field so that no wrap occurs during sampling.
+   const random=Math.random;let n=0;
+   Math.random=()=>[.5,.5,.95,.25][n++%4];
+   try{starting=true;GameShelfSeasons.setTheme(theme,()=>rate);}finally{starting=false;Math.random=random;}
+   return document.querySelector('.gs-season-canvas');
+  };
+  document.body.classList.remove('gs-no-animations');
+  result.samples=[];
+  for(const theme of ['spring','summer','winter']){
+   const sky=start(theme),ctx=sky.getContext('2d'),translate=ctx.translate.bind(ctx);
+   let position;
+   ctx.translate=(x,y)=>{position={x,y};translate(x,y);};
+   step();const a=position;step();const b=position;rate=2;step();const c=position;rate=1;
+   result.samples.push({theme,frames:frames.size,dy:b.y-a.y,dx:b.x-a.x,fast:c.y-b.y});
+  }
+  const sky=document.querySelector('.gs-season-canvas'),ctx=sky.getContext('2d');
+  // The bottom 35px are now covered even at startup. Measure the full hillside
+  // and distinguish warm bulbs from the blue terrain and the falling flakes.
+  const depth=Math.floor(sky.height*.35),strand=document.querySelector('.gs-winter-strand');
+  const sample=(canvas,top,height)=>{
+   const pixels=canvas.getContext('2d').getImageData(0,top,canvas.width,height).data;
+   let snow=0,lights=0,spruce=0;
+   for(let i=0;i<pixels.length;i+=4){
+    const [red,green,blue,alpha]=[pixels[i],pixels[i+1],pixels[i+2],pixels[i+3]];
+    if(alpha>240&&blue>red+15)snow++;
+    if(red>180&&red>blue+40)lights+=alpha*red;
+    if(alpha>240&&green>red+30&&blue<100)spruce++;
+   }
+   return {snow,lights,spruce};
+  };
+  const scene=()=>({hill:sample(sky,sky.height-depth,depth),strand:sample(strand,0,strand.height).lights});
+  result.before=scene();
+  for(let i=0;i<12;i++)step();
+  result.twinkle=scene();rate=3;
+  for(let i=0;i<310;i++)step();
+  result.after=scene();
+  const reduce=value=>{media.matches=value;media.dispatchEvent(new Event('change'));};
+  result.frames=[];
+  reduce(true);result.frames.push(frames.size);
+  result.reduced=scene();step();result.paused=scene();
+  reduce(false);result.frames.push(frames.size);
+  document.body.classList.add('gs-no-animations');await Promise.resolve();result.frames.push(frames.size);
+  document.body.classList.remove('gs-no-animations');await Promise.resolve();result.frames.push(frames.size);
+  rate=0;GameShelfSeasons.refresh();result.frames.push(frames.size);result.off=scene();
+  sky.remove();await Promise.resolve();rate=1;reduce(false);window.dispatchEvent(new Event('resize'));
+  result.frames.push(frames.size);
+  start('spring');GameShelfSeasons.setTheme('classic',()=>1);reduce(false);
+  result.frames.push(frames.size);
+ `,{width:390,height:640});
+ for(const sample of r.samples){
+  assert.equal(sample.frames,1);assert.ok(sample.dx!==0);
+  assert.ok(sample.theme==='summer'?sample.dy<0:sample.dy>0,JSON.stringify(sample));
+  if(sample.theme!=='summer')assert.ok(Math.abs(sample.fast/sample.dy-2)<.001);
+ }
+ assert.ok(r.before.hill.snow>0&&r.after.hill.snow>r.before.hill.snow*1.2,JSON.stringify(r));
+ for(const scene of [r.before,r.after,r.reduced,r.off]){
+  assert.ok(scene.hill.spruce>100&&scene.hill.lights>0&&scene.strand>0,JSON.stringify(scene));
+ }
+ assert.notEqual(r.twinkle.hill.lights,r.before.hill.lights);
+ assert.notEqual(r.twinkle.strand,r.before.strand);
+ assert.deepEqual(r.paused,r.reduced);
+ assert.deepEqual(r.reduced,r.after);
+ assert.deepEqual(r.off,r.after);
+ assert.deepEqual(r.frames,[0,1,0,1,0,0,0]);
+});
+
+test('Winter hangs lights across the highlighted divider and keeps garland on a stable subset of resting grid cards',()=>{
+ const r=fullUI(`
+  const host=$('games-container'),header=document.querySelector('.gs-header');
+  const divider=()=>getComputedStyle(header).borderBottomColor;
+  const games=Array.from({length:12},(_,i)=>({...gamesCache[0],id:'winter-'+i}));
+  const build=()=>{
+   const cards=games.map(game=>createGameCard(game));
+   host.replaceChildren(...cards);
+   return cards;
+  };
+  const decorated=cards=>cards.filter(card=>getComputedStyle(card,'::before').backgroundImage!=='none');
+  const ids=cards=>decorated(cards).map(card=>card.dataset.id).sort();
+  await GameShelfTheme.commit('winter');
+  const strand=document.querySelector('.gs-winter-strand');
+  const bounds=strand.getBoundingClientRect(),line=header.getBoundingClientRect().bottom;
+  result.strand={across:bounds.top<line&&bounds.bottom>line,events:getComputedStyle(strand).pointerEvents,hidden:strand.ariaHidden};
+  const context=strand.getContext('2d'),inset=Math.round(3*strand.width/innerWidth);
+  const center=(bounds.top+bounds.bottom)/2;
+  result.anchored=Math.abs(center-line)<=2&&[inset,strand.width-inset].every(x=>
+    context.getImageData(x,strand.height/2,1,1).data[3]===255);
+  result.divider=divider();
+  $('search-input').focus();
+  result.focusLine=divider();result.search=getComputedStyle($('search-input')).borderBottomColor;
+  $('search-input').blur();
+  result.first=ids(build());games.reverse();
+  const cards=build(),card=decorated(cards)[0];
+  result.sorted=ids(cards);result.events=getComputedStyle(card,'::before').pointerEvents;
+  card.querySelector('.gs-card-info').focus();
+  result.focus=decorated([card]).length;
+  host.classList.add('list-view');result.list=decorated(cards).length;
+  document.documentElement.style.setProperty('--list-opacity-factor','0');
+  result.opacity=[document.querySelector('.gs-season-canvas'),strand].map(el=>Number(getComputedStyle(el).opacity));
+  host.classList.remove('list-view');
+  await GameShelfTheme.commit('spring');
+  result.removed=!strand.isConnected;result.spring=decorated(cards).length;
+ `,{width:1280,live:true});
+ assert.deepEqual(r.strand,{across:true,events:'none',hidden:'true'});assert.ok(r.removed);
+ assert.ok(r.anchored,'both ends of the string must meet the header border');
+ assert.notEqual(r.divider,'rgba(0, 0, 0, 0)');assert.notEqual(r.focusLine,r.divider);assert.equal(r.focusLine,r.search);
+ assert.deepEqual(r.opacity,[.2,1]);
+ assert.ok(r.first.length>0&&r.first.length<12);assert.deepEqual(r.sorted,r.first);
+ assert.equal(r.events,'none');assert.equal(r.focus,0);assert.equal(r.list,0);assert.equal(r.spring,0);
 });
 
 test('permission changes preserve offline downloads and completed native loading states',()=>{
@@ -117,7 +294,7 @@ test('dynamic help and menu options animate height in both directions and honor 
 });
 
 test('application log actions inherit accent text feedback across all themes and paths clamp to two lines',()=>{
- const r=fullUI(`$('build-info').click();await pause();$('settings-advanced').click();await pause();result.colors=[];for(const theme of ['classic','light','dark','retro','neon','cartridge','cosmos','ion','rose','midnight','lattice','rain','storm','autumn']){document.documentElement.dataset.theme=theme;for(const id of ['configure-logs','view-logs']){const button=$(id);button.focus();const sample=document.createElement('span');sample.style.color='var(--accent)';document.body.append(sample);result.colors.push(getComputedStyle(button).color===getComputedStyle(sample).color);sample.remove();}}$('settings-close').click();await pause();gamesCache[0].location='smb://server/'+('Long library path '.repeat(40));document.querySelector('.gs-card-info').click();result.clamp=getComputedStyle($('game-details-path')).webkitLineClamp;result.text=$('game-details-path').textContent;result.hint=$('game-details-path').dataset.tooltip;`);assert.ok(r.colors.every(Boolean));assert.equal(r.clamp,'2');assert.equal(r.hint,r.text);
+ const r=fullUI(`$('build-info').click();await pause();$('settings-advanced').click();await pause();result.colors=[];for(const theme of ['classic','light','dark','retro','neon','cartridge','cosmos','ion','rose','midnight','lattice','rain','storm','autumn','spring','summer','winter']){document.documentElement.dataset.theme=theme;for(const id of ['configure-logs','view-logs']){const button=$(id);button.focus();const sample=document.createElement('span');sample.style.color='var(--accent)';document.body.append(sample);result.colors.push(getComputedStyle(button).color===getComputedStyle(sample).color);sample.remove();}}$('settings-close').click();await pause();gamesCache[0].location='smb://server/'+('Long library path '.repeat(40));document.querySelector('.gs-card-info').click();result.clamp=getComputedStyle($('game-details-path')).webkitLineClamp;result.text=$('game-details-path').textContent;result.hint=$('game-details-path').dataset.tooltip;`);assert.ok(r.colors.every(Boolean));assert.equal(r.clamp,'2');assert.equal(r.hint,r.text);
 });
 
 test('setup requires a source, shows network test banners, and puts health before its nickname',()=>{

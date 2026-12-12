@@ -1,7 +1,7 @@
 const {test}=require('node:test'),assert=require('node:assert/strict'),fs=require('node:fs'),os=require('node:os'),path=require('node:path'),{spawnSync}=require('node:child_process'),{pathToFileURL}=require('node:url');
 const root=path.resolve(__dirname,'..'),chrome=process.env.CHROME_BIN||(process.platform==='win32'?'C:\\Program Files\\Google\\Chrome\\Application\\chrome.exe':'google-chrome');
 const assetCache=new Map(),templateCache=new Map();
-const scriptNames=['motion','app','library-view','setup','tour','health','settings-ui','tooltips','selects','sections'];
+const scriptNames=['motion','app','seasons','library-view','setup','tour','health','settings-ui','tooltips','selects','sections'];
 function readAsset(rel){
  if(!assetCache.has(rel))assetCache.set(rel,fs.readFileSync(path.join(root,rel),'utf8'));
  return assetCache.get(rel);

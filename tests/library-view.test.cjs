@@ -46,7 +46,7 @@ test('library rolls stay scoped, cancel cleanly and reveal a new pick with reduc
  const original=window.matchMedia;
  window.matchMedia=query=>query.includes('prefers-reduced-motion')?{matches:true}:original(query);
  result.failures=[];
- for(const theme of ['classic','light','dark','retro','neon','cartridge','cosmos','ion','rose','midnight','lattice','rain','storm','autumn']){
+ for(const theme of ['classic','light','dark','retro','neon','cartridge','cosmos','ion','rose','midnight','lattice','rain','storm','autumn','spring','summer','winter']){
   document.documentElement.dataset.theme=theme;
   $('random-game').focus();$('random-game').click();
   const first=suggestedGameId;
