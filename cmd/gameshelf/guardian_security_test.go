@@ -1191,6 +1191,7 @@ func TestSignedInSettingsShellAndSessionPINBoundaries(t *testing.T) {
 	}
 	fc := familyCreate(t, map[string]accessRule{
 		"settings": {Mode: "pin"},
+		"advanced": {Mode: "guardian"},
 		"covers":   {Mode: "pin"},
 	})
 	familyUnlock(t, "7392", []string{"admin"}, fc)
@@ -1401,5 +1402,172 @@ func TestSignedInSettingsShellAndSessionPINBoundaries(t *testing.T) {
 	}
 	if w := profileTestCall(t, enterHandler, "POST", "/api/access/enter", map[string]string{"action": "wipe"}, []*http.Cookie{pcGuard2, fcGuard2}, map[string]string{"X-GameShelf-PIN": wipePermit.Token}); w.Code != 423 {
 		t.Fatalf("replayed one-use wipe permit accepted: got %d", w.Code)
+	}
+}
+
+func TestAdultDisplayPreferencePolicyBoundaries(t *testing.T) {
+	for _, tc := range []struct {
+		name, storedMode    string
+		shared              map[string]accessRule
+		wantEnter, wantSave int
+	}{
+		{"new defaults", "", nil, 200, 204},
+		{"stored guardian", "guardian", nil, 423, 423},
+		{"stored personal PIN", "pin", nil, 423, 423},
+		{"stored disabled", "disable", nil, 403, 403},
+		{"shared guardian", "", map[string]accessRule{"advanced": {Mode: "guardian"}}, 423, 423},
+		{"shared personal PIN", "", map[string]accessRule{"advanced": {Mode: "pin"}}, 423, 423},
+		{"per-action disabled", "", map[string]accessRule{"uiScale": {Mode: "disable"}}, 200, 403},
+		{"per-action personal PIN", "", map[string]accessRule{"uiScale": {Mode: "pin"}}, 200, 423},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			setupFreshServer(t)
+			// Each scenario owns its sign-in budget, independent of other tests.
+			profileMu.Lock()
+			previousAttempts := profileAttempts
+			profileAttempts = map[string]pinBudget{}
+			profileMu.Unlock()
+			t.Cleanup(func() {
+				profileMu.Lock()
+				profileAttempts = previousAttempts
+				profileMu.Unlock()
+			})
+			adult := createProfileForTest(t, "Adult", []string{"adult"})
+			if tc.storedMode != "" {
+				profileMu.Lock()
+				db, err := readProfileDBLocked()
+				if err == nil {
+					copy := cloneProfileDB(db)
+					role := copy.Roles["adult"]
+					role.Rules["advanced"] = accessRule{Mode: tc.storedMode}
+					copy.Roles["adult"] = role
+					err = saveProfileDBLocked(copy, false)
+				}
+				profileMu.Unlock()
+				if err != nil {
+					t.Fatal(err)
+				}
+			}
+			familyCreate(t, tc.shared)
+			enableProfilesForTest(t)
+			pc := profileLoginTest(t, adult.ID, nil)
+			mux := http.NewServeMux()
+			registerAppRoutes(mux)
+			handler := setupGate(profileGate(accessGate(mux)))
+			access := profileTestCall(t, handler, "GET", "/api/access", nil, []*http.Cookie{pc}, nil)
+			fc := cookieNamed(t, access, "gameshelf-family")
+			cookies := []*http.Cookie{pc, fc}
+			entered := profileTestCall(t, handler, "POST", "/api/access/enter", map[string]string{"action": "settings", "level": "advanced"}, cookies, nil)
+			if entered.Code != tc.wantEnter {
+				t.Fatalf("Advanced entry: %d %s, want %d", entered.Code, entered.Body.String(), tc.wantEnter)
+			}
+			var lease struct{ Lease string }
+			if entered.Code == 200 {
+				if err := json.Unmarshal(entered.Body.Bytes(), &lease); err != nil {
+					t.Fatal(err)
+				}
+			}
+			saved := profileTestCall(t, handler, "POST", "/api/settings-events", map[string]string{"ui-scale": "1.25"}, cookies, map[string]string{"X-GameShelf-Menu": lease.Lease})
+			if saved.Code != tc.wantSave {
+				t.Fatalf("preference save: %d %s, want %d", saved.Code, saved.Body.String(), tc.wantSave)
+			}
+			challenges := 0
+			if entered.Code == 423 {
+				challenges++
+			}
+			if entered.Code == 200 && saved.Code == 423 {
+				challenges++
+			}
+			t.Logf("HTTP PIN challenges for Advanced preference workflow: %d", challenges)
+			if tc.name != "new defaults" {
+				return
+			}
+			profileMu.Lock()
+			db, err := readProfileDBLocked()
+			stored := db.Profiles[adult.ID].Preferences["ui-scale"]
+			profileMu.Unlock()
+			if err != nil || stored != "1.25" {
+				t.Fatalf("preference was not persisted: %q %v", stored, err)
+			}
+			for _, action := range []string{"admin", "libraryManager", "sources", "storage", "refresh", "logging", "logs", "health", "healthView", "export", "restore", "setup", "covers", "titles", "metadata", "wipe"} {
+				w := profileTestCall(t, handler, "POST", "/api/access/enter", map[string]string{"action": action}, cookies, nil)
+				if w.Code != 423 {
+					t.Errorf("%s lost Guardian protection: %d %s", action, w.Code, w.Body.String())
+				}
+			}
+			for _, path := range []string{"/api/logs", "/api/health", "/api/profiles?manage=1"} {
+				w := profileTestCall(t, handler, "GET", path, nil, cookies, nil)
+				if w.Code != 423 {
+					t.Errorf("protected read %s: %d %s", path, w.Code, w.Body.String())
+				}
+			}
+			profileMu.Lock()
+			session := profileSessions[pc.Value]
+			session.Until = time.Now().Add(-time.Second)
+			profileSessions[pc.Value] = session
+			profileMu.Unlock()
+			if w := profileTestCall(t, handler, "POST", "/api/settings-events", map[string]string{"ui-scale": "1.5"}, cookies, nil); w.Code != 401 {
+				t.Fatalf("expired session saved preference: %d %s", w.Code, w.Body.String())
+			}
+		})
+	}
+}
+
+func TestAdultDisplayDefaultsPreservePersistedRolesUntilReset(t *testing.T) {
+	setupFreshServer(t)
+	db := defaultProfileDB()
+	adult := db.Roles["adult"]
+	adult.Rules["advanced"] = accessRule{Mode: "guardian"}
+	db.Roles["adult"] = adult
+	custom := cloneProfileDB(db).Roles["adult"]
+	custom.ID = "r-existing"
+	custom.Name = "Existing"
+	custom.Rules["advanced"] = accessRule{Mode: "pin"}
+	db.Roles[custom.ID] = custom
+	profileMu.Lock()
+	err := saveProfileDBLocked(db, false)
+	profileMu.Unlock()
+	if err != nil {
+		t.Fatal(err)
+	}
+	before, err := os.ReadFile(profilePath())
+	if err != nil {
+		t.Fatal(err)
+	}
+	profileMu.Lock()
+	profileCache = nil
+	loaded, err := readProfileDBLocked()
+	profileMu.Unlock()
+	if err != nil || !reflect.DeepEqual(loaded.Roles, db.Roles) {
+		t.Fatalf("persisted roles changed on read: %v", err)
+	}
+	after, err := os.ReadFile(profilePath())
+	if err != nil || string(before) != string(after) {
+		t.Fatalf("reading rewrote persisted roles: %v", err)
+	}
+	fc := familyCreate(t, nil)
+	if w := familyUnlock(t, "7392", []string{"admin"}, fc); w.Code != 200 {
+		t.Fatal(w.Code, w.Body.String())
+	}
+	handler := profileGate(accessGate(http.HandlerFunc(handleProfiles)))
+	if w := profileTestCall(t, handler, "POST", "/api/profiles", map[string]any{"operation": "resetRole", "role": familyRole{ID: "adult"}}, []*http.Cookie{fc}, nil); w.Code != 200 {
+		t.Fatal(w.Code, w.Body.String())
+	}
+	profileMu.Lock()
+	loaded, err = readProfileDBLocked()
+	profileMu.Unlock()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if loaded.Roles["adult"].Rules["settings"].Mode != "allow" || loaded.Roles["adult"].Rules["advanced"].Mode != "allow" {
+		t.Fatal("explicit reset did not apply new Adult navigation defaults")
+	}
+	if !reflect.DeepEqual(loaded.Roles[custom.ID], custom) {
+		t.Fatal("resetting Adult changed a custom role")
+	}
+	for _, action := range []string{"admin", "libraryManager", "sources", "storage", "refresh", "logging", "logs", "health", "healthView", "export", "restore", "setup", "covers", "titles", "metadata", "wipe"} {
+		if loaded.Roles["adult"].Rules[action].Mode != "guardian" {
+			t.Errorf("Adult default %s lost Guardian protection", action)
+		}
 	}
 }

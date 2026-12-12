@@ -184,3 +184,143 @@ for(const width of [320,390])test(`narrow touch targets hold at ${width}px for r
   assert.ok(b.w>=44&&b.h>=44,`${width} setup ${name}: ${JSON.stringify(b)}`);
  }
 });
+
+test('offscreen main covers defer loading, missing covers use placeholder directly, and failed or replaced covers recover cleanly',()=>{
+ const r=fullUI(`
+  window.libraryViewGames=Array.from({length:48},(_,i)=>({
+   id:'g'+String(i+1).padStart(2,'0'),
+   name:'Archive '+String(i+1).padStart(2,'0'),
+   hasCover:i%10!==4,
+   favorite:false,
+   path:'/library/Archive '+String(i+1).padStart(2,'0'),
+   fileCount:2,
+   sizeBytes:1024*(i+1)
+  }));
+  await loadGames();await pause(60);
+  restartStageEnter($('library-stage'));result.motionOffStageEnter=$('library-stage').classList.contains('gs-home-enter');
+  const cards=[...document.querySelectorAll('.gs-card')];
+  const eagerCovered=cards.slice(0,16).filter(c=>!c.classList.contains('gs-no-cover'));
+  const deferredCards=cards.slice(16);
+  const noCoverCards=cards.filter(c=>c.classList.contains('gs-no-cover'));
+  result.counts={total:cards.length,eagerCovered:eagerCovered.length,deferred:deferredCards.length,noCover:noCoverCards.length};
+  result.eagerAllEager=eagerCovered.every(c=>c.querySelector('.gs-cover-image').loading==='eager'&&c.querySelector('.gs-cover-image').decoding==='async');
+  result.deferredAllLazy=deferredCards.every(c=>c.querySelector('.gs-cover-image').loading==='lazy'&&c.querySelector('.gs-cover-image').decoding==='async');
+  result.listImagesAllLazy=cards.every(c=>c.querySelector('.gs-list-image').loading==='lazy'&&c.querySelector('.gs-list-image').decoding==='async');
+  result.noCoverUsesPlaceholder=noCoverCards.every(c=>c.querySelector('.gs-cover-image').getAttribute('src')==='/placeholder.png'&&c.querySelector('.gs-list-image').getAttribute('src')==='/placeholder.png');
+  result.coveredUsesApi=cards.filter(c=>!c.classList.contains('gs-no-cover')).every(c=>c.querySelector('.gs-cover-image').getAttribute('src').startsWith('/covers/'));
+
+  noCoverCards[0].querySelector('.gs-card-info').click();await pause(40);
+  result.detailsMissingSrc=$('game-details-image').getAttribute('src');
+  $('game-details-close').click();await pause(40);
+
+  const target=eagerCovered[0],frame=target.querySelector('.gs-card-cover'),img=target.querySelector('.gs-cover-image');
+  const heightBefore=Math.round(target.getBoundingClientRect().height);
+  img.dispatchEvent(new Event('error'));
+  result.errorMarked=frame.classList.contains('gs-cover-unavailable')&&!frame.style.getPropertyValue('--cover-image');
+  const svg='data:image/svg+xml,'+encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" width="400" height="600"><rect width="100%" height="100%" fill="#28466b"/></svg>');
+  await new Promise(resolve=>{img.addEventListener('load',resolve,{once:true});setCoverImage(img,frame,svg,'Archive 01');});
+  result.recovered=!frame.classList.contains('gs-cover-unavailable')&&frame.dataset.coverShape==='poster'&&Boolean(frame.style.getPropertyValue('--cover-image'));
+  result.heightStable=Math.round(target.getBoundingClientRect().height)===heightBefore;
+
+  const deferredGame=gamesCache.find(g=>g.id==='g26');
+  coverVersions.set(deferredGame.id,999);
+  const replaced=replaceGameCard(deferredGame);
+  result.replacedEager=replaced.querySelector('.gs-cover-image').loading==='eager';
+  result.replacedSrc=replaced.querySelector('.gs-cover-image').getAttribute('src');
+  deferredGame.hasCover=false;
+  const replacedMissing=replaceGameCard(deferredGame);
+  result.replacedMissingSrc=replacedMissing.querySelector('.gs-cover-image').getAttribute('src');
+ `,{width:1280,height:800,live:true,motion:0});
+ assert.deepEqual(r.counts,{total:48,eagerCovered:14,deferred:32,noCover:5});
+ assert.equal(r.motionOffStageEnter,false);
+ assert.equal(r.eagerAllEager,true);
+ assert.equal(r.deferredAllLazy,true);
+ assert.equal(r.listImagesAllLazy,true);
+ assert.equal(r.noCoverUsesPlaceholder,true);
+ assert.equal(r.coveredUsesApi,true);
+ assert.equal(r.detailsMissingSrc,'/placeholder.png');
+ assert.equal(r.errorMarked,true);
+ assert.equal(r.recovered,true);
+ assert.equal(r.heightStable,true);
+ assert.equal(r.replacedEager,true);
+ assert.equal(r.replacedSrc,'/covers/g26?v=999');
+ assert.equal(r.replacedMissingSrc,'/placeholder.png');
+});
+
+test('view switches suppress spurious card transitions, scope motion-speed updates, and preserve keyboard and all-palette geometry',()=>{
+ const r=fullUI(`
+  window.libraryViewGames=Array.from({length:60},(_,i)=>({
+   id:'v'+String(i+1).padStart(2,'0'),
+   name:'Shelf '+String(i+1).padStart(2,'0'),
+   hasCover:i%10!==5,
+   favorite:i===0,
+   path:'/library/Shelf '+String(i+1).padStart(2,'0'),
+   fileCount:1,
+   sizeBytes:2048*(i+1)
+  }));
+  let cardTransitionRuns=0,ambienceRefreshes=0,rainRefreshes=0;
+  window.GameShelfAmbience={...(window.GameShelfAmbience||{}),refresh(){ambienceRefreshes++;},stopCovers(){}};
+  window.GameShelfRain={...(window.GameShelfRain||{}),refreshBackground(){rainRefreshes++;},stopAll(){}};
+  $('games-container').addEventListener('transitionrun',()=>{cardTransitionRuns++;},true);
+  await loadGames();
+  result.tileFillInitial=document.querySelectorAll('.gs-card.gs-tile-fill').length;
+  await pause(600);
+  result.tileFillAfterAnim=document.querySelectorAll('.gs-card.gs-tile-fill').length;
+
+  const toggle=$('view-toggle');
+  toggle.focus();
+  const refBefore=ambienceRefreshes+rainRefreshes;
+  toggle.click();
+  result.switchingClassSet=$('games-container').classList.contains('gs-view-switching');
+  result.stageEnterNormal=$('library-stage').classList.contains('gs-home-enter');
+  await new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve)));
+  await pause(350);
+  result.switchingCleaned=!$('games-container').classList.contains('gs-view-switching');
+  result.stageEnterCleaned=!$('library-stage').classList.contains('gs-home-enter');
+  result.listViewActive=$('games-container').classList.contains('list-view');
+  result.focusKeptList=document.activeElement===toggle;
+  const listSwitchTransitions=cardTransitionRuns;
+
+  toggle.click();
+  await new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve)));
+  await pause(350);
+  result.gridViewRestored=!$('games-container').classList.contains('list-view');
+  result.focusKeptGrid=document.activeElement===toggle;
+  result.cardTransitionRuns=listSwitchTransitions+cardTransitionRuns;
+  result.backgroundRefreshesDuringSwitch=(ambienceRefreshes+rainRefreshes)-refBefore;
+
+  result.gridPalettes=[];
+  for(const theme of ['classic','light','dark','retro','neon','cartridge','cosmos','ion','rose','midnight','lattice','rain','storm','autumn']){
+   document.documentElement.dataset.theme=theme;
+   const box=document.querySelector('.gs-card').getBoundingClientRect();
+   result.gridPalettes.push({theme,w:Math.round(box.width),h:Math.round(box.height)});
+  }
+  toggle.click();await pause(60);
+  result.listPalettes=[];
+  for(const theme of ['classic','light','dark','retro','neon','cartridge','cosmos','ion','rose','midnight','lattice','rain','storm','autumn']){
+   document.documentElement.dataset.theme=theme;
+   result.listPalettes.push({theme,h:Math.round(document.querySelector('.gs-card').getBoundingClientRect().height)});
+  }
+  document.documentElement.dataset.theme='classic';
+  toggle.click();await pause(60);
+
+  const speed=$('animation-speed');speed.value='0';speed.dispatchEvent(new Event('change'));
+  toggle.click();await pause(40);
+  result.motionOffSwitched=$('games-container').classList.contains('list-view')&&!$('library-stage').classList.contains('gs-home-enter');
+ `,{width:1280,height:800,live:true,motion:1.1});
+ assert.equal(r.tileFillInitial,16);
+ assert.equal(r.tileFillAfterAnim,0);
+ assert.equal(r.switchingClassSet,true);
+ assert.equal(r.stageEnterNormal,true);
+ assert.equal(r.switchingCleaned,true);
+ assert.equal(r.stageEnterCleaned,true);
+ assert.equal(r.listViewActive,true);
+ assert.equal(r.focusKeptList,true);
+ assert.equal(r.gridViewRestored,true);
+ assert.equal(r.focusKeptGrid,true);
+ assert.equal(r.cardTransitionRuns,0);
+ assert.equal(r.backgroundRefreshesDuringSwitch,0);
+ for(const p of r.listPalettes)assert.equal(p.h,72,JSON.stringify(p));
+ for(const p of r.gridPalettes)assert.ok(p.w>=250&&Math.abs(p.h-Math.round(p.w*1.5))<=4,JSON.stringify(p));
+ assert.equal(r.motionOffSwitched,true);
+});

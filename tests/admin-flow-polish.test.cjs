@@ -133,3 +133,286 @@ test('focus outlines, tour focus transitions/return, uppercase protocol detectio
  assert.equal(r.sourceFocusKept,true);
  assert.equal(r.upperProtocol,'webdav');
 });
+
+test('invalid Recently Added and Refresh Interval saves focus the invalid field with associated error feedback and recover cleanly',()=>{
+ const r=fullUI(`${wait}
+  const waitClose=dlg=>dlg.open?new Promise(resolve=>dlg.addEventListener('close',resolve,{once:true})):Promise.resolve();
+  await loadGames();
+  await until(()=>$('build-info'));
+  $('build-info').click();await until(()=>$('settings-dialog').open);
+  $('settings-advanced').click();
+  await until(()=>$('open-recent-settings').getClientRects().length>0);
+  $('open-recent-settings').focus();$('open-recent-settings').click();
+  await until(()=>$('recent-settings-dialog').open);
+
+  $('recent-days').value='3.5';
+  $('recent-settings-save').dispatchEvent(new PointerEvent('pointerdown',{bubbles:true}));
+  $('recent-settings-save').click();
+  result.recentPointer={
+   activeId:document.activeElement?.id,
+   focusVisible:$('recent-days').matches(':focus-visible'),
+   outline:getComputedStyle($('recent-days')).outlineWidth,
+   ariaInvalid:$('recent-days').getAttribute('aria-invalid'),
+   ariaDescribedby:$('recent-days').getAttribute('aria-describedby'),
+   ariaErrormessage:$('recent-days').getAttribute('aria-errormessage'),
+   role:$('recent-settings-status').getAttribute('role'),
+   status:$('recent-settings-status').textContent,
+   open:$('recent-settings-dialog').open
+  };
+
+  $('recent-days').value='0';
+  $('recent-days').dispatchEvent(new Event('input',{bubbles:true}));
+  result.recentCleared={invalid:$('recent-days').getAttribute('aria-invalid'),describedBy:$('recent-days').getAttribute('aria-describedby'),status:$('recent-settings-status').textContent};
+  $('recent-settings-save').focus();
+  $('recent-settings-save').dispatchEvent(new KeyboardEvent('keydown',{key:'Enter',bubbles:true}));
+  $('recent-settings-save').click();
+  result.recentKeyboardZero={activeId:document.activeElement?.id,invalid:$('recent-days').getAttribute('aria-invalid'),status:$('recent-settings-status').textContent};
+
+  $('recent-days').value='3651';
+  $('recent-days').dispatchEvent(new Event('input',{bubbles:true}));
+  $('recent-days').dispatchEvent(new KeyboardEvent('keydown',{key:'Enter',bubbles:true}));
+  result.recentOverMax={activeId:document.activeElement?.id,invalid:$('recent-days').getAttribute('aria-invalid'),open:$('recent-settings-dialog').open};
+
+  const recentClosed=waitClose($('recent-settings-dialog'));
+  $('recent-days').value='14';
+  $('recent-days').dispatchEvent(new Event('input',{bubbles:true}));
+  $('recent-days').dispatchEvent(new KeyboardEvent('keydown',{key:'Enter',bubbles:true}));
+  await recentClosed;
+  result.recentRecovered={stored:localStorage.getItem('gameshelf:recent-days'),returnFocus:document.activeElement?.id,invalid:$('recent-days').getAttribute('aria-invalid')};
+
+  $('open-library-manager').click();await until(()=>$('library-manager-dialog').open);
+  $('open-refresh-settings').focus();$('open-refresh-settings').click();
+  await until(()=>$('refresh-settings-dialog').open);
+  const putsBefore=requests.filter(x=>x.url==='/api/server-settings'&&x.method==='PUT').length;
+
+  $('server-refresh-interval').value='';
+  $('refresh-settings-save').dispatchEvent(new PointerEvent('pointerdown',{bubbles:true}));
+  $('refresh-settings-save').click();
+  result.refreshPointer={
+   activeId:document.activeElement?.id,
+   focusVisible:$('server-refresh-interval').matches(':focus-visible'),
+   outline:getComputedStyle($('server-refresh-interval')).outlineWidth,
+   ariaInvalid:$('server-refresh-interval').getAttribute('aria-invalid'),
+   ariaDescribedby:$('server-refresh-interval').getAttribute('aria-describedby'),
+   ariaErrormessage:$('server-refresh-interval').getAttribute('aria-errormessage'),
+   role:$('refresh-settings-status').getAttribute('role'),
+   status:$('refresh-settings-status').textContent,
+   nested:[$('settings-dialog').open,$('library-manager-dialog').open,$('refresh-settings-dialog').open]
+  };
+
+  $('server-refresh-interval').value='8761';
+  $('server-refresh-interval').dispatchEvent(new Event('input',{bubbles:true}));
+  result.refreshCleared={invalid:$('server-refresh-interval').getAttribute('aria-invalid'),describedBy:$('server-refresh-interval').getAttribute('aria-describedby'),status:$('refresh-settings-status').textContent};
+  $('refresh-settings-save').focus();
+  $('refresh-settings-save').dispatchEvent(new KeyboardEvent('keydown',{key:'Enter',bubbles:true}));
+  $('refresh-settings-save').click();
+  result.refreshKeyboardOverMax={activeId:document.activeElement?.id,invalid:$('server-refresh-interval').getAttribute('aria-invalid'),puts:requests.filter(x=>x.url==='/api/server-settings'&&x.method==='PUT').length-putsBefore};
+
+  const origFetch=window.fetch;
+  let rejectOnce=true;
+  window.fetch=async(url,opts)=>{
+   if(url==='/api/server-settings'&&opts?.method==='PUT'&&rejectOnce){
+    rejectOnce=false;
+    return new Response('refresh interval must be a positive number of hours or 0',{status:400});
+   }
+   return origFetch(url,opts);
+  };
+  $('server-refresh-interval').value='24';
+  $('server-refresh-interval').dispatchEvent(new Event('input',{bubbles:true}));
+  $('refresh-settings-save').focus();$('refresh-settings-save').click();
+  await until(()=>$('refresh-settings-status').textContent.includes('Could not save')&&!$('refresh-settings-save').disabled);
+  result.refreshServerError={activeId:document.activeElement?.id,invalid:$('server-refresh-interval').getAttribute('aria-invalid'),describedBy:$('server-refresh-interval').getAttribute('aria-describedby'),status:$('refresh-settings-status').textContent};
+
+  const refreshClosed=waitClose($('refresh-settings-dialog'));
+  $('server-refresh-interval').value='0';
+  $('server-refresh-interval').dispatchEvent(new Event('input',{bubbles:true}));
+  $('refresh-settings-save').click();
+  await refreshClosed;
+  result.refreshZeroSaved={interval:config.refreshInterval,returnFocus:document.activeElement?.id,invalid:$('server-refresh-interval').getAttribute('aria-invalid'),describedBy:$('server-refresh-interval').getAttribute('aria-describedby')};
+  $('open-refresh-settings').click();await until(()=>$('refresh-settings-dialog').open);
+  result.refreshZeroReopened=$('server-refresh-interval').value;
+ `,{configured:false,live:true});
+ assert.equal(r.recentPointer.activeId,'recent-days');
+ assert.equal(r.recentPointer.focusVisible,true);
+ assert.equal(r.recentPointer.outline,'2px');
+ assert.equal(r.recentPointer.ariaInvalid,'true');
+ assert.equal(r.recentPointer.ariaDescribedby,'recent-settings-status');
+ assert.equal(r.recentPointer.ariaErrormessage,'recent-settings-status');
+ assert.equal(r.recentPointer.role,'alert');
+ assert.match(r.recentPointer.status,/1–3650/);
+ assert.equal(r.recentPointer.open,true);
+ assert.deepEqual(r.recentCleared,{invalid:null,describedBy:null,status:''});
+ assert.equal(r.recentKeyboardZero.activeId,'recent-days');
+ assert.equal(r.recentKeyboardZero.invalid,'true');
+ assert.match(r.recentKeyboardZero.status,/1–3650/);
+ assert.equal(r.recentOverMax.activeId,'recent-days');
+ assert.equal(r.recentOverMax.invalid,'true');
+ assert.equal(r.recentOverMax.open,true);
+ assert.deepEqual(r.recentRecovered,{stored:'14',returnFocus:'open-recent-settings',invalid:null});
+ assert.equal(r.refreshPointer.activeId,'server-refresh-interval');
+ assert.equal(r.refreshPointer.focusVisible,true);
+ assert.equal(r.refreshPointer.outline,'2px');
+ assert.equal(r.refreshPointer.ariaInvalid,'true');
+ assert.equal(r.refreshPointer.ariaDescribedby,'refresh-settings-status refresh-settings-help');
+ assert.equal(r.refreshPointer.ariaErrormessage,'refresh-settings-status');
+ assert.equal(r.refreshPointer.role,'alert');
+ assert.match(r.refreshPointer.status,/0–8760/);
+ assert.deepEqual(r.refreshPointer.nested,[true,true,true]);
+ assert.deepEqual(r.refreshCleared,{invalid:null,describedBy:'refresh-settings-help',status:''});
+ assert.deepEqual(r.refreshKeyboardOverMax,{activeId:'server-refresh-interval',invalid:'true',puts:0});
+ assert.equal(r.refreshServerError.activeId,'server-refresh-interval');
+ assert.equal(r.refreshServerError.invalid,'true');
+ assert.equal(r.refreshServerError.describedBy,'refresh-settings-status refresh-settings-help');
+ assert.match(r.refreshServerError.status,/Could not save interval/);
+ assert.deepEqual(r.refreshZeroSaved,{interval:'0',returnFocus:'open-refresh-settings',invalid:null,describedBy:'refresh-settings-help'});
+ assert.equal(r.refreshZeroReopened,'0');
+
+ for(const motion of [0,1.1]){
+  const nested=fullUI(`${wait}
+   const waitClose=dlg=>dlg.open?new Promise(resolve=>dlg.addEventListener('close',resolve,{once:true})):Promise.resolve();
+   await loadGames();
+   await until(()=>$('build-info'));
+   $('build-info').click();await until(()=>$('settings-dialog').open);
+   $('settings-advanced').click();
+   await until(()=>$('open-library-manager').getClientRects().length>0);
+   $('open-library-manager').click();await until(()=>$('library-manager-dialog').open);
+   $('open-refresh-settings').focus();$('open-refresh-settings').click();
+   await until(()=>$('pin-dialog').open);
+   const pinDone=waitClose($('pin-dialog'));
+   $('pin-entry').value='7392';$('pin-form').requestSubmit();
+   await pinDone;
+   await until(()=>$('refresh-settings-dialog').open);
+
+   const origFetch=window.fetch;
+   let mode='cancel',rejectLate;
+   window.fetch=async(url,opts)=>{
+    if(url==='/api/server-settings'&&opts?.method==='PUT'){
+     if(mode==='cancel'){openModal($('favorite-dialog'));$('favorite-dialog').close();return new Response('Action cancelled.',{status:403});}
+     if(mode==='reject'){openModal($('favorite-dialog'));$('favorite-dialog').close();return new Response('refresh interval must be a positive number of hours or 0',{status:400});}
+     if(mode==='late'){return new Promise((_,reject)=>{rejectLate=reject;});}
+    }
+    return origFetch(url,opts);
+   };
+
+   $('server-refresh-interval').value='48';
+   $('refresh-settings-save').focus();$('refresh-settings-save').click();
+   await until(()=>!$('favorite-dialog').open&&!$('refresh-settings-save').disabled&&document.activeElement?.id==='refresh-settings-save');
+   result.cancelled={activeId:document.activeElement?.id,invalid:$('server-refresh-interval').getAttribute('aria-invalid'),status:$('refresh-settings-status').textContent,open:$('refresh-settings-dialog').open};
+
+   mode='reject';
+   $('refresh-settings-save').focus();$('refresh-settings-save').click();
+   await until(()=>!$('favorite-dialog').open&&$('refresh-settings-status').textContent.includes('Could not save')&&document.activeElement?.id==='server-refresh-interval');
+   result.rejected={activeId:document.activeElement?.id,invalid:$('server-refresh-interval').getAttribute('aria-invalid')};
+
+   mode='late';
+   $('server-refresh-interval').value='24';
+   $('server-refresh-interval').dispatchEvent(new Event('input',{bubbles:true}));
+   $('refresh-settings-save').click();
+   await until(()=>typeof rejectLate==='function');
+   const refreshClosed=waitClose($('refresh-settings-dialog'));
+   $('refresh-settings-cancel').click();
+   await refreshClosed;
+   $('open-server-settings').focus();
+   rejectLate(new Error('Offline'));
+   await Promise.resolve();await Promise.resolve();
+   result.late={open:$('refresh-settings-dialog').open,activeId:document.activeElement?.id,invalid:$('server-refresh-interval').getAttribute('aria-invalid'),status:$('refresh-settings-status').textContent};
+  `,{configured:true,rules:{refresh:{mode:'pin',hidden:false}},motion,live:true});
+  assert.deepEqual(nested.cancelled,{activeId:'refresh-settings-save',invalid:null,status:'',open:true},`motion=${motion}`);
+  assert.deepEqual(nested.rejected,{activeId:'server-refresh-interval',invalid:'true'},`motion=${motion}`);
+  assert.deepEqual(nested.late,{open:false,activeId:'open-server-settings',invalid:null,status:''},`motion=${motion}`);
+ }
+});
+
+test('invalid Recently Added and Refresh Interval fields stay visible in scrolled narrow and scaled dialogs across themes',()=>{
+ for(const [width,height] of [[320,240],[390,280],[1280,1000]]){
+  const r=fullUI(`${wait}
+   const waitClose=dlg=>dlg.open?new Promise(resolve=>dlg.addEventListener('close',resolve,{once:true})):Promise.resolve();
+   const check=(input,dlg)=>{
+    const ir=input.getBoundingClientRect(),dr=dlg.getBoundingClientRect();
+    return {
+     activeId:document.activeElement?.id,
+     scrollable:dlg.scrollHeight>dlg.clientHeight,
+     inDialog:ir.top>=dr.top-1&&ir.bottom<=dr.bottom+1&&ir.left>=dr.left-1&&ir.right<=dr.right+1,
+     inViewport:ir.top>=-1&&ir.bottom<=window.innerHeight+1&&ir.left>=-1&&ir.right<=window.innerWidth+1,
+     noHorizOverflow:dlg.scrollWidth<=dlg.clientWidth+1,
+     outlineStyle:getComputedStyle(input).outlineStyle,
+     outlineWidth:parseFloat(getComputedStyle(input).outlineWidth),
+     outlineOffset:parseFloat(getComputedStyle(input).outlineOffset)
+    };
+   };
+   await loadGames();await until(()=>$('build-info'));
+   $('build-info').click();await until(()=>$('settings-dialog').open);
+   $('settings-advanced').click();
+   await until(()=>$('open-recent-settings').getClientRects().length>0);
+   result.scales=[];
+   for(const scale of ['0.75','1','1.25','1.5']){
+    document.documentElement.style.setProperty('--ui-scale',scale);
+    $('open-recent-settings').click();await until(()=>$('recent-settings-dialog').open);
+    const rd=$('recent-settings-dialog'),ri=$('recent-days');
+    ri.value='0';rd.scrollTop=rd.scrollHeight;
+    $('recent-settings-save').focus({preventScroll:true});$('recent-settings-save').click();
+    const recent=check(ri,rd);
+    const rdClosed=waitClose(rd);$('recent-settings-close').click();await rdClosed;
+
+    $('open-library-manager').click();await until(()=>$('library-manager-dialog').open);
+    $('open-refresh-settings').click();await until(()=>$('refresh-settings-dialog').open);
+    const fd=$('refresh-settings-dialog'),fi=$('server-refresh-interval');
+    fi.value='-1';fd.scrollTop=fd.scrollHeight;
+    $('refresh-settings-save').focus({preventScroll:true});$('refresh-settings-save').click();
+    const refresh=check(fi,fd);
+    const fdClosed=waitClose(fd);$('refresh-settings-close').click();await fdClosed;
+    const lmClosed=waitClose($('library-manager-dialog'));$('library-manager-close').click();await lmClosed;
+    result.scales.push({scale,recent,refresh});
+   }
+  `,{configured:false,width,height,live:true});
+  for(const row of r.scales){
+   assert.equal(row.recent.activeId,'recent-days',`${width}x${height} scale=${row.scale}`);
+   assert.equal(row.recent.inDialog,true,`${width}x${height} scale=${row.scale}`);
+   assert.equal(row.recent.inViewport,true,`${width}x${height} scale=${row.scale}`);
+   assert.equal(row.recent.noHorizOverflow,true,`${width}x${height} scale=${row.scale}`);
+   assert.equal(row.recent.outlineStyle,'solid',`${width}x${height} scale=${row.scale}`);
+   assert.ok(row.recent.outlineWidth>=1,`${width}x${height} scale=${row.scale} outline=${row.recent.outlineWidth}`);
+   assert.ok(row.recent.outlineOffset<=-1,`${width}x${height} scale=${row.scale} offset=${row.recent.outlineOffset}`);
+   assert.equal(row.refresh.activeId,'server-refresh-interval',`${width}x${height} scale=${row.scale}`);
+   assert.equal(row.refresh.inDialog,true,`${width}x${height} scale=${row.scale}`);
+   assert.equal(row.refresh.inViewport,true,`${width}x${height} scale=${row.scale}`);
+   assert.equal(row.refresh.noHorizOverflow,true,`${width}x${height} scale=${row.scale}`);
+   assert.equal(row.refresh.outlineStyle,'solid',`${width}x${height} scale=${row.scale}`);
+   assert.ok(row.refresh.outlineWidth>=1,`${width}x${height} scale=${row.scale} outline=${row.refresh.outlineWidth}`);
+   assert.ok(row.refresh.outlineOffset<=-1,`${width}x${height} scale=${row.scale} offset=${row.refresh.outlineOffset}`);
+  }
+  if(width<=390){
+   assert.ok(r.scales.some(row=>row.refresh.scrollable),`expected scrollable short dialog at ${width}x${height}`);
+  }
+ }
+
+ const themes=fullUI(`${wait}
+  const waitClose=dlg=>dlg.open?new Promise(resolve=>dlg.addEventListener('close',resolve,{once:true})):Promise.resolve();
+  await loadGames();await until(()=>$('build-info'));
+  $('build-info').click();await until(()=>$('settings-dialog').open);
+  $('settings-advanced').click();
+  await until(()=>$('open-recent-settings').getClientRects().length>0);
+  const palettes=['classic','light','dark','retro','neon','cartridge','cosmos','ion','rose','midnight','lattice','rain','storm','autumn'];
+  result.palettes=[];
+  $('open-recent-settings').click();await until(()=>$('recent-settings-dialog').open);
+  $('recent-days').value='0';$('recent-settings-save').click();
+  for(const theme of palettes){
+   document.documentElement.dataset.theme=theme;
+   result.palettes.push({dialog:'recent',theme,active:document.activeElement?.id==='recent-days',outline:getComputedStyle($('recent-days')).outlineWidth,offset:getComputedStyle($('recent-days')).outlineOffset,overflow:$('recent-settings-dialog').scrollWidth>$('recent-settings-dialog').clientWidth+1});
+  }
+  const rdClosed=waitClose($('recent-settings-dialog'));$('recent-settings-close').click();await rdClosed;
+  $('open-library-manager').click();await until(()=>$('library-manager-dialog').open);
+  $('open-refresh-settings').click();await until(()=>$('refresh-settings-dialog').open);
+  $('server-refresh-interval').value='';$('refresh-settings-save').click();
+  for(const theme of palettes){
+   document.documentElement.dataset.theme=theme;
+   result.palettes.push({dialog:'refresh',theme,active:document.activeElement?.id==='server-refresh-interval',outline:getComputedStyle($('server-refresh-interval')).outlineWidth,offset:getComputedStyle($('server-refresh-interval')).outlineOffset,overflow:$('refresh-settings-dialog').scrollWidth>$('refresh-settings-dialog').clientWidth+1});
+  }
+ `,{configured:false,width:320,live:true});
+ for(const row of themes.palettes){
+  assert.equal(row.active,true,JSON.stringify(row));
+  assert.equal(row.outline,'2px',JSON.stringify(row));
+  assert.equal(row.offset,'-2px',JSON.stringify(row));
+  assert.equal(row.overflow,false,JSON.stringify(row));
+ }
+});

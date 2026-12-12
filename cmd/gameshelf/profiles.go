@@ -171,7 +171,7 @@ func defaultProfileDB() *profileDatabase {
 				rules[action] = accessRule{Mode: "disable", Hidden: true}
 			}
 		case "adult":
-			for _, action := range []string{"admin", "advanced", "libraryManager", "sources", "storage", "refresh", "logging", "logs", "health", "healthView", "export", "restore", "setup", "covers", "titles", "metadata"} {
+			for _, action := range []string{"admin", "libraryManager", "sources", "storage", "refresh", "logging", "logs", "health", "healthView", "export", "restore", "setup", "covers", "titles", "metadata"} {
 				rules[action] = accessRule{Mode: "guardian"}
 			}
 		}

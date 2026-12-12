@@ -92,17 +92,29 @@ let notificationHideTimer;
 let notificationMotion;
 
 let modalScrollPosition = null;
+const EAGER_COVER_COUNT = 16;
 const motionDuration = duration => Math.round(duration / (animationSpeed || 1));
+function shouldScaleAnimation(animation) {
+  const target = animation.effect?.target;
+  return !(animation.id === 'gs-theme-redraw' || animation.id === 'gs-dropdown' || animation.id === 'gs-notification' || animation.id === 'gs-window-resize' || animation.id === 'gs-details-resize' || target?.closest?.('.gs-shuffle-deck, .gs-random') || target?.tagName === 'DIALOG');
+}
+function syncAnimationSpeed(animation) {
+  if (!shouldScaleAnimation(animation)) return;
+  const rate = animationSpeed || 1;
+  if (animation.playbackRate !== rate) animation.updatePlaybackRate?.(rate);
+}
 function applyMotionSpeed() {
   document.body.classList.toggle('gs-no-animations', disableEffects);
   window.GameShelfRain?.refreshBackground?.();
   window.GameShelfAmbience?.refresh();
-  for (const animation of document.getAnimations?.() || []) {
-    // Shuffle and dialog timers use their own matching duration.
-    const target = animation.effect?.target;
-    if (animation.id === 'gs-theme-redraw' || animation.id === 'gs-dropdown' || animation.id === 'gs-notification' || animation.id === 'gs-window-resize' || animation.id === 'gs-details-resize' || target?.closest?.('.gs-shuffle-deck, .gs-random') || target?.tagName === 'DIALOG') continue;
-    animation.updatePlaybackRate?.(animationSpeed || 1);
-  }
+  for (const animation of document.getAnimations?.() || []) syncAnimationSpeed(animation);
+}
+function applyTargetMotionSpeed(event) {
+  const rate = animationSpeed || 1;
+  if (rate === 1) return;
+  const target = event?.target;
+  if (!target?.getAnimations) return;
+  for (const animation of target.getAnimations()) syncAnimationSpeed(animation);
 }
 function openModal(dialog) {
   if (!openDialogs.size) modalScrollPosition = { top: window.scrollY || 0, left: window.scrollX || 0 };
@@ -178,6 +190,44 @@ function showSaveFeedback(button) {
   clearTimeout(saveFeedbackTimers.get(button));
   button.classList.add('is-saved');
   saveFeedbackTimers.set(button, setTimeout(() => button.classList.remove('is-saved'), 1100));
+}
+
+function focusWhenDialogTop(dialog, target) {
+  const focusTarget = () => {
+    if (dialog && (!dialog.open || dialog.dataset?.closing)) return;
+    const stack = [...openDialogs];
+    const index = dialog ? stack.lastIndexOf(dialog) : -1;
+    const above = index >= 0 ? stack.slice(index + 1).at(-1) : stack.filter(item => item !== dialog && item.open).at(-1);
+    if (above) {
+      if (!above.open || above.dataset?.closing) above.addEventListener('close', focusTarget, { once: true });
+      return;
+    }
+    if (!target || target.isConnected === false || target.disabled) return;
+    (target.closest?.('label') || target).scrollIntoView?.({ block: 'nearest', inline: 'nearest' });
+    target.scrollIntoView?.({ block: 'nearest', inline: 'nearest' });
+    target.focus?.();
+  };
+  focusTarget();
+}
+
+function setFieldError(input, status, message = '', dialog = null) {
+  const statusId = status?.id || '';
+  const describedBy = (input.getAttribute?.('aria-describedby') || '').split(/\s+/).filter(id => id && id !== statusId);
+  if (!message) {
+    if (status) status.textContent = '';
+    input.removeAttribute?.('aria-invalid');
+    input.removeAttribute?.('aria-errormessage');
+    if (describedBy.length) input.setAttribute?.('aria-describedby', describedBy.join(' '));
+    else input.removeAttribute?.('aria-describedby');
+    return;
+  }
+  if (status) status.textContent = message;
+  input.setAttribute?.('aria-invalid', 'true');
+  if (statusId) {
+    input.setAttribute?.('aria-errormessage', statusId);
+    input.setAttribute?.('aria-describedby', [statusId, ...describedBy].join(' '));
+  }
+  focusWhenDialogTop(dialog, input);
 }
 
 function showDownloadStarted(event) {
@@ -422,15 +472,17 @@ function syncCart() {
   document.body.classList.toggle('gs-playlist-disabled', !playlistEnabled);
   for (const card of cardMap.values()) {
     const added = cartGameIds.has(card.dataset.id);
-    card.querySelector('.gs-card-cart')?.classList.toggle('is-added', added);
     const button = card.querySelector('.gs-card-cart');
-    if (button) {
-      button.setAttribute('aria-label', added ? 'Remove from Playlist' : 'Add to Playlist');
-      button.dataset.tooltip = added ? 'Remove from Playlist' : 'Add to Playlist';
-      button.title = button.dataset.tooltip;
-      button.textContent = added ? '✓' : '+';
-      button.dataset.accessAction = added ? 'playlistRemove' : 'playlistAdd';
-    }
+    if (!button) continue;
+    const label = added ? 'Remove from Playlist' : 'Add to Playlist';
+    const symbol = added ? '✓' : '+';
+    if (button.classList.contains('is-added') === added && button.textContent === symbol && button.dataset.tooltip === label) continue;
+    button.classList.toggle('is-added', added);
+    button.setAttribute('aria-label', label);
+    button.dataset.tooltip = label;
+    button.title = label;
+    button.textContent = symbol;
+    button.dataset.accessAction = added ? 'playlistRemove' : 'playlistAdd';
   }
   const detailButton = document.getElementById('game-details-cart');
   const detailAdded = cartGameIds.has(detailsGameId);
@@ -479,8 +531,8 @@ function renderCart() {
     remove.textContent = 'Remove';remove.className='gs-detail-action';
     remove.setAttribute('aria-label', `Remove ${game.name} from Playlist`);
     remove.addEventListener('click', () => toggleCart(game.id));
-    const cover=document.createElement('span'),image=document.createElement('img');cover.className='gs-playlist-cover';cover.setAttribute('aria-hidden','true');image.alt='';image.loading='lazy';
-    const version=coverVersions.get(game.id);setCoverStretch(cover,game);setCoverImage(image,cover,game.hasCover===false?'/placeholder.png':`/covers/${encodeURIComponent(game.id)}${version?'?v='+version:''}`,game.name);cover.append(image);
+    const cover=document.createElement('span'),image=document.createElement('img');cover.className='gs-playlist-cover';cover.setAttribute('aria-hidden','true');image.alt='';image.loading='lazy';image.decoding='async';
+    setCoverStretch(cover,game);setCoverImage(image,cover,coverSourceUrl(game),game.name);cover.append(image);
     label.className='gs-playlist-game-name';row.append(cover,label, remove);
     list.appendChild(row);
   }
@@ -499,13 +551,29 @@ function animateControl(button) {
   button.classList.add('gs-control-feedback');
 }
 
+let stageEnterBound = false;
+function restartStageEnter(stage) {
+  if (!stage) return;
+  if (disableEffects || window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
+    stage.classList.remove('gs-home-enter');
+    return;
+  }
+  if (!stageEnterBound && stage.addEventListener) {
+    stageEnterBound = true;
+    stage.addEventListener('animationend', event => {
+      if (event.target === stage && event.animationName === 'gs-home-enter') stage.classList.remove('gs-home-enter');
+    });
+  }
+  if (stage.classList.contains('gs-home-enter')) {
+    stage.classList.remove('gs-home-enter');
+    void stage.offsetWidth;
+  }
+  stage.classList.add('gs-home-enter');
+}
+
 function transitionLibrary(update) {
   update();
-  if (disableEffects || window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
-  const stage = document.getElementById('library-stage');
-  stage.classList.remove('gs-home-enter');
-  void stage.offsetWidth;
-  stage.classList.add('gs-home-enter');
+  restartStageEnter(document.getElementById('library-stage'));
 }
 
 const sortIconPaths = {
@@ -544,6 +612,7 @@ function fuzzyMatch(haystack, needle) {
   return n === needle.length;
 }
 
+let viewSwitchFrame = 0;
 function applyViewMode() {
   window.GameShelfRain?.stopAll();
   window.GameShelfAmbience?.stopCovers();
@@ -554,17 +623,45 @@ function applyViewMode() {
 
   const isList = currentView === 'list';
   const showList = isList && !suggestedGameId && !isShuffling;
+  const modeChanged = container.classList.contains('list-view') !== showList;
 
+  if (toggle.dataset.viewMode !== currentView) {
+    toggle.dataset.viewMode = currentView;
+    toggle.classList.remove('gs-control-active');
+    toggle.setAttribute('aria-label', isList ? 'Switch to grid view' : 'Switch to list view');
+    toggle.dataset.tooltip = isList ? 'Switch to grid view' : 'Switch to list view';
+    toggle.innerHTML = isList ? '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h16v2H4V6zm0 5h16v2H4v-2zm0 5h16v2H4v-2z"/></svg>' : '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 3h4v8H3zM10 3h4v8h-4zM17 3h4v8h-4zM3 13h4v8H3zM10 13h4v8h-4zM17 13h4v8h-4z"/></svg>';
+    if (!disableEffects && !globalThis.matchMedia?.('(prefers-reduced-motion: reduce)').matches) {
+      toggle.classList.remove('gs-view-morph');
+      void toggle.offsetWidth;
+      toggle.classList.add('gs-view-morph');
+    } else {
+      toggle.classList.remove('gs-view-morph');
+    }
+  }
+
+  if (modeChanged) {
+    if (viewSwitchFrame && globalThis.cancelAnimationFrame) {
+      cancelAnimationFrame(viewSwitchFrame);
+      viewSwitchFrame = 0;
+    }
+    if (globalThis.requestAnimationFrame) {
+      container.classList.add('gs-view-switching');
+      viewSwitchFrame = requestAnimationFrame(() => {
+        viewSwitchFrame = requestAnimationFrame(() => {
+          container.classList.remove('gs-view-switching');
+          viewSwitchFrame = 0;
+        });
+      });
+    }
+  }
   container.classList.toggle('list-view', showList);
-  if (toggle.dataset.viewMode === currentView) return;
-  toggle.dataset.viewMode = currentView;
-  toggle.classList.remove('gs-control-active');
-  toggle.setAttribute('aria-label', isList ? 'Switch to grid view' : 'Switch to list view');
-  toggle.dataset.tooltip = isList ? 'Switch to grid view' : 'Switch to list view';
-  toggle.innerHTML = isList ? '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h16v2H4V6zm0 5h16v2H4v-2zm0 5h16v2H4v-2z"/></svg>' : '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 3h4v8H3zM10 3h4v8h-4zM17 3h4v8h-4zM3 13h4v8H3zM10 13h4v8h-4zM17 13h4v8h-4z"/></svg>';
-  toggle.classList.remove('gs-view-morph');
-  void toggle.offsetWidth;
-  toggle.classList.add('gs-view-morph');
+}
+
+function coverSourceUrl(game) {
+  if (game.hasCover === false) return '/placeholder.png';
+  const version = coverVersions.get(game.id);
+  return `/covers/${encodeURIComponent(game.id)}${version ? `?v=${version}` : ''}`;
 }
 
 const fittedImages = new WeakSet();
@@ -576,9 +673,11 @@ function setCoverImage(image, frame, source, label) {
     const ratio = width / height;
     const formats = [['poster', 2/3], ['portrait', 3/4], ['square', 1], ['landscape', 4/3], ['wide', 16/9]];
     const closest = formats.reduce((a,b) => Math.abs(Math.log(ratio/a[1])) < Math.abs(Math.log(ratio/b[1])) ? a : b);
-    frame.dataset.coverShape = closest[0];
- const frameRatio=frame.clientWidth/frame.clientHeight || 2/3;
- frame.dataset.coverBackdrop=String(Math.abs(Math.log(ratio/frameRatio)) > .001);
+    const frameWidth = frame.clientWidth, frameHeight = frame.clientHeight;
+    const frameRatio = frameWidth && frameHeight ? frameWidth / frameHeight : 2/3;
+    const backdrop = String(Math.abs(Math.log(ratio/frameRatio)) > .001);
+    if (frame.dataset.coverShape !== closest[0]) frame.dataset.coverShape = closest[0];
+    if (frame.dataset.coverBackdrop !== backdrop) frame.dataset.coverBackdrop = backdrop;
     frame.classList.remove('gs-cover-unavailable');
     frame.style.setProperty?.('--cover-image', 'url(' + JSON.stringify(image.currentSrc || image.src) + ')');
   };
@@ -603,7 +702,7 @@ function sizeSettingsSelect(select) {
 /* =============================
    Card Creation
    ============================= */
-function createGameCard(game) {
+function createGameCard(game, options = {}) {
   const card = document.createElement('article');
   card.className = 'gs-card';
   card.classList.toggle('gs-no-cover', game.hasCover === false);
@@ -624,13 +723,14 @@ function createGameCard(game) {
 
   const cover = document.createElement('div');
   cover.className = 'gs-card-cover';
- setCoverStretch(cover,game);
+  setCoverStretch(cover,game);
 
+  const coverSource = coverSourceUrl(game);
   const img = document.createElement('img');
-  const version = coverVersions.get(game.id);
-  const suffix = version ? `?v=${version}` : '';
   img.className = 'gs-cover-image';
-  setCoverImage(img, cover, `/covers/${encodeURIComponent(game.id)}${suffix}`, game.name);
+  img.loading = options.deferCover ? 'lazy' : 'eager';
+  img.decoding = 'async';
+  setCoverImage(img, cover, coverSource, game.name);
   img.alt = `${game.name} cover`;
 
   cover.appendChild(img);
@@ -743,13 +843,16 @@ function createGameCard(game) {
 
   const listImage = document.createElement('img');
   listImage.className = 'gs-list-image';
+  listImage.alt = '';
+  listImage.loading = 'lazy';
+  listImage.decoding = 'async';
   const listFrame=document.createElement('button');
   listFrame.type='button';
   listFrame.className='gs-list-cover';
   listFrame.setAttribute('aria-label', `Expand ${game.name} cover`);
   listFrame.disabled = listImageClick === 'disabled';
   setCoverStretch(listFrame,game);
-  setCoverImage(listImage,listFrame,game.hasCover === false ? '/placeholder.png' : img.src,game.name);
+  setCoverImage(listImage,listFrame,coverSource,game.name);
   const openExpandedCover = event => {
     if (listImageClick === 'disabled' || !showListImages || !document.getElementById('games-container').classList.contains('list-view')) return;
     event.preventDefault(); event.stopPropagation();
@@ -774,8 +877,6 @@ function createGameCard(game) {
     if (event.target !== listFrame || listImageClick !== 'double') return;
     openExpandedCover(event);
   });
-  listImage.alt = '';
-  listImage.loading = 'lazy';
   listFrame.appendChild(listImage);body.appendChild(listFrame);
 
   const content = document.createElement('div');
@@ -811,8 +912,7 @@ function openGameDetails(game, trigger, card) {
   document.getElementById('game-details-title').textContent = game.name;
   const detailArt = document.getElementById('game-details-art');
   detailArt.classList.toggle('gs-no-cover', game.hasCover === false);
-  const imageVersion = coverVersions.get(game.id);
-  setCoverImage(document.getElementById('game-details-image'), document.querySelector?.('.gs-details-art-frame') || document.getElementById('game-details-art'), `/covers/${encodeURIComponent(game.id)}${imageVersion ? `?v=${imageVersion}` : ''}`, game.name);
+  setCoverImage(document.getElementById('game-details-image'), document.querySelector?.('.gs-details-art-frame') || document.getElementById('game-details-art'), coverSourceUrl(game), game.name);
   setCoverStretch(document.querySelector?.('.gs-details-art-frame'),game);syncCoverStretchControl(game);
   document.getElementById('game-details-image-title').textContent = game.name;
   document.getElementById('game-title-input').value = game.name;
@@ -1187,33 +1287,35 @@ function closeOnBackdropClick(dialog, close = () => dialog.close(), region = dia
 /* =============================
    Sorting (DOM reordering only)
    ============================= */
+function compareCards(a, b) {
+  if (favoritesFirst && a.dataset.favorite !== b.dataset.favorite) return a.dataset.favorite === 'true' ? -1 : 1;
+  const nameA = a.dataset.name;
+  const nameB = b.dataset.name;
+  const sizeA = Number(a.dataset.size);
+  const sizeB = Number(b.dataset.size);
+
+  switch (currentSort) {
+    case 'za':
+      return nameB.localeCompare(nameA);
+    case 'size-desc':
+      return sizeB - sizeA;
+    case 'size-asc':
+      return sizeA - sizeB;
+    case 'recent':
+      return (Date.parse(b.dataset.added) || 0) - (Date.parse(a.dataset.added) || 0) || nameA.localeCompare(nameB);
+    case 'favorites':
+      return nameA.localeCompare(nameB);
+    case 'az':
+    default:
+      return nameA.localeCompare(nameB);
+  }
+}
+
 function applySort() {
   const container = document.getElementById('games-container');
   const cards = Array.from(cardMap.values());
 
-  cards.sort((a, b) => {
-    if (favoritesFirst && a.dataset.favorite !== b.dataset.favorite) return a.dataset.favorite === 'true' ? -1 : 1;
-    const nameA = a.dataset.name;
-    const nameB = b.dataset.name;
-    const sizeA = Number(a.dataset.size);
-    const sizeB = Number(b.dataset.size);
-
-    switch (currentSort) {
-      case 'za':
-        return nameB.localeCompare(nameA);
-      case 'size-desc':
-        return sizeB - sizeA;
-      case 'size-asc':
-        return sizeA - sizeB;
-      case 'recent':
-        return (Date.parse(b.dataset.added) || 0) - (Date.parse(a.dataset.added) || 0) || nameA.localeCompare(nameB);
-      case 'favorites':
-        return nameA.localeCompare(nameB);
-      case 'az':
-      default:
-        return nameA.localeCompare(nameB);
-    }
-  });
+  cards.sort(compareCards);
 
   let next = null;
   for (let index = cards.length - 1; index >= 0; index--) {
@@ -1422,16 +1524,33 @@ async function loadGames(isRefresh = false) {
     clearSuggestion();
     gamesCache = games;
     cardMap.clear();
-    container.innerHTML = '';
-    gamesCache.forEach((game, index) => {
-      const card = createGameCard(game);
-      if (animateTiles && !disableEffects && !globalThis.matchMedia?.('(prefers-reduced-motion: reduce)').matches && !refreshingExisting) {
+    const shouldAnimateTiles = animateTiles && !disableEffects && !globalThis.matchMedia?.('(prefers-reduced-motion: reduce)').matches && !refreshingExisting;
+    const cards = gamesCache.map(game => {
+      const card = createGameCard(game, { deferCover: true });
+      cardMap.set(game.id, card);
+      return card;
+    });
+    cards.sort(compareCards);
+    const eagerGridCovers = currentView !== 'list';
+    for (let index = 0; index < cards.length && index < EAGER_COVER_COUNT; index++) {
+      const card = cards[index];
+      if (eagerGridCovers && !card.classList.contains('gs-no-cover')) {
+        const img = card.querySelector('.gs-cover-image');
+        if (img) {
+          img.loading = 'eager';
+          if (index < 8) img.fetchPriority = 'high';
+        }
+      }
+      if (shouldAnimateTiles) {
         card.classList.add('gs-tile-fill');
         card.style.animationDelay = `${Math.min(index * 18, 180)}ms`;
+        card.addEventListener('animationend', () => {
+          card.classList.remove('gs-tile-fill');
+          card.style.removeProperty?.('animation-delay');
+        }, { once: true });
       }
-      cardMap.set(game.id, card);
-      container.appendChild(card);
-    });
+    }
+    container.replaceChildren(...cards);
     if(refreshingExisting && !disableEffects && !matchMedia('(prefers-reduced-motion: reduce)').matches) container.animate?.([{opacity:.35},{opacity:1}],{duration:motionDuration(220),easing:'ease-out'});
     hasLoadedGames = true;
     window.GameShelfLibraryView?.refresh();
@@ -1559,9 +1678,7 @@ document.addEventListener('DOMContentLoaded', () => {
     stage.classList.remove('gs-refreshing');
     if(succeeded===null){refreshLock=false;logoText.textContent=refreshHovered?'REFRESH':originalText;return;}
     if (succeeded && !isRefresh) {
-      stage.classList.remove('gs-home-enter');
-      void stage.offsetWidth;
-      stage.classList.add('gs-home-enter');
+      restartStageEnter(stage);
     }
     logoText.textContent = succeeded ? doneText : 'FAILED';
     logoText.classList.toggle('bounce', succeeded);
@@ -1594,10 +1711,7 @@ document.addEventListener('DOMContentLoaded', () => {
     else {
       resetHome();
       if (!disableEffects && !uiWindow.matchMedia('(prefers-reduced-motion: reduce)').matches) {
-        const stage = document.getElementById('library-stage');
-        stage.classList.remove('gs-home-enter');
-        void stage.offsetWidth;
-        stage.classList.add('gs-home-enter');
+        restartStageEnter(document.getElementById('library-stage'));
       }
     }
     uiWindow.scrollTo({ top: 0, behavior: disableEffects || uiWindow.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' });
@@ -1940,18 +2054,21 @@ document.addEventListener('DOMContentLoaded', () => {
   const daysInput = document.getElementById('recent-days');
   daysInput.value = String(recentDays);
   const recentDialog = document.getElementById('recent-settings-dialog');
-  document.getElementById('open-recent-settings').addEventListener('click', () => { daysInput.value = String(recentDays); document.getElementById('recent-settings-status').textContent = ''; openModal(recentDialog); });
+  const recentStatus = document.getElementById('recent-settings-status');
+  document.getElementById('open-recent-settings').addEventListener('click', () => { daysInput.value = String(recentDays); setFieldError(daysInput, recentStatus); openModal(recentDialog); });
+  daysInput.addEventListener('input', () => { if (daysInput.getAttribute?.('aria-invalid') === 'true') setFieldError(daysInput, recentStatus); });
+  daysInput.addEventListener('keydown', event => { if (event.key === 'Enter') { event.preventDefault(); document.getElementById('recent-settings-save').click(); } });
+  recentDialog.addEventListener('close', () => { if (!recentDialog.open) setFieldError(daysInput, recentStatus); });
   for (const id of ['recent-settings-close', 'recent-settings-cancel']) document.getElementById(id).addEventListener('click', () => recentDialog.close());
   closeOnBackdropClick(recentDialog);
   document.getElementById('recent-settings-save').addEventListener('click', () => {
     const raw = String(daysInput.value ?? '').trim();
     const parsed = Number(raw);
-    const status = document.getElementById('recent-settings-status');
     if (!raw || !Number.isInteger(parsed) || parsed < 1 || parsed > 3650) {
-      status.textContent = 'Choose 1–3650 whole days.';
+      setFieldError(daysInput, recentStatus, 'Choose 1–3650 whole days.', recentDialog);
       return;
     }
-    status.textContent = '';
+    setFieldError(daysInput, recentStatus);
     recentDays = parsed;
     daysInput.value = String(recentDays);
     localStorage.setItem('gameshelf:recent-days', String(recentDays));
@@ -2029,30 +2146,52 @@ document.addEventListener('DOMContentLoaded', () => {
     finally { stopProgress?.(); button.disabled = false; }
   });
   const refreshDialog = document.getElementById('refresh-settings-dialog');
+  const refreshInput = document.getElementById('server-refresh-interval');
+  const refreshStatus = document.getElementById('refresh-settings-status');
+  let refreshSaveEpoch = 0;
   document.getElementById('open-refresh-settings').addEventListener('click', () => {
     if (!serverSettings) return;
+    refreshSaveEpoch++;
     const interval = serverSettings.refreshInterval;
     const legacyMinutes = /^([0-9]+)m$/.exec(interval);
-    document.getElementById('server-refresh-interval').value = interval === '0' ? '0' : String(legacyMinutes ? Math.ceil(Number(legacyMinutes[1]) / 60) : (Number.parseInt(interval, 10) || 168));
-    document.getElementById('refresh-settings-status').textContent = '';
+    refreshInput.value = interval === '0' ? '0' : String(legacyMinutes ? Math.ceil(Number(legacyMinutes[1]) / 60) : (Number.parseInt(interval, 10) || 168));
+    setFieldError(refreshInput, refreshStatus);
     openModal(refreshDialog);
   });
+  refreshInput.addEventListener('input', () => { if (refreshInput.getAttribute?.('aria-invalid') === 'true') setFieldError(refreshInput, refreshStatus); });
+  refreshInput.addEventListener('keydown', event => { if (event.key === 'Enter') { event.preventDefault(); document.getElementById('refresh-settings-save').click(); } });
+  refreshDialog.addEventListener('close', () => { if (!refreshDialog.open) { refreshSaveEpoch++; setFieldError(refreshInput, refreshStatus); } });
   for (const id of ['refresh-settings-close', 'refresh-settings-cancel']) document.getElementById(id).addEventListener('click', () => refreshDialog.close());
   closeOnBackdropClick(refreshDialog);
   document.getElementById('refresh-settings-save').addEventListener('click', async () => {
     if (!serverSettings) return;
     const button = document.getElementById('refresh-settings-save');
+    if (button.disabled) return;
+    const raw = String(refreshInput.value ?? '').trim();
+    const hours = Number(raw);
+    if (!raw || !Number.isInteger(hours) || hours < 0 || hours > 8760) {
+      setFieldError(refreshInput, refreshStatus, 'Choose 0–8760 whole hours (0 disables automatic scans).', refreshDialog);
+      return;
+    }
+    setFieldError(refreshInput, refreshStatus);
+    const epoch = refreshSaveEpoch;
     button.disabled = true;
     try {
-      const raw = String(document.getElementById('server-refresh-interval').value ?? '').trim();
-      const hours = Number(raw);
-      if (!raw || !Number.isInteger(hours) || hours < 0 || hours > 8760) throw new Error('Choose 0–8760 whole hours.');
       await saveServerSettings({ ...serverSettings, refreshInterval:hours === 0 ? '0' : `${hours}h` });
+      if (epoch !== refreshSaveEpoch || !refreshDialog.open || refreshDialog.dataset?.closing) return;
       showSaveFeedback(button);
       refreshDialog.close();
       showNotification('Refresh interval saved.');
-    } catch (error) { document.getElementById('refresh-settings-status').textContent = `Could not save interval: ${error.message}`; }
-    finally { button.disabled = false; }
+    } catch (error) {
+      if (epoch !== refreshSaveEpoch || !refreshDialog.open || refreshDialog.dataset?.closing) return;
+      if (error.message === 'Action cancelled.') {
+        setFieldError(refreshInput, refreshStatus);
+        button.disabled = false;
+        focusWhenDialogTop(refreshDialog, button);
+        return;
+      }
+      setFieldError(refreshInput, refreshStatus, `Could not save interval: ${error.message}`, refreshDialog);
+    } finally { button.disabled = false; }
   });
   const logConfigDialog = document.getElementById('log-config-dialog');
   const logVerbose = document.getElementById('log-verbose');
@@ -2239,7 +2378,7 @@ document.addEventListener('DOMContentLoaded', () => {
       document.getElementById('game-title-input').value = game.name;
       document.getElementById('game-details-cover').textContent = game.hasCover ? 'Available' : 'Missing';
       document.getElementById('edit-game-cover').textContent = game.hasCover ? 'Edit Cover' : 'Add Cover';
-      document.getElementById('game-details-image').src = `/covers/${encodeURIComponent(game.id)}?v=${coverVersions.get(game.id) || 0}`;
+      setCoverImage(document.getElementById('game-details-image'), document.querySelector?.('.gs-details-art-frame') || document.getElementById('game-details-art'), coverSourceUrl(game), game.name);
       document.getElementById('game-details-art').classList.toggle('gs-no-cover', !game.hasCover);
       syncDetailsFavorite(game.favorite);
       refreshCoverFit(game);applySort(); applySearchFilter();
@@ -2305,8 +2444,8 @@ document.addEventListener('DOMContentLoaded', () => {
   speedInput.value = String(animationSpeed); syncSpeed();
   speedInput.addEventListener('input', syncSpeed);
   speedInput.addEventListener('change', syncSpeed);
-  document.addEventListener('animationstart', applyMotionSpeed);
-  document.addEventListener('transitionrun', applyMotionSpeed);
+  document.addEventListener('animationstart', applyTargetMotionSpeed);
+  document.addEventListener('transitionrun', applyTargetMotionSpeed);
   const opacityInput = document.getElementById('list-opacity');
   const syncOpacity = () => {
     listOpacity = Math.max(0, Math.min(100, Number(opacityInput.value) || 0));
