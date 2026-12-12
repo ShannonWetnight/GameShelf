@@ -2,6 +2,7 @@ package main
 
 import (
 	"context"
+	"encoding/base64"
 	"encoding/json"
 	"errors"
 	"net/http"
@@ -85,11 +86,12 @@ func TestCustomRolePermissionsPersistEnforceAndCombine(t *testing.T) {
 			t.Fatal(action, w.Code, w.Body.String())
 		}
 	}
-	data, err := encodeProfilesBackup("")
+	backupKey := base64.StdEncoding.EncodeToString([]byte("TestBackup7!"))
+	data, err := encodeProfilesBackup(backupKey)
 	if err != nil {
 		t.Fatal(err)
 	}
-	restored, err := decodeProfilesBackup(data, "")
+	restored, err := decodeProfilesBackup(data, backupKey)
 	if err != nil || restored.Roles["r-club"].Rules["downloads"].Mode != "disable" {
 		t.Fatal("custom role rules lost in backup", err)
 	}

@@ -148,7 +148,7 @@ test('dice selection shows one centered card and reset restores the library', ()
     assert.ok(Math.abs(result.cardButtonGap - 12) <= 1, `selected card outline needs a 12px button offset; got ${result.cardButtonGap}`);
     assert.ok(result.buttonsCenterDifference <= 1, 'spotlight buttons are not centered');
     assert.ok(Math.abs(result.rerollIconSize - result.topDiceIconSize) <= 1, 'reroll dice icon should match the toolbar icon');
-    assert.equal(result.rerollText, '');
+    assert.equal(result.rerollText, 'Roll again');
     assert.equal(result.rerollAnimated, 'none');
     assert.equal(result.returnAnimation, 'gs-return-appear');
     assert.equal(result.resetVisible, true);

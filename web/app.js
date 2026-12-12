@@ -295,8 +295,21 @@ async function exportLibraryData() {
   const checked = [...document.querySelectorAll('#export-options input:checked')];
   const includeProfiles=!document.getElementById('export-profile-options').hidden&&document.getElementById('export-profiles').checked;
   if (!checked.length&&!includeProfiles) { showNotification('Select at least one item.','error'); return; }
-  const backupKey=includeProfiles?profileBackupKey('export-profile-key'):'';if(includeProfiles&&backupKey===null)return;if(includeProfiles&&!backupKey&&!document.getElementById('export-unprotected-ack').checked){showNotification('Acknowledge the unencrypted backup warning, or enter a passphrase.','error');return;}
-  const params = new URLSearchParams({ select: '1' });if(includeProfiles){params.set('profiles','1');if(!backupKey)params.set('unprotected','1');}
+  const skipKey = includeProfiles && !document.getElementById('export-skip-option').hidden && document.getElementById('export-skip-key').checked;
+  const backupKey = includeProfiles && !skipKey ? profileBackupKey('export-profile-key') : '';
+  if (includeProfiles && !skipKey && !backupKey) {
+    if (backupKey !== null) showNotification('Enter or generate a Backup Passphrase to encrypt Family Profiles.', 'error');
+    document.getElementById('export-profile-key').focus();
+    return;
+  }
+  if (skipKey && !document.getElementById('export-unprotected-ack').checked) {
+    showNotification('Confirm that you understand the risk of exporting unencrypted profiles.', 'error');
+    document.getElementById('export-unprotected-ack').focus();
+    return;
+  }
+  const params = new URLSearchParams({ select: '1' });
+  if (includeProfiles) params.set('profiles', '1');
+  if (skipKey) params.set('unprotected', '1');
   for (const input of checked) {
     if (input.dataset.kind === 'state') params.set('state', '1');
     else if (input.dataset.kind === 'logs') params.set('logs', '1');
@@ -308,6 +321,16 @@ async function exportLibraryData() {
   status.textContent = 'Preparing library backup…';
   let downloadURL;
   try {
+    if (window.GameShelfAccess?.mode('export') === 'guardian') {
+      const actions = ['export'];
+      if (includeProfiles) actions.push('admin');
+      if (params.has('logs')) actions.push('logs');
+      if (params.has('health')) actions.push('healthView');
+      if (!await GameShelfAccess.ask(actions) || !dialog.open) {
+        status.textContent = '';
+        return;
+      }
+    }
     const res = await fetch(`/api/library-backup?${params}`, { cache: 'no-store', headers: {'X-GameShelf-Preferences': JSON.stringify(capturePreferences()),...(backupKey?{'X-GameShelf-Backup-Key':backupKey}:{})} });
     if (!res.ok) throw new Error(`HTTP ${res.status}`);
     if (res.headers.get('Content-Type') !== 'application/zip') throw new Error('Invalid backup response');
@@ -811,7 +834,7 @@ function createGameCard(game, options = {}) {
   details.setAttribute('aria-label', `Information about ${game.name}`);
   details.title = `Information about ${game.name}`;
   details.textContent = 'i';
-  details.addEventListener('click', () => openGameDetails(game, details, card));
+  details.addEventListener('click', event => openGameDetails(game, details, card, event.detail > 0));
   const cart = document.createElement('button');
   const inCart = cartGameIds.has(game.id);
   cart.className = 'gs-card-cart';
@@ -867,6 +890,8 @@ function createGameCard(game, options = {}) {
   };
   listImage.addEventListener('click', expandImage);
   listImage.addEventListener('dblclick', expandImage);
+  // Clear pointer focus before either the image or its button opens the modal.
+  listFrame.addEventListener('click', event => { if (event.detail > 0) listFrame.blur(); }, true);
   listFrame.addEventListener('click', event => {
     if (event.target !== listFrame) return;
     if (listImageClick === 'single' || (listImageClick === 'double' && event.detail === 0)) {
@@ -901,7 +926,8 @@ function createGameCard(game, options = {}) {
   return card;
 }
 
-function openGameDetails(game, trigger, card) {
+function openGameDetails(game, trigger, card, fromPointer = false) {
+  if (fromPointer) trigger.blur();
  game=gamesCache.find(item=>item.id===game.id)||game;
   const dialog = document.getElementById('game-details-dialog');
   fileListController?.abort();
@@ -938,7 +964,7 @@ function openGameDetails(game, trigger, card) {
     if (dialog.open) return;
     card.classList.remove('gs-hover-suppressed');
     // Saving artwork or a title replaces the original card and its focus target.
-    if (!trigger.isConnected && ![...openDialogs].some(item => item.open)) {
+    if (!fromPointer && !trigger.isConnected && ![...openDialogs].some(item => item.open)) {
       cardMap.get(game.id)?.querySelector('.gs-card-info')?.focus({ preventScroll: true });
     }
   }, { once: true });
@@ -998,6 +1024,7 @@ async function toggleGameFiles() {
 function drawCoverEditor() {
   const canvas = document.getElementById('cover-editor-canvas');
   document.getElementById('cover-preview').classList.toggle('is-empty', !editorImage);
+  document.getElementById('cover-mirror').setAttribute('aria-pressed', String(editorMirrored));
   const context = canvas.getContext('2d');
   context.fillStyle = '#0a1324';
   context.fillRect(0, 0, canvas.width, canvas.height);
@@ -1056,8 +1083,16 @@ function openCoverEditor(game) {
 }
 
 function updateCoverReadouts() {
-  document.getElementById('cover-zoom').dataset.tooltip = 'Zoom: '+ `${Math.round(Number(document.getElementById('cover-zoom').value) * 100)}%`;
-  document.getElementById('cover-tilt').dataset.tooltip = 'Tilt: '+ `${Number(document.getElementById('cover-tilt').value)}°`;
+  const zoom = document.getElementById('cover-zoom');
+  const tilt = document.getElementById('cover-tilt');
+  const percent = Math.round(Number(zoom.value) * 100) + '%';
+  const angle = tilt.value + '\u00b0';
+  document.getElementById('cover-zoom-value').value = percent;
+  document.getElementById('cover-tilt-value').value = angle;
+  zoom.setAttribute('aria-valuetext', percent);
+  tilt.setAttribute('aria-valuetext', angle);
+  zoom.dataset.tooltip = 'Zoom: ' + percent;
+  tilt.dataset.tooltip = 'Tilt: ' + angle;
 }
 
 function showCoverGrid() {
@@ -1406,6 +1441,8 @@ function suggestRandomGame() {
   if (!card) return;
 
   const diceButton = document.getElementById('random-game');
+  const reroll = document.getElementById('reroll-game');
+  const keyboardRoll = document.activeElement === diceButton || document.activeElement === reroll;
 
   clearSuggestion();
   if (currentSearch) clearSearch();
@@ -1436,17 +1473,19 @@ function suggestRandomGame() {
     returnActions.classList.remove('hidden');
     void returnActions.offsetWidth;
     returnActions.classList.add('gs-return-visible');
+    if (keyboardRoll && [document.body, diceButton, reroll].includes(document.activeElement)) reroll.focus();
     document.getElementById('suggestion-status').textContent =
-      `Showing only ${game.name}. Use Return to go back to the library or Reroll to choose again.`;
+      `Showing only ${game.name}. Use Return to go back to the library or Roll again to choose another game.`;
   }
 
-  const alternatives = gamesCache.filter(candidate => candidate.id !== game.id);
+  const alternatives = libraryGames.filter(candidate => candidate.id !== game.id);
   if (disableEffects || globalThis.matchMedia?.('(prefers-reduced-motion: reduce)').matches || alternatives.length === 0) {
     showFinalGame();
     return;
   }
 
   isShuffling = true;deckWasShown=true;
+  document.getElementById('suggestion-status').textContent = 'Choosing a game...';
   shuffleGameId = game.id;
   diceButton.disabled = true;
   diceButton.dataset.tooltip = 'Choosing a game…';
@@ -1463,13 +1502,19 @@ function suggestRandomGame() {
   const firstPreview = alternatives[Math.floor(Math.random() * alternatives.length)];
   const previews = [firstPreview, alternatives.find(candidate => candidate.id !== firstPreview.id) || firstPreview, game];
   for (const preview of previews) {
-    const face = document.createElement('div');face.className = 'gs-shuffle-face';setCoverStretch(face,preview);
- const resultFrame=card.querySelector('.gs-card-cover');if(resultFrame.clientWidth&&resultFrame.clientHeight){face.style.width=resultFrame.clientWidth+'px';face.style.height=resultFrame.clientHeight+'px';face.style.top=(resultFrame.offsetTop||0)+'px';}
- const previewImage=document.createElement('img');previewImage.alt='';setCoverImage(previewImage,face,cardMap.get(preview.id).querySelector('.gs-card-cover').querySelector('img').src,preview.name);face.appendChild(previewImage);
+    const face = document.createElement('div');
+    face.className = 'gs-shuffle-face';
+    setCoverStretch(face, preview);
+    const previewImage = document.createElement('img');
+    previewImage.alt = '';
+    const cover = cardMap.get(preview.id).querySelector('.gs-card-cover').querySelector('img');
+    setCoverImage(previewImage, face, cover.src, preview.name);
+    face.appendChild(previewImage);
     deck.appendChild(face);
   }
   container.appendChild(deck);
   shuffleDeck = deck;
+  deck.scrollIntoView?.({ block: 'center', behavior: 'instant' });
   void diceButton.offsetWidth;
   diceButton.classList.add('is-rolling');
   shuffleTimers.push(setTimeout(showFinalGame, duration));
@@ -1600,7 +1645,8 @@ document.addEventListener('DOMContentLoaded', () => {
     sizeSettingsSelect(themeSelect);
   }
   applyTheme();
-  themeMedia.addEventListener?.('change', () => { if (themePreference === 'system') applyTheme(); });
+  let signedOut=false;
+  themeMedia.addEventListener?.('change', () => { if (themePreference === 'system' && !signedOut) applyTheme(); });
   let themeRedrawVersion = 0, themeMotions = [];
   async function redrawTheme(preference) {
     const resolved=preference==='random'?sessionTheme:preference==='system'?(themeMedia.matches?'dark':'light'):preference;
@@ -1616,7 +1662,15 @@ document.addEventListener('DOMContentLoaded', () => {
     if(version===themeRedrawVersion){themeMotions.forEach(m=>m.cancel());themeMotions=[];document.body.classList.remove('gs-theme-committing');}
   }
   themeSelect.addEventListener('change',()=>{themePreference=themeSelect.value;localStorage.setItem('gameshelf:theme',themePreference);redrawTheme(themePreference);});
-  window.GameShelfTheme={preview:redrawTheme,restore:()=>redrawTheme(themePreference),commit:preference=>{if(!['random','system','classic','light','dark','retro','neon','cartridge','cosmos','ion','rose','midnight','lattice','rain','storm','autumn'].includes(preference))return Promise.resolve();themePreference=preference;localStorage.setItem('gameshelf:theme',themePreference);themeSelect.value=themePreference;sizeSettingsSelect(themeSelect);return redrawTheme(themePreference);}};
+  window.GameShelfTheme={setSignedOut:value=>{
+    if(value===signedOut)return;
+    signedOut=value;
+    ++themeRedrawVersion;
+    themeMotions.forEach(motion=>motion.cancel());
+    themeMotions=[];
+    document.body.classList.remove('gs-theme-committing');
+    applyTheme(signedOut?'classic':themePreference);
+  },preview:redrawTheme,restore:()=>redrawTheme(signedOut?'classic':themePreference),commit:preference=>{if(!['random','system','classic','light','dark','retro','neon','cartridge','cosmos','ion','rose','midnight','lattice','rain','storm','autumn'].includes(preference))return Promise.resolve();themePreference=preference;localStorage.setItem('gameshelf:theme',themePreference);themeSelect.value=themePreference;sizeSettingsSelect(themeSelect);return redrawTheme(themePreference);}};
   document.body.classList.toggle('gs-pin-favorite-stars', favoriteStarsOnly);
   document.body.classList.toggle('gs-hide-tooltips', !showHoverText);
   document.body.classList.toggle('gs-show-game-titles', showGameTitles);
@@ -1897,11 +1951,18 @@ document.addEventListener('DOMContentLoaded', () => {
   const exportDialog = document.getElementById('export-dialog');
   const exportOptions = document.getElementById('export-options');
   const exportAll = document.getElementById('export-all');
+  const skipKey = document.getElementById('export-skip-key');
+  const skipOption = document.getElementById('export-skip-option');
+  let canSkipKey = false;
   function syncExportProfileOptions(){
     const includeProfiles = !document.getElementById('export-profile-options').hidden && document.getElementById('export-profiles').checked;
-    document.getElementById('export-profile-key-field').hidden = !includeProfiles;
-    document.getElementById('export-unprotected-option').hidden = !includeProfiles || !!document.getElementById('export-profile-key').value;
+    skipOption.hidden = !includeProfiles || !canSkipKey;
+    if (skipOption.hidden) skipKey.checked = false;
+    document.getElementById('export-profile-key-field').hidden = !includeProfiles || skipKey.checked;
+    document.getElementById('export-unprotected-option').hidden = !skipKey.checked;
+    document.getElementById('export-unprotected-ack').checked = false;
   }
+  skipKey.addEventListener('change', syncExportProfileOptions);
   function syncExportSelection(){const options=[...exportOptions.querySelectorAll('input')].filter(input=>!input.disabled);if(!document.getElementById('export-profile-options').hidden)options.push(document.getElementById('export-profiles'));exportAll.checked=options.length>0&&options.every(input=>input.checked);exportAll.indeterminate=!exportAll.checked&&options.some(input=>input.checked);}
   document.getElementById('export-library-data').addEventListener('click', async () => {
     exportOptions.replaceChildren();
@@ -1937,7 +1998,18 @@ document.addEventListener('DOMContentLoaded', () => {
     document.getElementById('export-status').textContent = '';
     document.getElementById('export-credentials-note').hidden = !(serverSettings?.sources || []).some(source => source.protocol !== 'nfs' && (source.hasPassword || source.username));
     document.getElementById('export-profile-key').value='';document.getElementById('export-profile-key').type='password';if(typeof Event==='function')document.getElementById('export-profile-key').dispatchEvent(new Event('input'));document.getElementById('export-unprotected-ack').checked=false;document.getElementById('export-profile-options').hidden=true;document.getElementById('export-profiles').checked=false;syncExportProfileOptions();
-    if(window.GameShelfProfiles){try{const available=await GameShelfProfiles.hasProfiles();document.getElementById('export-profile-options').hidden=!available;document.getElementById('export-profiles').checked=available;syncExportProfileOptions();}catch{/* A normal export remains available. */}}
+    canSkipKey = false;
+    if (window.GameShelfProfiles) {
+      try {
+        const options = await GameShelfProfiles.backupOptions();
+        canSkipKey = options.canSkip;
+        document.getElementById('export-profile-options').hidden = !options.available;
+        document.getElementById('export-profiles').checked = !!options.available;
+        syncExportProfileOptions();
+      } catch {
+        document.getElementById('export-status').textContent = 'Family Profiles unavailable. Reopen Export Data to retry.';
+      }
+    }
     openModal(exportDialog);
   });
   exportAll.addEventListener('change', () => { exportOptions.querySelectorAll('input').forEach(input => { if(!input.disabled)input.checked = exportAll.checked; }); exportAll.indeterminate = false;if(!document.getElementById('export-profile-options').hidden){document.getElementById('export-profiles').checked=exportAll.checked;syncExportProfileOptions();} });
@@ -2017,7 +2089,7 @@ document.addEventListener('DOMContentLoaded', () => {
       const result = await response.json();
       restoreDialog.close();
       if (restoreChoices[2].checked) importPreferences(result.preferences || restorePreview?.preferences);
-      const message=result.restartRequired?'Library data restored. Restart the container to apply the data location.':result.requiresLogin?'Data restored. Enter share passwords in Settings → Shelf Management → Library Manager → Library Sources.':result.scanWarning||'Library data restored.';
+      const message=result.restartRequired?'Library data restored. Restart the container to apply the data location.':result.requiresLogin?'Data restored. Enter share passwords in Settings → Library Manager → Library Sources.':result.scanWarning||'Library data restored.';
       if(restoreChoices[4].checked||result.setupComplete || (restoreChoices[2].checked && result.preferences && Object.keys(result.preferences).length)) {
         localStorage.setItem('gameshelf:restore-notice',message);window.location.reload();return;
       }
@@ -2093,6 +2165,7 @@ document.addEventListener('DOMContentLoaded', () => {
   listImageDialog.addEventListener('pointerdown',event=>{previewPress={x:event.clientX,y:event.clientY};});
   listImageDialog.addEventListener('pointercancel',()=>{previewPress=null;});
   listImageDialog.addEventListener('click',event=>{const still=!previewPress||Math.hypot(event.clientX-previewPress.x,event.clientY-previewPress.y)<8;previewPress=null;if(still)listImageDialog.close();});
+  bindRevertSettings();
   const resetSettingsDialog = document.getElementById('reset-settings-dialog');
   document.getElementById('open-reset-settings').addEventListener('click', async () => {if(window.GameShelfAccess&&!await GameShelfAccess.enter('wipe'))return; document.getElementById('reset-settings-status').textContent = '';document.getElementById('wipe-backup-ack').checked=false;document.getElementById('wipe-continue').disabled=true; openModal(resetSettingsDialog); });
   for (const id of ['reset-settings-close', 'reset-settings-cancel']) document.getElementById(id).addEventListener('click', () => resetSettingsDialog.close());
@@ -2203,7 +2276,7 @@ document.addEventListener('DOMContentLoaded', () => {
   const logSize = document.getElementById('log-size');
   function syncLogConfigInputs() {
     logTypeInputs.forEach(input => { input.disabled = !logVerbose.checked; });
-    logDays.disabled = !logDaysOverride.checked;if(logDaysOverride.checked && !logDays.value)logDays.value='7';
+    logDays.disabled = !logDaysOverride.checked;
     logSize.disabled = !logSizeOverride.checked;if(logSizeOverride.checked && !logSize.value)logSize.value='10';
   }
   for (const input of [logVerbose, logDaysOverride, logSizeOverride]) input.addEventListener('change', syncLogConfigInputs);
@@ -2214,7 +2287,7 @@ document.addEventListener('DOMContentLoaded', () => {
     for (const input of logTypeInputs) input.checked = options[input.id.slice(4)] !== false;
     logDaysOverride.checked = Boolean(options.overrideDays);
     logSizeOverride.checked = Boolean(options.overrideSize);
-    logDays.value = options.overrideDays ? String(options.days || 7) : '';logDays.placeholder='∞';
+    logDays.value = options.overrideDays && options.days > 0 ? String(options.days) : '';logDays.placeholder='∞';
     logSize.value = String(options.sizeMB || 10);
     syncLogConfigInputs();
     document.getElementById('log-config-status').textContent = '';
@@ -2252,14 +2325,32 @@ document.addEventListener('DOMContentLoaded', () => {
   const logFilters = [...document.querySelectorAll('#logs-filters input')];
   const clearLogFilters = document.getElementById('logs-clear-filters');
   const filterDropdown=document.getElementById('logs-filter-dropdown'),filterOptions=document.getElementById('logs-filter-options');
-  function closeLogFilters(){filterDropdown.open=false;if(filterOptions.matches(':popover-open'))filterOptions.hidePopover();}
+  let filterPositionFrame=null;
+  function closeLogFilters(){if(filterPositionFrame!==null)window.cancelAnimationFrame?.(filterPositionFrame);filterPositionFrame=null;filterDropdown.open=false;filterDropdown.classList.remove('gs-log-filter-above');filterOptions.classList.remove('gs-log-filter-above');if(filterOptions.matches(':popover-open'))filterOptions.hidePopover();}
+  function positionLogFilters(){
+    if(!filterDropdown.open)return;
+    const scale=typeof uiScale==='number'?uiScale:1,raw=filterDropdown.querySelector('summary').getBoundingClientRect(),rect={width:raw.width/scale,left:raw.left/scale,top:raw.top/scale,bottom:raw.bottom/scale},viewWidth=innerWidth/scale,viewHeight=innerHeight/scale,room=viewHeight-rect.bottom-12,above=room<100&&rect.top>room;
+    filterDropdown.classList.toggle('gs-log-filter-above',above);filterOptions.classList.toggle('gs-log-filter-above',above);
+    filterOptions.style.boxSizing='border-box';filterOptions.style.width=rect.width+'px';
+    filterOptions.style.left=Math.max(8,Math.min(viewWidth-rect.width-8,rect.left))+'px';
+    filterOptions.style.top=above?'auto':rect.bottom-1+'px';
+    filterOptions.style.bottom=above?viewHeight-rect.top-1+'px':'auto';
+    filterOptions.style.maxHeight=Math.max(44,Math.min(340,above?rect.top-12:room))+'px';
+  }
   filterDropdown.addEventListener('toggle',()=>{
     if(!filterDropdown.open){closeLogFilters();return;}
-    const bounds=filterDropdown.querySelector('summary').getBoundingClientRect(),scale=typeof uiScale==='number'?uiScale:1;
-    filterOptions.style.width=bounds.width/scale+'px';filterOptions.style.boxSizing='border-box';
-    filterOptions.style.left=bounds.left/scale+'px';filterOptions.style.top=(bounds.bottom+4)/scale+'px';
-    filterOptions.style.maxHeight=Math.max(44,(innerHeight-bounds.bottom-16)/scale)+'px';
+    positionLogFilters();
     if(!filterOptions.matches(':popover-open'))filterOptions.showPopover();
+    if(filterPositionFrame!==null)window.cancelAnimationFrame?.(filterPositionFrame);
+    const summary=filterDropdown.querySelector('summary');
+    let lastBounds='';
+    const follow=()=>{
+      if(!filterDropdown.open)return;
+      const rect=summary.getBoundingClientRect(),bounds=[rect.x,rect.y,rect.width,rect.height].map(n=>Math.round(n*10)).join(',');
+      if(bounds!==lastBounds){positionLogFilters();lastBounds=bounds;}
+      filterPositionFrame=window.requestAnimationFrame?.(follow)??null;
+    };
+    filterPositionFrame=window.requestAnimationFrame?.(follow)??null;
   });
   addEventListener('resize',closeLogFilters);
   document.addEventListener('click',event=>{if(!filterDropdown.contains(event.target))closeLogFilters();});
@@ -2487,9 +2578,11 @@ document.addEventListener('DOMContentLoaded', () => {
   const sortButton = document.getElementById('sort-button');
   const sortMenu = document.getElementById('sort-menu');
   const viewToggle = document.getElementById('view-toggle');
-  const sortButtons = document.querySelectorAll('.gs-sort-menu button');
+  const sortButtons = Array.from(document.querySelectorAll('.gs-sort-menu button')).filter(btn => btn.dataset.sort);
 
   function closeSortMenu() {
+    if (sortMenu.contains?.(document.activeElement)) sortButton.focus({preventScroll:true});
+    window.GameShelfLibraryView?.back();
     sortMenu.classList.add('hidden');
     sortButton.classList.remove('gs-control-active');
     sortButton.setAttribute('aria-expanded', 'false');
@@ -2499,6 +2592,7 @@ document.addEventListener('DOMContentLoaded', () => {
   function updateActiveSort() {
     sortButtons.forEach(btn => {
       btn.classList.toggle('active', btn.dataset.sort === currentSort);
+      btn.setAttribute('aria-checked', String(btn.dataset.sort === currentSort));
     });
   }
 
@@ -2507,11 +2601,16 @@ document.addEventListener('DOMContentLoaded', () => {
     animateControl(sortButton);
     updateActiveSort();
 
-    const isOpening = sortMenu.classList.toggle('hidden') === false;
-    sortButton.classList.toggle('gs-control-active', isOpening);
-    sortButton.setAttribute('aria-expanded',String(isOpening));
-    document.body.classList.toggle('gs-sort-open', isOpening);if(isOpening)followSortMenu();
+    if (!sortMenu.classList.contains('hidden')) return closeSortMenu();
+    sortMenu.classList.remove('hidden');
+    sortButton.classList.add('gs-control-active');
+    sortButton.setAttribute('aria-expanded', 'true');
+    document.body.classList.add('gs-sort-open');
+    followSortMenu();
+    sortMenu.querySelector?.('[data-sort].active')?.focus();
   });
+
+  window.GameShelfLibraryView?.bindMenu(closeSortMenu);
 
   let sortFrame;
   function followSortMenu(){
@@ -2537,6 +2636,7 @@ document.addEventListener('DOMContentLoaded', () => {
       updateSortIcon(currentSort);
       updateActiveSort();
       closeSortMenu();
+      sortButton.focus();
       (suggestedGameId||isShuffling?change=>change():transitionLibrary)(() => {
         applySort();
         applySearchFilter();
@@ -2606,6 +2706,106 @@ document.addEventListener('DOMContentLoaded', () => {
 });
 
 
+function bindRevertSettings() {
+  const $ = id => document.getElementById(id);
+  const dialog = $('revert-settings-dialog'), apply = $('revert-apply'), status = $('revert-status');
+  const list = $('revert-values'), cancel = $('revert-cancel'), close = $('revert-close');
+  const endpoint = '/api/server-settings/revert';
+  let revision, defaults, review = 0, saving = false;
+  function dismiss() {
+    if (saving) return;
+    review++;
+    dialog.close();
+  }
+  cancel.onclick = close.onclick = dismiss;
+  dialog.addEventListener('cancel', event => { event.preventDefault(); dismiss(); });
+  closeOnBackdropClick(dialog, dismiss);
+  function item(label, value) {
+    const li = document.createElement('li');
+    const display = String(value) === 'true' ? 'On' : String(value) === 'false' ? 'Off' : value;
+    li.textContent = label + ': ' + display;
+    list.append(li);
+  }
+  function render({refreshInterval, health, verbose, logOptions, preferences}) {
+    item('Library refresh', refreshInterval === '0' ? 'Manual' : refreshInterval);
+    item('Health monitoring', health.enabled);
+    item('Health check interval', health.intervalSeconds + ' seconds');
+    item('Detailed logging', verbose);
+    for (const key of ['system','library','errors','health','profile','requests','scans','downloads']) {
+      item('Log ' + key, logOptions[key]);
+    }
+    item('Log size limit', (logOptions.overrideSize ? logOptions.sizeMB : 10) + ' MB');
+    item('Log age limit', logOptions.overrideDays ? logOptions.days + ' days' : 'None');
+    const labels = {
+      theme:'Shared theme','dynamic-scale':'Automatic scaling','ui-scale':'Interface scale',
+      'stretch-covers':'Stretch covers','favorite-stars-only':'Pinned stars','favorites-first':'Favorites first',
+      'list-image-click':'Expand list images','animation-speed':'Animation speed','list-opacity':'List opacity',
+      'card-depth':'Card shadows','animate-tiles':'Animate tiles','playlist-enabled':'Playlist tools',
+      'show-hover-text':'Button hints','show-game-titles':'Game titles','hover-game-titles':'Titles on hover',
+      'show-placeholder-images':'Placeholder artwork','show-list-images':'List images','recent-days':'Recently added days',
+      view:'Library view','settings-level':'Settings tab'
+    };
+    for (const [key, label] of Object.entries(labels)) item(label, preferences?.[key] ?? 'App default');
+  }
+  $('open-revert-settings').addEventListener('click', async () => {
+    const id = ++review;
+    apply.disabled = true;
+    list.replaceChildren();
+    status.textContent = '';
+    list.setAttribute('aria-busy', 'true');
+    openModal(dialog);
+    cancel.focus({preventScroll:true});
+    dialog.querySelector('.gs-revert-review').scrollTop = 0;
+    try {
+      const response = await fetch(endpoint, {cache:'no-store'});
+      if (!response.ok) throw new Error(await response.text());
+      const target = await response.json();
+      if (id !== review || !dialog.open) return;
+      revision = response.headers.get('ETag');
+      if (!revision) throw new Error('Unable to verify defaults. Close and try again.');
+      defaults = target;
+      render(target);
+      status.textContent = '';
+      apply.disabled = false;
+    } catch (error) {
+      if (id === review) status.textContent = error.message || 'Close and try again.';
+    } finally {
+      if (id === review) list.removeAttribute('aria-busy');
+    }
+  });
+  apply.addEventListener('click', async () => {
+    if (saving || apply.disabled) return;
+    saving = apply.disabled = cancel.disabled = close.disabled = true;
+    status.textContent = '';
+    apply.setAttribute('aria-busy', 'true');
+    try {
+      const response = await fetch(endpoint, {method:'POST', headers:{'If-Match':revision}});
+      if (!response.ok) {
+        if (response.status === 412) revision = null;
+        throw new Error(await response.text());
+      }
+    } catch (error) {
+      status.textContent = error.message || 'Could not revert settings. Try again.';
+      saving = cancel.disabled = close.disabled = false;
+      apply.disabled = !revision;
+      return;
+    } finally {
+      apply.removeAttribute('aria-busy');
+    }
+    try {
+      if (!window.GameShelfProfiles?.isEnabled?.()) {
+        for (const key of preferenceKeys) localStorage.removeItem('gameshelf:' + key);
+        importPreferences(defaults.preferences);
+      }
+    } catch {
+      status.textContent = 'Shared settings reverted. Browser storage is unavailable. Reload GameShelf.';
+      saving = cancel.disabled = close.disabled = false;
+      return;
+    }
+    setTimeout(() => window.location.reload(), 800);
+  });
+}
+
 function recordSettingChange(preferences){
  const safe=Object.fromEntries(Object.entries(preferences).filter(([key,value])=>preferenceKeys.includes(key)&&typeof value==='string'));
  if(Object.keys(safe).length)fetch('/api/settings-events',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(safe)}).catch(()=>{});
@@ -2615,7 +2815,6 @@ function setCoverStretch(frame,game){if(frame)frame.dataset.coverFit=effectiveCo
 function syncCoverStretchControl(game){
  const button=document.getElementById('game-cover-stretch');if(!button)return;
  const enabled=effectiveCoverStretch(game);button.setAttribute('aria-pressed',String(enabled));button.title=enabled?'Disable stretch for this game':'Enable stretch for this game';button.setAttribute('aria-label',button.title);button.dataset.tooltip=button.title;
- button.innerHTML='<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9V4h5m6 0h5v5m0 6v5h-5M9 20H4v-5M4 4l5 5m11-5-5 5m5 11-5-5M4 20l5-5"/>'+(enabled?'':'<path class="gs-stretch-slash" d="M3 3l18 18"/>')+'</svg>';
 }
 function refreshCoverFit(game){
  const card=cardMap.get(game.id);for(const frame of card?.querySelectorAll('.gs-card-cover,.gs-list-cover')||[])setCoverStretch(frame,game);
@@ -2638,7 +2837,7 @@ function profileBackupKey(id){const value=document.getElementById(id).value;if(!
 
 document.addEventListener('DOMContentLoaded',()=>{
  const $=id=>document.getElementById(id),field=$('export-profile-key');
- function syncKey(){const checks=backupPassphraseChecks(field.value);for(const item of $('backup-key-requirements').children)item.classList.toggle('is-met',checks[item.dataset.check]);const includeProfiles=!$('export-profile-options').hidden&&$('export-profiles').checked;$('export-unprotected-option').hidden=!includeProfiles||!!field.value;const show=$('backup-key-show'),visible=field.type==='text';show.dataset.tooltip=visible?'Hide passphrase':'Show passphrase';show.setAttribute('aria-label',show.dataset.tooltip);show.setAttribute('aria-pressed',String(visible));show.innerHTML=visible?'<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 3l18 18M10 5.2A12 12 0 0 1 12 5c6 0 10 7 10 7a20 20 0 0 1-4.2 4.7M6.2 6.2A21 21 0 0 0 2 12s4 7 10 7a12 12 0 0 0 4.1-.7M10 10a3 3 0 0 0 4 4"/></svg>':'<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2 12s4-7 10-7 10 7 10 7-4 7-10 7S2 12 2 12Z"/><circle cx="12" cy="12" r="3"/></svg>';}
+ function syncKey(){const checks=backupPassphraseChecks(field.value);for(const item of $('backup-key-requirements').children)item.classList.toggle('is-met',checks[item.dataset.check]);const show=$('backup-key-show'),visible=field.type==='text';show.dataset.tooltip=visible?'Hide passphrase':'Show passphrase';show.setAttribute('aria-label',show.dataset.tooltip);show.setAttribute('aria-pressed',String(visible));show.innerHTML=visible?'<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 3l18 18M10 5.2A12 12 0 0 1 12 5c6 0 10 7 10 7a20 20 0 0 1-4.2 4.7M6.2 6.2A21 21 0 0 0 2 12s4 7 10 7a12 12 0 0 0 4.1-.7M10 10a3 3 0 0 0 4 4"/></svg>':'<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2 12s4-7 10-7 10 7 10 7-4 7-10 7S2 12 2 12Z"/><circle cx="12" cy="12" r="3"/></svg>';}
  field.addEventListener('input',syncKey);$('export-dialog').addEventListener('close',()=>{field.type='password';syncKey();});syncKey();
  $('backup-key-generate').addEventListener('click',()=>{const bytes=crypto.getRandomValues(new Uint8Array(20)),alphabet='ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnopqrstuvwxyz23456789-_$!';const generated=['A','a','7','!',...[...bytes].map(b=>alphabet[b%alphabet.length])];for(let i=generated.length-1;i>0;i--){const j=crypto.getRandomValues(new Uint32Array(1))[0]%(i+1);[generated[i],generated[j]]=[generated[j],generated[i]];}field.value=generated.join('');field.dispatchEvent(new Event('input'));showNotification('Backup Passphrase generated. Copy it somewhere safe.');animateControl($('backup-key-generate'));});
  $('backup-key-copy').addEventListener('click',async()=>{if(!field.value){showNotification('Enter or generate a passphrase first.','error');return;}try{await navigator.clipboard.writeText(field.value);showNotification('Backup Passphrase copied.');animateControl($('backup-key-copy'));}catch{showNotification('Clipboard is unavailable. Select and copy the passphrase.','error');}});

@@ -102,6 +102,7 @@ var appRoutes = []routeSpec{
 	{pattern: "/api/library-folders", handler: handleLibraryFolders, settingsOp: settingsOpAlways},
 	{pattern: "/api/server-settings", handler: handleServerSettings, jsonBody: true, settingsOp: settingsOpPutOnly},
 	{pattern: "/api/server-settings/reset", handler: handleResetServerSettings, settingsOp: settingsOpAlways},
+	{pattern: "/api/server-settings/revert", handler: handleRevertSettings, settingsOp: settingsOpAlways},
 	{pattern: "/api/logs", handler: handleLogs, settingsOp: settingsOpAlways},
 	{pattern: "/download/", handler: handleDownload, member: memberReadOnly},
 	{pattern: "/download-cart", handler: handleDownloadCart, member: memberReadOnly},

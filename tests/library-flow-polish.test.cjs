@@ -159,7 +159,11 @@ for(const width of [320,390])test(`narrow touch targets hold at ${width}px for r
   await loadGames();await pause(80);
   const box=el=>{const b=el.getBoundingClientRect();return {w:b.width,h:b.height};};
   result.refresh=box($('gs-refresh-trigger'));
-  result.librarySelect=box($('library-view-select'));
+  $('sort-button').click();
+  result.librarySelect=box($('library-view'));
+  $('library-view').click();
+  result.libraryOption=box($('library-view-select').firstElementChild);
+  $('sort-button').click();
   document.querySelector('.gs-card-info').click();await pause(40);
   result.detailsCart=box($('game-details-cart'));
   result.detailsFav=box($('game-details-favorite'));
@@ -323,4 +327,51 @@ test('view switches suppress spurious card transitions, scope motion-speed updat
  for(const p of r.listPalettes)assert.equal(p.h,72,JSON.stringify(p));
  for(const p of r.gridPalettes)assert.ok(p.w>=250&&Math.abs(p.h-Math.round(p.w*1.5))<=4,JSON.stringify(p));
  assert.equal(r.motionOffSwitched,true);
+});
+
+test('pointer dismissal releases card highlights while keyboard dismissal restores focus',()=>{
+ const r=fullUI(`
+  const card=document.querySelector('.gs-card'),info=card.querySelector('.gs-card-info');
+  const pointer=el=>el.dispatchEvent(new MouseEvent('click',{bubbles:true,cancelable:true,detail:1}));
+  info.focus();pointer(info);await pause();result.open=$('game-details-dialog').open;
+  $('game-details-close').click();await pause(350);result.pointer=card.matches(':focus-within');
+  info.focus();info.click();await pause();$('game-details-close').click();await pause(350);
+  result.keyboard=document.activeElement===info;
+  $('games-container').classList.add('list-view');document.body.classList.add('gs-show-list-images');
+  showListImages=true;listImageClick='single';
+  const frame=card.querySelector('.gs-list-cover');frame.focus();pointer(frame.querySelector('img'));
+  result.preview=$('list-image-dialog').open;$('list-image-dialog').close();await pause(350);
+  result.listPointer=card.matches(':focus-within');
+ `,{live:true});
+ assert.deepEqual(r,{open:true,pointer:false,keyboard:true,preview:true,listPointer:false});
+});
+
+for(const width of [320,390,768,1280])test(`cover tools stay clear of artwork at ${width}px across palettes`,()=>{
+ const r=fullUI(`
+  document.querySelector('.gs-card-info').click();await pause();
+  const rect=el=>el.getBoundingClientRect();
+  const art=rect($('game-details-art')),frame=rect(document.querySelector('.gs-details-art-frame'));
+  result.fullHeight=Math.abs(art.height-frame.height)<1;
+  $('reset-game-metadata').click();await pause();
+  result.divider=getComputedStyle(document.querySelector('#reset-metadata-dialog .gs-export-actions')).borderTopWidth;
+  $('reset-metadata-close').click();await pause(350);$('edit-game-cover').click();await pause();
+  const dialog=$('cover-editor-dialog'),preview=rect($('cover-editor-canvas'));
+  result.palettes=[];
+  for(const theme of ['classic','light','dark','retro','neon','cartridge','cosmos','ion','rose','midnight','lattice','rain','storm','autumn']){
+   document.documentElement.dataset.theme=theme;
+   const controls=[...dialog.querySelectorAll('.gs-cover-preview-actions button,.gs-cover-preview-upload,.gs-cover-tool-row button')];
+   const clear=controls.every(el=>{
+    const b=rect(el);
+    return getComputedStyle(el).opacity==='1' && b.width>=44 && b.height>=44 && (b.left>=preview.right || b.top>=preview.bottom);
+   });
+   result.palettes.push({theme,clear,count:controls.length,overflow:dialog.scrollWidth>dialog.clientWidth+1});
+  }
+  $('cover-zoom').value='1.5';$('cover-zoom').dispatchEvent(new Event('input'));
+  $('cover-mirror').click();result.adjusted=[$('cover-zoom-value').value,$('cover-mirror').ariaPressed];
+  $('cover-editor-reset').click();result.reset=[$('cover-zoom-value').value,$('cover-mirror').ariaPressed];
+ `,{width,live:true});
+ if(width>700)assert.equal(r.fullHeight,true);
+ assert.equal(r.divider,'0px');
+ for(const item of r.palettes)assert.ok(item.clear&&item.count===6&&!item.overflow,JSON.stringify(item));
+ assert.deepEqual(r.adjusted,['150%','true']);assert.deepEqual(r.reset,['100%','false']);
 });

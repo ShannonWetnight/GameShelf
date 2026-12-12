@@ -168,10 +168,32 @@ func TestSelfEditorScopeAndForcedPINChange(t *testing.T) {
 		t.Fatal("self edit altered roles")
 	}
 }
+func TestFamilyExportRequiresGuardianEvenWithoutProfileBundle(t *testing.T) {
+	setupFreshServer(t)
+	p := createProfileForTest(t, "Exporter", []string{"adult"})
+	c := familyCreate(t, nil)
+	enableProfilesForTest(t)
+	cookies := []*http.Cookie{c, profileLoginTest(t, p.ID, nil)}
+	gate := profileGate(accessGate(http.HandlerFunc(handleLibraryBackup)))
+	export := func() *httptest.ResponseRecorder {
+		return profileTestCall(t, gate, "GET", "/api/library-backup?select=1&state=1", nil, cookies, nil)
+	}
+	if w := export(); w.Code != 423 || !strings.Contains(w.Body.String(), "export") {
+		t.Fatal("library-only export did not challenge", w.Code)
+	}
+	for pin, want := range map[string]int{"2468": 401, "7392": 200} {
+		w := profileTestCall(t, profileGate(http.HandlerFunc(handleAccessUnlock)), "POST", "/api/access/unlock", map[string]any{"pin": pin, "actions": []string{"export"}, "remember": true}, cookies, nil)
+		if w.Code != want {
+			t.Fatal("unexpected export approval", w.Code, want)
+		}
+	}
+	if w := export(); w.Code != 200 || w.Header().Get("Content-Type") != "application/zip" {
+		t.Fatal("Guardian-approved export failed", w.Code)
+	}
+}
+
 func TestOptionalProfileBackupRequiresExplicitConsentAndRoundTrips(t *testing.T) {
 	setupFreshServer(t)
-	p := createProfileForTest(t, "Backup", []string{"child"})
-	familyCreate(t, nil)
 	w := familyCall(t, handleLibraryBackup, "GET", "/api/library-backup?select=1&profiles=1", nil, nil)
 	if w.Code != 400 {
 		t.Fatal("blank export lacked consent", w.Code)
@@ -180,7 +202,20 @@ func TestOptionalProfileBackupRequiresExplicitConsentAndRoundTrips(t *testing.T)
 	if w.Code != 200 {
 		t.Fatal(w.Code, w.Body.String())
 	}
-	plain, err := encodeProfilesBackup("")
+	p := createProfileForTest(t, "Backup", []string{"child"})
+	familyCreate(t, nil)
+	w = familyCall(t, handleLibraryBackup, "GET", "/api/library-backup?select=1&profiles=1&unprotected=1", nil, nil)
+	if w.Code != 400 || !strings.Contains(w.Body.String(), "Passphrase") {
+		t.Fatal("opt-out exposed saved PINs", w.Code)
+	}
+	// Older plaintext backups containing verifiers must still restore.
+	profileMu.Lock()
+	snapshot, err := readProfileDBLocked()
+	profileMu.Unlock()
+	if err != nil {
+		t.Fatal(err)
+	}
+	plain, err := json.Marshal(protectedProfiles{Version: 2, Plain: snapshot})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -197,8 +232,8 @@ func TestOptionalProfileBackupRequiresExplicitConsentAndRoundTrips(t *testing.T)
 	if err != nil {
 		t.Fatal(err)
 	}
-	if _, err = decodeProfilesBackup(encrypted, eight); err != nil {
-		t.Fatal(err)
+	if db, err = decodeProfilesBackup(encrypted, eight); err != nil || db.Profiles[p.ID].Hash != p.Hash || bytes.Contains(encrypted, []byte(p.Hash)) {
+		t.Fatal("encrypted profile round trip", err)
 	}
 	if _, err = profileBackupKey(base64.StdEncoding.EncodeToString([]byte("1234567"))); err == nil {
 		t.Fatal("short passphrase accepted")
@@ -211,6 +246,9 @@ func TestWipeMenuApprovalIsScopedAndOptionalOnUnprotectedShelf(t *testing.T) {
 		t.Fatal("unprotected wipe required PIN", w.Code, w.Body.String())
 	}
 	c := familyCreate(t, nil)
+	enableProfilesForTest(t)
+	// The preceding wipe returned us to setup. A new family still needs fresh approval.
+	setupRequired.Store(true)
 	policy, _, _ := currentAccessPolicy()
 	token, _ := onePIN(t, c, accessDependencies(policy, resetAccessActions(), true), false)
 	entered := profileTestCall(t, http.HandlerFunc(handleAccessEnter), "POST", "/api/access/enter", map[string]string{"action": "wipe"}, []*http.Cookie{c}, map[string]string{"X-GameShelf-PIN": token})

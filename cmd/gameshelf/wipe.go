@@ -10,6 +10,15 @@ import (
 	"strconv"
 )
 
+// Read the current setting again under accessConfigMu at entry and confirmation.
+// A retained Guardian credential alone does not protect a shared shelf.
+func wipeRequiresPIN() bool {
+	profileMu.Lock()
+	defer profileMu.Unlock()
+	db, err := readProfileDBLocked()
+	return err != nil || db.Enabled
+}
+
 // Destructive confirmations use a new, single-use PIN permit. Remembered
 // grants and open-menu leases never satisfy this check.
 func checkFreshPIN(w http.ResponseWriter, r *http.Request, actions []string) bool {
@@ -107,7 +116,7 @@ func performGameOver(w http.ResponseWriter, r *http.Request) {
 	if !checkAccess(w, r, resetAccessActions()) {
 		return
 	}
-	if _, configured, _ := currentAccessPolicy(); configured && !hasWipeLease(r) && !checkFreshPIN(w, r, resetAccessActions()) {
+	if wipeRequiresPIN() && !hasWipeLease(r) && !checkFreshPIN(w, r, resetAccessActions()) {
 		return
 	}
 	var confirmation struct {

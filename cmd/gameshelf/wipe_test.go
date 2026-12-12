@@ -17,9 +17,25 @@ func wipeWithPIN(t *testing.T, cookie *http.Cookie, body any) *httptest.Response
 	return profileTestCall(t, http.HandlerFunc(handleResetServerSettings), "POST", "/api/server-settings/reset", body, []*http.Cookie{cookie}, map[string]string{"X-GameShelf-PIN": token})
 }
 
+func TestDisabledProfilesWipeWithRetainedPIN(t *testing.T) {
+	setupFreshServer(t)
+	familyCreate(t, map[string]accessRule{"theme": {Mode: "pin"}})
+	entry := familyCall(t, handleAccessEnter, "POST", "/api/access/enter", map[string]string{"action": "wipe"}, nil)
+	if entry.Code != 204 {
+		t.Fatalf("expected no PIN and no lease: %d %s", entry.Code, entry.Body.String())
+	}
+	for _, ack := range []bool{false, true} {
+		w := familyCall(t, handleResetServerSettings, "POST", "/api/server-settings/reset", map[string]any{"confirm": "Game Over", "acknowledgeBackup": ack}, nil)
+		if !ack && w.Code != 400 || ack && w.Code != 200 {
+			t.Fatalf("ack=%t: %d %s", ack, w.Code, w.Body.String())
+		}
+	}
+}
+
 func TestGameOverRequiresFreshPINAndBothConfirmations(t *testing.T) {
 	setupFreshServer(t)
 	cookie := familyCreate(t, nil)
+	enableProfilesForTest(t)
 	familyUnlock(t, "7392", resetAccessActions(), cookie)
 	body := map[string]any{"confirm": "Game Over", "acknowledgeBackup": true}
 	if r := familyCall(t, handleResetServerSettings, "POST", "/api/server-settings/reset", body, cookie); r.Code != 423 {

@@ -56,6 +56,18 @@ func profileBackupAEAD(pass string, salt []byte) (cipher.AEAD, error) {
 	}
 	return cipher.NewGCM(block)
 }
+func profileBackupNeedsKey(db *profileDatabase) bool {
+	if db.Enabled {
+		return true
+	}
+	for _, p := range db.Profiles {
+		if profileRequiresPIN(p) || p.Hash != "" || p.Salt != "" {
+			return true
+		}
+	}
+	return false
+}
+
 func encodeProfilesBackup(header string) ([]byte, error) {
 	pass, err := profileBackupKey(header)
 	if err != nil {
@@ -70,6 +82,11 @@ func encodeProfilesBackup(header string) ([]byte, error) {
 		profileMu.Unlock()
 		return nil, err
 	}
+	// Check the exact snapshot being exported, including hidden and inactive profiles.
+	if pass == "" && profileBackupNeedsKey(db) {
+		profileMu.Unlock()
+		return nil, errors.New("Enter a Backup Passphrase to encrypt Family Profiles and PIN verifiers")
+	}
 	copy := cloneProfileDB(db)
 	copy.GuardianNames = map[string]string{}
 	for _, g := range publicGuardians() {
@@ -78,17 +95,13 @@ func encodeProfilesBackup(header string) ([]byte, error) {
 	if len(copy.GuardianNames) == 0 {
 		copy.GuardianNames = db.GuardianNames
 	}
-	data, err := json.Marshal(copy)
 	profileMu.Unlock()
+	if pass == "" {
+		return json.Marshal(protectedProfiles{Version: 2, Plain: copy})
+	}
+	data, err := json.Marshal(copy)
 	if err != nil {
 		return nil, err
-	}
-	if pass == "" {
-		var plain profileDatabase
-		if json.Unmarshal(data, &plain) != nil {
-			return nil, errors.New("Invalid profile data")
-		}
-		return json.Marshal(protectedProfiles{Version: 2, Plain: &plain})
 	}
 	salt := make([]byte, 16)
 	if _, err = rand.Read(salt); err != nil {

@@ -81,7 +81,7 @@ const assert=require('node:assert/strict'),{spawn}=require('node:child_process')
   assert.equal(await evaluate(`fetch('/api/access',{method:'PUT',headers:{'Content-Type':'application/json'},body:JSON.stringify({policy:{rules:{}}})}).then(r=>r.ok)`),true);
 
   // Exercise the optional-passphrase fix with a real profile archive, not a mocked response.
-  assert.equal(await evaluate(`fetch('/api/profiles',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({operation:'profile',profile:{nickname:'Disposable Backup Profile',roles:['child'],allLibraries:true,allGames:true,pinRequired:true},pin:'2468',confirmPIN:'2468'})}).then(r=>r.ok)`),true);
+  assert.equal(await evaluate(`fetch('/api/profiles',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({operation:'profile',profile:{nickname:'Disposable Backup Profile',roles:['child'],allLibraries:true,allGames:true,pinRequired:false}})}).then(r=>r.ok)`),true);
   await evaluate(`document.querySelector('#open-library-restore').click()`);
   await waitFor("document.querySelector('#restore-dialog').open");
   await evaluate(`(async()=>{const response=await fetch('/api/library-backup?select=1&profiles=1&unprotected=1');if(!response.ok)throw Error(await response.text());const files=new DataTransfer();files.items.add(new File([await response.blob()],'profiles.zip',{type:'application/zip'}));const input=document.querySelector('#restore-file');input.files=files.files;input.dispatchEvent(new Event('change'));})()`);

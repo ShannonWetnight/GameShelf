@@ -224,12 +224,140 @@ func TestConfigurationRejectsCrossSiteBrowserRequests(t *testing.T) {
 	}
 }
 
+func revertRequest(method, revision string, cookie *http.Cookie) *httptest.ResponseRecorder {
+	r := httptest.NewRequest(method, "/api/server-settings/revert", nil)
+	if cookie != nil {
+		r.AddCookie(cookie)
+	}
+	r.Header.Set("If-Match", revision)
+	w := httptest.NewRecorder()
+	setupGate(accessGate(http.HandlerFunc(handleRevertSettings))).ServeHTTP(w, r)
+	return w
+}
+
+func TestRevertOnboardingDefaults(t *testing.T) {
+	root, data := setupFreshServer(t)
+	t.Setenv("GAMESHELF_ROOT", root)
+	value := serverSettings{RootDir: root, DataDir: data, RefreshInterval: "24h", Preferences: map[string]string{"theme": "light"}}
+	request := func(method, revision string) *httptest.ResponseRecorder {
+		return revertRequest(method, revision, nil)
+	}
+	if w := familyCall(t, handleSetup, "POST", "/api/setup?draft=1", value, nil); w.Code != 200 || len(configuredSettings.onboarding) != 0 {
+		t.Fatalf("draft captured defaults: %d %s", w.Code, w.Body.String())
+	}
+	value.RefreshInterval = "48h"
+	if w := familyCall(t, handleSetup, "POST", "/api/setup", value, nil); w.Code != 200 {
+		t.Fatal(w.Body.String())
+	}
+	preview := request("GET", "")
+	if preview.Code != 200 || !strings.Contains(preview.Body.String(), "48h") || strings.Contains(preview.Body.String(), "rootDir") {
+		t.Fatalf("preview: %d %s", preview.Code, preview.Body.String())
+	}
+	value = configuredSettings
+	value.Preferences = map[string]string{"theme": "dark"}
+	value.Health = &healthOptions{false, 600}
+	value.LogOptions = defaultLogOptions()
+	value.LogOptions.Downloads = false
+	value.RefreshInterval = "0"
+	value.Verbose = true
+	value.RootDirs = []string{root}
+	if w := familyCall(t, handleServerSettings, "PUT", "/api/server-settings", value, nil); w.Code != 200 || strings.Contains(w.Body.String(), "onboardingDefaults") {
+		t.Fatal(w.Body.String())
+	}
+	// Install an already sealed synthetic source without connecting to a share.
+	value = configuredSettings
+	value.Sources = []networkSource{{ID: newSourceID(), Protocol: "smb", URL: "smb://nas/games", Username: "reader", PasswordCipher: "sealed-fixture"}}
+	if err := persistServerSettings(value); err != nil {
+		t.Fatal(err)
+	}
+	if w := familyCall(t, handleServerSettings, "PUT", "/api/server-settings", map[string]any{"onboardingDefaults": nil}, nil); w.Code != 400 {
+		t.Fatal("client was allowed to supply a baseline")
+	}
+	initializeServerSettings()
+	if w := request("POST", preview.Header().Get("ETag")); w.Code != 412 || configuredSettings.RefreshInterval != "0" {
+		t.Fatalf("stale confirmation: %d %s", w.Code, w.Body.String())
+	}
+	preview = request("GET", "")
+	if strings.Contains(preview.Body.String(), "sealed-fixture") || strings.Contains(preview.Body.String(), "smb://") {
+		t.Fatal("preview included network configuration")
+	}
+	if w := request("POST", preview.Header().Get("ETag")); w.Code != 204 {
+		t.Fatalf("revert: %d %s", w.Code, w.Body.String())
+	}
+	got := initializeServerSettings()
+	if got.RefreshInterval != "48h" || got.Preferences["theme"] != "light" || !got.Health.Enabled || !got.LogOptions.Downloads || got.Verbose ||
+		!reflect.DeepEqual(got.Sources, value.Sources) || !reflect.DeepEqual(got.RootDirs, value.RootDirs) || got.DataDir != data || !got.SetupCompleted || got.SetupStatus != "complete" {
+		t.Fatal("revert did not persist the original settings and retain current library configuration")
+	}
+	if w := request("GET", ""); w.Body.String() != preview.Body.String() {
+		t.Fatal("baseline changed after revert")
+	}
+	familyCreate(t, map[string]accessRule{"logging": {Mode: "disable"}})
+	if w := request("POST", preview.Header().Get("ETag")); w.Code != 403 {
+		t.Fatalf("disabled logging was bypassed: %d", w.Code)
+	}
+}
+
+func TestRevertRequiresGuardianAndPreservesPrivateState(t *testing.T) {
+	_, data := setupFreshServer(t)
+	value := serverSettings{DataDir: data, SetupCompleted: true, SetupStatus: "complete", RefreshInterval: "24h"}
+	value.captureOnboarding()
+	value.RefreshInterval = "0"
+	if err := saveServerSettings(value); err != nil {
+		t.Fatal(err)
+	}
+	initializeServerSettings()
+	cookie := familyCreate(t, map[string]accessRule{"wipe": {Mode: "disable"}})
+	if w := revertRequest("GET", "", nil); w.Code != 423 {
+		t.Fatalf("unprotected preview: %d", w.Code)
+	}
+	if w := familyUnlock(t, "7392", []string{"admin"}, cookie); w.Code != 200 {
+		t.Fatal(w.Code)
+	}
+	preview := revertRequest("GET", "", cookie)
+	revision := preview.Header().Get("ETag")
+	if preview.Code != 200 || revision == "" {
+		t.Fatalf("authorized preview: %d", preview.Code)
+	}
+	if w := revertRequest("POST", revision, nil); w.Code != 423 || configuredSettings.RefreshInterval != "0" {
+		t.Fatalf("unguarded revert: %d", w.Code)
+	}
+	private, err := os.ReadFile(pinPath())
+	if err != nil {
+		t.Fatal(err)
+	}
+	if w := revertRequest("POST", revision, cookie); w.Code != 204 || configuredSettings.RefreshInterval != "24h" {
+		t.Fatalf("authorized revert: %d %s", w.Code, w.Body.String())
+	}
+	if got, err := os.ReadFile(pinPath()); err != nil || !bytes.Equal(got, private) || configuredSettings.Access.Rules["wipe"].Mode != "disable" {
+		t.Fatal("revert changed Guardian credentials or access policy")
+	}
+}
+
+func TestRevertWithoutOnboardingDefaults(t *testing.T) {
+	_, data := setupFreshServer(t)
+	value := serverSettings{DataDir: data, SetupCompleted: true, SetupStatus: "complete", RefreshInterval: "72h"}
+	if err := saveServerSettings(value); err != nil {
+		t.Fatal(err)
+	}
+	initializeServerSettings()
+	for _, method := range []string{"GET", "POST"} {
+		w := familyCall(t, handleRevertSettings, method, "/api/server-settings/revert", nil, nil)
+		if w.Code != 409 || configuredSettings.RefreshInterval != "72h" {
+			t.Fatalf("legacy install: %d %s", w.Code, w.Body.String())
+		}
+	}
+}
+
 func TestDeferredSetupPersistsAndCanBeConfiguredLater(t *testing.T) {
 	root, _ := setupFreshServer(t)
 	response := httptest.NewRecorder()
 	handleSetup(response, httptest.NewRequest("POST", "/api/setup?skip=1", nil))
 	if response.Code != 200 || setupRequired.Load() || !configuredSettings.SetupCompleted || hasLibrary(configuredSettings) {
 		t.Fatalf("skip: %d %s", response.Code, response.Body.String())
+	}
+	if len(configuredSettings.onboarding) != 0 {
+		t.Fatal("skipping setup must not capture a baseline")
 	}
 	value := initializeServerSettings()
 	if setupRequired.Load() || !value.SetupCompleted {
@@ -295,6 +423,10 @@ func TestFirstSetupImportsBackupWithoutCredentialsOrRestart(t *testing.T) {
 	}
 	if configuredSettings.Preferences["theme"] != "neon" || len(gamesMap) != 1 {
 		t.Fatal("settings or library were not activated")
+	}
+	var defaults onboardingDefaults
+	if json.Unmarshal(configuredSettings.onboarding, &defaults) != nil || defaults.Preferences["theme"] != "neon" {
+		t.Fatal("first-time restore did not capture the installed settings")
 	}
 }
 func TestBackupPreferenceWhitelist(t *testing.T) {

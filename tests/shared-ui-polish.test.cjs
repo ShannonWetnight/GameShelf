@@ -2,6 +2,53 @@ const {test}=require('node:test');
 const assert=require('node:assert/strict');
 const {fullUI}=require('./browser-fixture.cjs');
 
+test('dialog X targets, inline exceptions and text roles stay consistent in every palette',()=>{
+ for(const width of [320,390,1280]){
+  const r=fullUI(`
+   const buttons=[...document.querySelectorAll('dialog button')].filter(b=>b.textContent.trim()==='×');
+   result.count=buttons.length;result.errors=[];
+   for(const b of buttons){b.hidden=false;b.closest('dialog').open=true;}
+   const themes=Array.from($('theme-select').options,o=>o.value).filter(t=>!['system','random'].includes(t));
+   result.themes=themes.length;
+   const sizes={'#restore-title, #tour-title, #cover-editor-title':20,'body':16,'.gs-card-title':15,
+    '#restore-cancel, #restore-browse, #network-protocol, .gs-settings-dialog legend':14,
+    '#restore-intro, .gs-card-meta':13,'.gs-passphrase-requirements':12};
+   for(const theme of themes){
+    document.documentElement.dataset.theme=theme;
+    await new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve)));
+    for(const [selector,size] of Object.entries(sizes)){
+     const nodes=document.querySelectorAll(selector);
+     if(!nodes.length)result.errors.push({theme,selector});
+     for(const node of nodes){
+      const actual=parseFloat(getComputedStyle(node).fontSize);
+      if(actual!==size)result.errors.push({theme,node:node.id||node.className,actual,size});
+     }
+    }
+    for(const mode of ['basic','advanced']){
+     $('settings-dialog').dataset.settingsLevel=mode;
+     const tabs=$('settings-basic').parentElement.getBoundingClientRect(),close=$('settings-close').getBoundingClientRect();
+     if(tabs.width!==142||tabs.height!==30||tabs.right>close.left||Math.abs(tabs.top+15-close.top-close.height/2)>1)
+      result.errors.push({theme,mode,tabs,close});
+    }
+    for(const b of buttons){
+     const panel=b.closest('.gs-tour-tooltip,dialog'),box=panel.getBoundingClientRect(),rect=b.getBoundingClientRect();
+     const top=rect.top-box.top,right=box.right-rect.right;
+     const group=b.id==='settings-close'||b.id==='logs-close';
+     const heading=b.closest('.gs-settings-header,.gs-tour-tooltip-head').querySelector('h2, #tour-count');
+     const neighbor=b.previousElementSibling?.getBoundingClientRect();
+     const target=innerWidth<600?44:36;
+     if(!b.getAttribute('aria-label')||rect.width<target||rect.height<target||
+        (group ? getComputedStyle(b).position==='absolute'||!neighbor||neighbor.right>rect.left||Math.abs(neighbor.top+neighbor.height/2-rect.top-rect.height/2)>1 :
+         Math.abs(top-11)>0.6||Math.abs(right-11)>0.6||heading?.getBoundingClientRect().right>rect.left))
+       result.errors.push({theme,id:b.id,top,right,size:rect.width});
+    }
+   }
+  `,{width,live:true});
+  assert.ok(r.count>=54&&r.themes>=14);
+  assert.deepEqual(r.errors,[],JSON.stringify({width,errors:r.errors.slice(0,7)}));
+ }
+});
+
 test('keyboard dropdown choices restore focus to the originating control',()=>{
  const r=fullUI(`
   $('setup-add-network').click();const select=$('network-protocol');result.choices=[];
