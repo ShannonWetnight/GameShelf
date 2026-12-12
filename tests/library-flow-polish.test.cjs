@@ -46,6 +46,7 @@ test('closing details after a saved cover focuses the replacement card',()=>{
 for(const width of [320,390])test(`library file targets and cover upload focus work in every palette at ${width}px`,()=>{
  const r=fullUI(`
   document.querySelector('.gs-card-info').click();$('edit-game-cover').click();await pause();
+  $('cover-source-trigger').click();await pause();
   $('cover-editor-file').focus();result.focus=getComputedStyle(document.querySelector('.gs-cover-preview-upload')).outlineStyle;
   result.editorOverflow=$('cover-editor-dialog').scrollWidth>$('cover-editor-dialog').clientWidth+1;
   $('cover-editor-cancel').click();await pause();$('game-details-download-summary').click();await pause();
@@ -346,7 +347,7 @@ test('pointer dismissal releases card highlights while keyboard dismissal restor
  assert.deepEqual(r,{open:true,pointer:false,keyboard:true,preview:true,listPointer:false});
 });
 
-for(const width of [320,390,768,1280])test(`cover tools stay clear of artwork at ${width}px across palettes`,()=>{
+for(const width of [320,390,768,1280])test(`cover editor centers preview and keeps tools clear across palettes at ${width}px`,()=>{
  const r=fullUI(`
   document.querySelector('.gs-card-info').click();await pause();
   const rect=el=>el.getBoundingClientRect();
@@ -355,23 +356,101 @@ for(const width of [320,390,768,1280])test(`cover tools stay clear of artwork at
   $('reset-game-metadata').click();await pause();
   result.divider=getComputedStyle(document.querySelector('#reset-metadata-dialog .gs-export-actions')).borderTopWidth;
   $('reset-metadata-close').click();await pause(350);$('edit-game-cover').click();await pause();
-  const dialog=$('cover-editor-dialog'),preview=rect($('cover-editor-canvas'));
+  const dialog=$('cover-editor-dialog');
   result.palettes=[];
   for(const theme of ['classic','light','dark','retro','neon','cartridge','cosmos','ion','rose','midnight','lattice','rain','storm','autumn']){
    document.documentElement.dataset.theme=theme;
-   const controls=[...dialog.querySelectorAll('.gs-cover-preview-actions button,.gs-cover-preview-upload,.gs-cover-tool-row button')];
+   const dlg=rect(dialog),preview=rect($('cover-editor-canvas')),trigger=rect($('cover-source-trigger'));
+   const centered=Math.abs((preview.left+preview.right)/2-(dlg.left+dlg.right)/2)<=2;
+   const triggerMin=innerWidth<=600?44:36;
+   const triggerPlaced=trigger.width>=triggerMin&&trigger.height>=triggerMin&&trigger.right<=preview.right+1&&trigger.bottom<=preview.bottom+1&&trigger.left>=preview.left&&trigger.top>=preview.top;
+   const controls=[...dialog.querySelectorAll('.gs-cover-tool-row button')];
    const clear=controls.every(el=>{
     const b=rect(el);
-    return getComputedStyle(el).opacity==='1' && b.width>=44 && b.height>=44 && (b.left>=preview.right || b.top>=preview.bottom);
+    return getComputedStyle(el).opacity==='1' && b.width>=44 && b.height>=44 && b.top>=preview.bottom-1 && b.right<=dlg.right+1;
    });
-   result.palettes.push({theme,clear,count:controls.length,overflow:dialog.scrollWidth>dialog.clientWidth+1});
+   const zoom=rect($('cover-zoom')),tilt=rect($('cover-tilt'));
+   const slidersClear=zoom.top>=preview.bottom-1&&tilt.top>=zoom.bottom-1&&Math.abs(zoom.width-tilt.width)<1&&tilt.right<=dlg.right+1;
+   result.palettes.push({theme,centered,triggerPlaced,clear,slidersClear,count:controls.length,overflow:dialog.scrollWidth>dialog.clientWidth+1});
   }
   $('cover-zoom').value='1.5';$('cover-zoom').dispatchEvent(new Event('input'));
-  $('cover-mirror').click();result.adjusted=[$('cover-zoom-value').value,$('cover-mirror').ariaPressed];
-  $('cover-editor-reset').click();result.reset=[$('cover-zoom-value').value,$('cover-mirror').ariaPressed];
+  $('cover-tilt').value='12';$('cover-tilt').dispatchEvent(new Event('input'));
+  $('cover-mirror').click();$('cover-snap').click();$('cover-rotate-left').click();
+  result.adjusted=[$('cover-zoom-value').value,$('cover-tilt-value').value,$('cover-mirror').ariaPressed,$('cover-snap').ariaPressed];
+  $('cover-editor-reset').click();
+  result.reset=[$('cover-zoom-value').value,$('cover-tilt-value').value,$('cover-mirror').ariaPressed];
  `,{width,live:true});
  if(width>700)assert.equal(r.fullHeight,true);
  assert.equal(r.divider,'0px');
- for(const item of r.palettes)assert.ok(item.clear&&item.count===6&&!item.overflow,JSON.stringify(item));
- assert.deepEqual(r.adjusted,['150%','true']);assert.deepEqual(r.reset,['100%','false']);
+ for(const item of r.palettes)assert.ok(item.centered&&item.triggerPlaced&&item.clear&&item.slidersClear&&item.count===4&&!item.overflow,JSON.stringify(item));
+ assert.deepEqual(r.adjusted,['150%','12°','true','false']);assert.deepEqual(r.reset,['100%','0°','false']);
+});
+
+for(const width of [320,1280])test(`cover source menu shows Upload and disabled folder option with tooltip when no folder cover exists at ${width}px`,()=>{
+ const r=fullUI(`
+  document.querySelector('.gs-card-info').click();$('edit-game-cover').click();await pause(80);
+  const trigger=$('cover-source-trigger'),menu=$('cover-source-menu'),folder=$('cover-editor-folder');
+  result.initialClosed=menu.hidden&&trigger.getAttribute('aria-expanded')==='false';
+  trigger.click();await pause();
+  const dlg=$('cover-editor-dialog').getBoundingClientRect(),box=menu.getBoundingClientRect();
+  result.opened=!menu.hidden&&trigger.getAttribute('aria-expanded')==='true';
+  result.items=[...menu.querySelectorAll('.gs-cover-source-item')].map(el=>el.textContent.trim());
+  result.menuInside=box.left>=dlg.left-1&&box.right<=dlg.right+1&&box.top>=dlg.top-1&&box.bottom<=dlg.bottom+1;
+  result.overflow=$('cover-editor-dialog').scrollWidth>$('cover-editor-dialog').clientWidth+1;
+  result.folderAriaDisabled=folder.getAttribute('aria-disabled');
+  result.folderUnavailable=folder.dataset.unavailable;
+  result.folderOpacity=parseFloat(getComputedStyle(folder).opacity);
+  result.folderTooltip=folder.dataset.tooltip||'';
+  const describedBy=(folder.getAttribute('aria-describedby')||'').split(/\\s+/).filter(Boolean).map(id=>$(id)?.textContent||'').join(' ');
+  result.describedBy=describedBy;
+  folder.dispatchEvent(new PointerEvent('pointerover',{bubbles:true}));await pause(220);
+  result.hoverBubble=$('app-tooltip').hidden?'':$('app-tooltip').textContent;
+  folder.click();await pause();
+  result.folderDialogOpened=$('cover-folder-dialog').open;
+  menu.dispatchEvent(new KeyboardEvent('keydown',{key:'Escape',bubbles:true,cancelable:true}));await pause();
+  result.escapeClosedMenu=menu.hidden&&$('cover-editor-dialog').open&&document.activeElement===trigger;
+ `,{width,live:true});
+ assert.equal(r.initialClosed,true);
+ assert.equal(r.opened,true);
+ assert.deepEqual(r.items,['Upload cover image','From game folder']);
+ assert.equal(r.menuInside,true,JSON.stringify(r));
+ assert.equal(r.overflow,false);
+ assert.equal(r.folderAriaDisabled,'true');
+ assert.equal(r.folderUnavailable,'true');
+ assert.ok(r.folderOpacity<0.7,String(r.folderOpacity));
+ assert.match(r.folderTooltip,/No cover image found in this game folder/i);
+ assert.match(r.describedBy,/No cover image found in this game folder/i);
+ assert.match(r.hoverBubble,/No cover image found in this game folder/i);
+ assert.equal(r.folderDialogOpened,false);
+ assert.equal(r.escapeClosedMenu,true);
+});
+
+test('cover source menu enables From game folder when folder covers are detected and supports wheel zoom',()=>{
+ const r=fullUI(`
+  window.mockGameFiles={game:{files:[{path:'cover.png',sizeBytes:1024},{path:'extras/poster.webp',sizeBytes:2048},{path:'readme.txt',sizeBytes:64}],truncated:false}};
+  document.querySelector('.gs-card-info').click();$('edit-game-cover').click();await pause(80);
+  $('cover-source-trigger').click();await pause();
+  const folder=$('cover-editor-folder');
+  result.enabled=folder.getAttribute('aria-disabled')==='false'&&folder.dataset.unavailable==='false'&&parseFloat(getComputedStyle(folder).opacity)===1&&!folder.dataset.tooltip;
+  folder.click();await pause();
+  result.menuClosed=$('cover-source-menu').hidden;
+  result.folderDialogOpen=$('cover-folder-dialog').open;
+  result.listed=[...document.querySelectorAll('#cover-folder-list input')].map(el=>el.value);
+  $('cover-folder-close').click();await pause();
+  const art=document.createElement('canvas');art.width=600;art.height=900;
+  editorImage=new Image();const loaded=new Promise(resolve=>editorImage.onload=resolve);editorImage.src=art.toDataURL();await loaded;
+  drawCoverEditor();
+  result.triggerUpdated=$('cover-source-trigger').getAttribute('aria-label');
+  $('cover-editor-canvas').dispatchEvent(new WheelEvent('wheel',{deltaY:-100,bubbles:true,cancelable:true}));
+  result.wheelZoom=$('cover-zoom-value').value;
+  $('game-cover-stretch').click();await pause();
+  result.stretch=$('game-cover-stretch').getAttribute('aria-pressed');
+ `,{live:true});
+ assert.equal(r.enabled,true);
+ assert.equal(r.menuClosed,true);
+ assert.equal(r.folderDialogOpen,true);
+ assert.deepEqual(r.listed,['cover.png','extras/poster.webp']);
+ assert.equal(r.triggerUpdated,'Change cover image');
+ assert.equal(r.wheelZoom,'110%');
+ assert.equal(r.stretch,'true');
 });

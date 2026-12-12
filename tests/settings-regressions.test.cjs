@@ -81,14 +81,20 @@ test('cancelling required Guardian walkthrough leaves family profiles disabled',
  assert.deepEqual(r,{wizardOpen:true,enabled:false,checked:false,disabled:true});
 });
 
-test('family toggle restores saved state after denied configuration and cancellation of Guardian approval',()=>{
+test('family toggle confirms export/restore/wipe warning and restores saved state after cancellation or denied configuration',()=>{
  const r=fullUI(`
   accessState.grants.admin=new Date(Date.now()+60000).toISOString();await GameShelfAccess.refresh();GameShelfAccess.enter=async()=>true;GameShelfAccess.fresh=async()=>false;await GameShelfAccess.openFamily();
-  $('profiles-enabled').click();await waitForUI(()=>!$('profiles-enabled').disabled,'restored after cancelled approval');result.cancelled=profileState.enabled&&$('profiles-enabled').checked&&!$('profiles-enabled').disabled;
+  $('profiles-enabled').click();await waitForUI(()=>$('profiles-disable-dialog').open,'disable profiles confirmation');
+  result.warning=$('profiles-disable-dialog').textContent;
+  $('profiles-disable-cancel').click();await waitForUI(()=>!$('profiles-disable-dialog').open&&!$('profiles-enabled').disabled,'restored after cancelled confirmation');
+  result.cancelledConfirm=profileState.enabled&&$('profiles-enabled').checked&&!$('profiles-enabled').disabled;
+  $('profiles-enabled').click();await waitForUI(()=>$('profiles-disable-dialog').open,'disable confirmation before PIN');
+  $('profiles-disable-confirm').click();await waitForUI(()=>!$('profiles-enabled').disabled,'restored after cancelled approval');result.cancelled=profileState.enabled&&$('profiles-enabled').checked&&!$('profiles-enabled').disabled;
   GameShelfAccess.fresh=async()=>true;const previous=window.fetch;window.fetch=async(url,options)=>url==='/api/profiles'&&options?.method==='POST'?new Response('Configuration denied',{status:403}):previous(url,options);
-  $('profiles-enabled').click();await waitForUI(()=>!$('profiles-enabled').disabled&&$('notification-text').textContent.includes('Configuration denied'),'restored after denied configuration');result.failed=profileState.enabled&&$('profiles-enabled').checked&&!$('profiles-enabled').disabled;result.message=$('notification-text').textContent;
+  $('profiles-enabled').click();await waitForUI(()=>$('profiles-disable-dialog').open,'disable confirmation before denied save');
+  $('profiles-disable-confirm').click();await waitForUI(()=>!$('profiles-enabled').disabled&&$('notification-text').textContent.includes('Configuration denied'),'restored after denied configuration');result.failed=profileState.enabled&&$('profiles-enabled').checked&&!$('profiles-enabled').disabled;result.message=$('notification-text').textContent;
  `,{withProfiles:true,configured:true,live:true});
- assert.equal(r.cancelled,true);assert.equal(r.failed,true);assert.match(r.message,/Configuration denied/);
+ assert.match(r.warning,/export, restore, and wipe GameShelf/i);assert.equal(r.cancelledConfirm,true);assert.equal(r.cancelled,true);assert.equal(r.failed,true);assert.match(r.message,/Configuration denied/);
 });
 
 test('log checklist filters immediately, clears, and closes with Escape',()=>{
@@ -264,4 +270,82 @@ test('PIN-authenticated session opens settings:pin shell without repeat PIN, def
  assert.equal(r.childInert,true);
  assert.equal(r.childEnter,false);
  assert.equal(r.childOpen,false);
+});
+
+test('reverting settings shows a confirmation toast immediately and persists a one-shot post-reload toast',()=>{
+ const r=fullUI(`
+  const previous=window.fetch;
+  window.fetch=async(url,options)=>{
+   if(url!=='/api/server-settings/revert')return previous(url,options);
+   if(options?.method==='POST')return new Response(null,{status:204});
+   return new Response(JSON.stringify({refreshInterval:'168h',health:{enabled:true,intervalSeconds:300},verbose:false,logOptions:{system:true},preferences:{theme:'classic'}}),{headers:{ETag:'"rev1"'}});
+  };
+  $('build-info').click();await pause();
+  $('settings-advanced').click();await pause();
+  $('open-revert-settings').click();await pause();
+  $('revert-apply').click();await pause();
+  result.dialogClosed=!$('revert-settings-dialog').open;
+  result.immediateToast=$('notification-text').textContent;
+  result.immediatePopover=$('notification-banner').matches(':popover-open');
+  result.storedNotice=sessionStorage.getItem('gameshelf:revert-notice');
+  // Simulate post-reload boot consuming the one-shot sessionStorage notice.
+  $('notification-text').textContent='';
+  await GameShelfSetup.boot();
+  result.postReloadToast=$('notification-text').textContent;
+  result.postReloadPopover=$('notification-banner').matches(':popover-open');
+  result.clearedAfterBoot=sessionStorage.getItem('gameshelf:revert-notice');
+ `,{configured:false,live:true});
+ assert.equal(r.dialogClosed,true);
+ assert.match(r.immediateToast,/reverted/i);
+ assert.equal(r.immediatePopover,true);
+ assert.equal(r.storedNotice,r.immediateToast);
+ assert.equal(r.postReloadToast,r.immediateToast);
+ assert.equal(r.postReloadPopover,true);
+ assert.equal(r.clearedAfterBoot,null);
+});
+
+test('rapidly reducing the animation speed slider down to off and back never hides Settings controls',()=>{
+ const r=fullUI(`
+  $('build-info').click();await pause(40);
+  $('settings-advanced').click();await pause(320);
+  const speed=$('animation-speed');
+  const controls=[...document.querySelectorAll('#settings-dialog [data-setting-level="advanced"]')];
+  const checkAll=label=>{
+   const bad=[];
+   for(const el of controls){
+    const cs=getComputedStyle(el),rect=el.getBoundingClientRect();
+    if(cs.display==='none'||cs.visibility==='hidden'||parseFloat(cs.opacity)<0.99||rect.width<=0||rect.height<=0){
+     bad.push({label,text:(el.textContent||'').trim().slice(0,30),display:cs.display,visibility:cs.visibility,opacity:cs.opacity,w:rect.width,h:rect.height});
+    }
+   }
+   return bad;
+  };
+  result.count=controls.length;
+  result.bad=[];
+  // Rapid drag downward from 1.10 to 0.05 without hitting 0.
+  for(const v of ['1.05','0.9','0.75','0.6','0.45','0.3','0.15','0.05']){
+   speed.value=v;speed.dispatchEvent(new Event('input',{bubbles:true}));await pause(5);
+  }
+  await pause(40);
+  result.bad.push(...checkAll('down-to-0.05'));
+  // Rapid drag all the way down to 0 (Off).
+  speed.value='0';speed.dispatchEvent(new Event('input',{bubbles:true}));await pause(40);
+  result.bad.push(...checkAll('at-0'));
+  // Rapid bounce up to 0.05, back to 0, up to 0.15, and back to 0.
+  for(const v of ['0.05','0','0.15','0.05','0']){
+   speed.value=v;speed.dispatchEvent(new Event('input',{bubbles:true}));await pause(10);
+   result.bad.push(...checkAll('bounce-'+v));
+  }
+  // Drag back up to 1.10 and rapidly down to 0 again.
+  speed.value='1.1';speed.dispatchEvent(new Event('input',{bubbles:true}));await pause(30);
+  for(const v of ['0.8','0.4','0.1','0.05','0']){
+   speed.value=v;speed.dispatchEvent(new Event('input',{bubbles:true}));await pause(5);
+  }
+  await pause(40);
+  result.bad.push(...checkAll('second-drop-to-0'));
+  result.offLabel=$('animation-speed-value').textContent;
+ `,{configured:false,motion:1.1,live:true});
+ assert.ok(r.count>=12,JSON.stringify(r));
+ assert.deepEqual(r.bad,[]);
+ assert.equal(r.offLabel,'Off');
 });

@@ -188,8 +188,8 @@ test('setup centers its form and joined dropdowns keep their master outline acro
 });
 
 test('backup passphrase tools, two-row requirements, live checks, generated keys, and Show/Hide work inside the input',()=>{
- const r=fullUI(`profileState.hasProfileData=true;$('build-info').click();for(let n=0;n<30&&!$('settings-dialog').open;n++)await pause(20);$('export-library-data').click();await pause(100);const field=$('export-profile-key'),initialInput=field.getBoundingClientRect();result.tools=[...document.querySelector('.gs-passphrase-tools').children].map(n=>({id:n.id,inside:n.getBoundingClientRect().left>=initialInput.left&&n.getBoundingClientRect().right<=initialInput.right}));result.overflow=$('export-dialog').scrollHeight-$('export-dialog').clientHeight;result.items=[...$('backup-key-requirements').children].map(n=>({x:n.getBoundingClientRect().left,y:n.getBoundingClientRect().top}));result.empty=[...$('backup-key-requirements').children].every(n=>!n.classList.contains('is-met'));field.value='alllower7!';field.dispatchEvent(new Event('input'));result.upper=$('backup-key-requirements').querySelector('[data-check="upper"]').classList.contains('is-met');result.weak=profileBackupKey('export-profile-key');$('backup-key-generate').click();result.strong=Object.values(backupPassphraseChecks(field.value)).every(Boolean);result.green=[...$('backup-key-requirements').children].every(n=>n.classList.contains('is-met'));const before=$('backup-key-show').innerHTML;$('backup-key-show').click();result.shown=field.type==='text';result.icon=before!==$('backup-key-show').innerHTML;const input=field.getBoundingClientRect(),show=$('backup-key-show').getBoundingClientRect();result.inside=show.left>=input.left&&show.right<=input.right;result.label=$('export-profile-key-field').querySelector('label').textContent;result.categories=[...$('export-options').querySelectorAll('legend')].map(n=>({text:n.textContent,capitalization:getComputedStyle(n).textTransform}));`,{withProfiles:true,configured:false,live:true,height:768});
- assert.deepEqual(r.tools.map(n=>n.id),['backup-key-generate','backup-key-copy','backup-key-show']);assert.ok(r.tools.every(n=>n.inside));assert.equal(r.overflow,0);assert.equal(r.items[0].y,r.items[1].y);assert.equal(r.items[0].y,r.items[2].y);assert.equal(r.items[3].y,r.items[4].y);assert.ok(r.items[3].y>r.items[0].y);assert.equal(r.items[0].x,r.items[3].x);assert.equal(r.empty,true);assert.equal(r.upper,false);assert.equal(r.weak,null);assert.equal(r.strong,true);assert.equal(r.green,true);assert.equal(r.shown,true);assert.equal(r.icon,true);assert.equal(r.inside,true);assert.equal(r.label,'Backup Passphrase');assert.deepEqual(r.categories.map(n=>n.text),['GameShelf data','Cover image archive']);assert.ok(r.categories.every(n=>n.capitalization==='capitalize'));
+ const r=fullUI(`profileState.hasProfileData=true;$('build-info').click();for(let n=0;n<30&&!$('settings-dialog').open;n++)await pause(20);$('export-library-data').click();await pause(100);const field=$('export-profile-key'),initialInput=field.getBoundingClientRect();result.tools=[...document.querySelector('.gs-passphrase-tools').children].map(n=>({id:n.id,inside:n.getBoundingClientRect().left>=initialInput.left&&n.getBoundingClientRect().right<=initialInput.right}));result.overflow=$('export-dialog').scrollHeight-$('export-dialog').clientHeight;result.items=[...$('backup-key-requirements').children].map(n=>{const b=n.getBoundingClientRect();return {x:b.left,right:b.right,y:b.top};});result.empty=[...$('backup-key-requirements').children].every(n=>!n.classList.contains('is-met'));field.value='alllower7!';field.dispatchEvent(new Event('input'));result.upper=$('backup-key-requirements').querySelector('[data-check="upper"]').classList.contains('is-met');result.weak=profileBackupKey('export-profile-key');$('backup-key-generate').click();result.strong=Object.values(backupPassphraseChecks(field.value)).every(Boolean);result.green=[...$('backup-key-requirements').children].every(n=>n.classList.contains('is-met'));const before=$('backup-key-show').innerHTML;$('backup-key-show').click();result.shown=field.type==='text';result.icon=before!==$('backup-key-show').innerHTML;const input=field.getBoundingClientRect(),show=$('backup-key-show').getBoundingClientRect();result.inside=show.left>=input.left&&show.right<=input.right;result.label=$('export-profile-key-field').querySelector('label').textContent;result.categories=[...$('export-options').querySelectorAll('legend')].map(n=>({text:n.textContent,capitalization:getComputedStyle(n).textTransform}));`,{withProfiles:true,configured:false,live:true,height:768});
+ assert.deepEqual(r.tools.map(n=>n.id),['backup-key-generate','backup-key-copy','backup-key-show']);assert.ok(r.tools.every(n=>n.inside));assert.equal(r.overflow,0);assert.equal(r.items[0].y,r.items[1].y);assert.equal(r.items[0].y,r.items[2].y);assert.equal(r.items[3].y,r.items[4].y);assert.ok(r.items[3].y>r.items[0].y);assert.ok(Math.abs(((r.items[0].x+r.items[2].right)/2)-((r.items[3].x+r.items[4].right)/2))<4);assert.equal(r.empty,true);assert.equal(r.upper,false);assert.equal(r.weak,null);assert.equal(r.strong,true);assert.equal(r.green,true);assert.equal(r.shown,true);assert.equal(r.icon,true);assert.equal(r.inside,true);assert.equal(r.label,'Backup Passphrase');assert.deepEqual(r.categories.map(n=>n.text),['GameShelf data','Cover image archive']);assert.ok(r.categories.every(n=>n.capitalization==='capitalize'));
 });
 
 test('first Guardian creation explains the profile flow and offers a second Guardian without another approval',()=>{
@@ -597,7 +597,7 @@ test('active avatar opens profile dropdown with preferences, switch, sign-out, k
   result.guardianMenuItems=[...$('profile-menu').querySelectorAll('[role="menuitem"]')].filter(n=>!n.hidden).map(n=>n.id);
  `,{withProfiles:true,configured:false,live:true});
  assert.equal(r.menuOpen,true);assert.equal(r.menuTooltipSuppressed,true);assert.deepEqual(r.menuItems,['profile-menu-preferences','profile-menu-switch','profile-menu-logout']);assert.equal(r.arrowMoved,true);assert.equal(r.escapeClosed,true);assert.equal(r.tabRestoredOrigin,true);assert.equal(r.menuSwitchOpened,true);
- assert.equal(r.open,true);assert.equal(r.title,'Personal Preferences');assert.equal(r.collapsed,true);assert.equal(r.cleared,true);assert.equal(r.pinVisible,true);assert.equal(r.noAdminControls,true);assert.equal(r.initialName,'Jamie');assert.equal(r.initialTheme,'classic');
+ assert.equal(r.open,true);assert.equal(r.title,'My Profile');assert.equal(r.collapsed,true);assert.equal(r.cleared,true);assert.equal(r.pinVisible,true);assert.equal(r.noAdminControls,true);assert.equal(r.initialName,'Jamie');assert.equal(r.initialTheme,'classic');
  assert.equal(r.previewTheme,'rose');assert.equal(r.emptyNameKeptOpen,true);assert.equal(r.wrongPINKeepsDraft,true);assert.equal(r.afterCancelClosed,true);assert.equal(r.restoredTheme,'classic');assert.equal(r.pinsCleared,true);
  assert.equal(r.busyPreventedDup,true);assert.equal(r.savedClosed,true);assert.equal(r.savedTheme,'cosmos');assert.equal(r.savedStorage,'cosmos');assert.equal(r.savedTooltip,'Profile · Jamie Saved');
  assert.equal(r.lateResponseIgnored,true);assert.equal(r.switchedToPicker,true);assert.equal(r.focusReturned,true);assert.equal(r.unprotectedPinHidden,true);
@@ -1046,22 +1046,29 @@ test('Roles Manager cards keep Edit/Remove hit-testable without clipping across 
  }
 });
 
-test('profile picker uses available viewport height and shows a scroll cue when more profiles remain',()=>{
+test('profile picker uses available viewport height, omits More profiles notice, and keeps scrolling tiles non-overlapping',()=>{
  for(const [width,height] of [[320,844],[390,844]]){
   const r=fullUI(`
    profileState.enabled=true;
-   profileState.profiles=Array.from({length:6},(_,i)=>({id:'p'+i,nickname:'Player '+(i+1),roles:[i===0?'administrator':'child'],usesGuardianPIN:i===0,guardianID:i===0?'guardian-1':''}));
+   profileState.profiles=Array.from({length:10},(_,i)=>({id:'p'+i,nickname:'Player '+(i+1),roles:[i===0?'administrator':'child'],usesGuardianPIN:i===0,guardianID:i===0?'guardian-1':''}));
    await GameShelfProfiles.initialize();await pause(120);
-   const list=$('profile-picker-list'),tile=list.querySelector('.gs-profile-tile'),more=$('profile-picker-more');
-   const lr=list.getBoundingClientRect(),tr=tile.getBoundingClientRect();
-   result.listH=lr.height;result.tileH=tr.height;result.scrollH=list.scrollHeight;
-   result.cueInitial=list.classList.contains('has-more-below')&&!more.hidden;
+   const list=$('profile-picker-list'),tiles=[...list.querySelectorAll('.gs-profile-tile')].map(t=>t.getBoundingClientRect()),tile=tiles[0];
+   const cols=getComputedStyle(list).gridTemplateColumns.split(' ').length;
+   let overlap=false;
+   for(let i=cols;i<tiles.length;i++){if(tiles[i].top<tiles[i-cols].bottom-1)overlap=true;}
+   const lr=list.getBoundingClientRect();
+   result.listH=lr.height;result.tileH=tile.height;result.scrollH=list.scrollHeight;
+   result.noMoreNotice=!$('profile-picker-more');
+   result.overlap=overlap;
+   result.cueInitial=list.classList.contains('has-more-below');
    list.scrollTop=list.scrollHeight;list.dispatchEvent(new Event('scroll'));await pause(20);
-   result.cueBottom=!list.classList.contains('has-more-below')&&more.hidden;
+   result.cueBottom=!list.classList.contains('has-more-below');
    result.dialogInside=$('profile-picker').getBoundingClientRect().bottom<=innerHeight+1;
   `,{withProfiles:true,configured:false,profileNeeded:true,width,height,live:true});
   assert.ok(r.listH>r.tileH*1.8,JSON.stringify({width,r}));
   assert.ok(r.scrollH>r.listH+10,JSON.stringify({width,r}));
+  assert.equal(r.noMoreNotice,true,JSON.stringify({width,r}));
+  assert.equal(r.overlap,false,JSON.stringify({width,r}));
   assert.equal(r.cueInitial,true,JSON.stringify({width,r}));
   assert.equal(r.cueBottom,true,JSON.stringify({width,r}));
   assert.equal(r.dialogInside,true,JSON.stringify({width,r}));
@@ -1311,5 +1318,145 @@ test('completed profile and role saves cannot close newer drafts after a delayed
    result.open=dialog.open;result.name=input.value;result.staleToast=/saved\. Active profile sessions/.test($('notification-text').textContent);
   `,{withProfiles:true,configured:false,live:true});
   assert.equal(r.open,true,JSON.stringify({kind,r}));assert.equal(r.name,'New unsaved draft');assert.equal(r.staleToast,false);
+ }
+});
+
+test('profile UI polish regressions: unclipped role glow, centered steppers, slender silhouette, wizard edge alignment, backdrop guard, no static role text, transparent tile actions, 6-wide picker, and My Profile rename',()=>{
+ for(const [width,height] of [[390,844],[1280,900]]){
+  const r=fullUI(`
+   profileState.enabled=true;
+   profileState.profiles=Array.from({length:12},(_,i)=>({id:'p'+i,nickname:'Player '+(i+1),avatar:i===0?'':'builtin:star-pilot',roles:[i===0?'administrator':i%2?'adult':'child'],usesGuardianPIN:i===0,guardianID:i===0?'guardian-1':'',pinRequired:false,preferences:{theme:'classic'}}));
+   await GameShelfProfiles.open();
+   await waitForUI(()=>$('profiles-dialog').open,'Profile Manager');
+   // #184 transparent Profile Manager tile action buttons inside corner pill
+   const mgrActions=[...$('profiles-list').querySelector('.gs-profile-row-actions').querySelectorAll('button')];
+   result.actionTransparent=mgrActions.every(b=>getComputedStyle(b).backgroundColor==='rgba(0, 0, 0, 0)'&&parseFloat(getComputedStyle(b).borderTopWidth)===0);
+   // #182 slender default silhouette SVG
+   const placeholderSvg=$('profiles-list').querySelector('.gs-profile-placeholder svg');
+   const headR=Number(placeholderSvg.querySelector('circle').getAttribute('r'));
+   const headCy=Number(placeholderSvg.querySelector('circle').getAttribute('cy'));
+   const bodyBox=placeholderSvg.querySelector('path').getBBox();
+   result.silhouette={headR,bodyWidth:Math.round(bodyBox.width),neckGap:Number((bodyBox.y-(headCy+headR)).toFixed(1))};
+
+   // Open Add Profile wizard
+   $('profile-add').click();
+   await waitForUI(()=>$('profile-wizard-dialog').open,'Add Profile wizard');
+   const dlg=$('profile-wizard-dialog');
+   // #181 centered stepper circles with full opacity
+   result.steppers=[...$('profile-wizard-steps').querySelectorAll('.gs-wizard-step-btn>span')].map(s=>{
+    const cs=getComputedStyle(s),b=s.getBoundingClientRect(),range=document.createRange();
+    range.selectNodeContents(s.firstChild);const tb=range.getBoundingClientRect();
+    return {text:s.textContent,opacity:Number(cs.opacity),dx:Math.abs((tb.left+tb.right)/2-(b.left+b.right)/2),dy:Math.abs((tb.top+tb.bottom)/2-(b.top+b.bottom)/2)};
+   });
+   // #194 backdrop click does NOT close Add Profile wizard
+   const dr=dlg.getBoundingClientRect();
+   dlg.dispatchEvent(new PointerEvent('pointerdown',{bubbles:true,clientX:Math.max(1,dr.left-20),clientY:Math.max(1,dr.top-20)}));
+   dlg.dispatchEvent(new MouseEvent('click',{bubbles:true,clientX:Math.max(1,dr.left-20),clientY:Math.max(1,dr.top-20)}));
+   await pause(50);
+   result.backdropIgnored=dlg.open;
+
+   // #183 Step 1 alignment
+   const cancel1=$('wizard-cancel').getBoundingClientRect(),next1=$('wizard-next').getBoundingClientRect();
+   const photo1=$('wizard-photo').getBoundingClientRect(),nick1=$('wizard-nickname').getBoundingClientRect();
+   result.step1Aligned=Math.abs(Math.min(photo1.left,nick1.left)-cancel1.left)<=1.5&&Math.abs(nick1.right-next1.right)<=1.5;
+
+   // Step 2: #180 role glow unclipped, #183 alignment, #195 no static description + tooltips/aria-describedby intact
+   $('wizard-nickname').value='Atreus';
+   $('wizard-next').click();
+   await waitForUI(()=>!$('wizard-step-1').hidden,'Step 2');
+   const roleLabels=[...$('wizard-role-choices').querySelectorAll('.gs-profile-choice')];
+   const roleBoxes=roleLabels.map(el=>el.getBoundingClientRect());
+   const cancel2=$('wizard-cancel').getBoundingClientRect(),next2=$('wizard-next').getBoundingClientRect();
+   result.step2Aligned=Math.abs(Math.min(...roleBoxes.map(b=>b.left))-cancel2.left)<=1.5&&Math.abs(Math.max(...roleBoxes.map(b=>b.right))-next2.right)<=1.5;
+   result.noStaticRoleDesc=$('wizard-role-note').hidden&&$('wizard-role-note').textContent==='';
+   result.roleTooltipsIntact=roleLabels.every(l=>!!l.dataset.tooltip&&!!l.querySelector('input')?.getAttribute('aria-describedby'));
+   const themes=[...$('theme-select').options].map(o=>o.value).filter(t=>!['system','random'].includes(t));
+   result.allThemesRoleUnclipped=themes.every(t=>{
+    document.documentElement.dataset.theme=t;
+    return [...$('wizard-role-choices').querySelectorAll('.gs-role-badge')].every(b=>getComputedStyle(b).overflow==='visible');
+   });
+   document.documentElement.dataset.theme='classic';
+
+   // Step 3: #180 summary badge unclipped, #183 alignment
+   $('wizard-next').click();
+   await waitForUI(()=>!$('wizard-step-2').hidden,'Step 3');
+   const summary=$('wizard-summary').getBoundingClientRect(),pin1=$('wizard-new-pin').getBoundingClientRect(),pin2=$('wizard-confirm-pin').getBoundingClientRect(),cancel3=$('wizard-cancel').getBoundingClientRect(),create3=$('wizard-create').getBoundingClientRect();
+   result.step3Aligned=Math.abs(summary.left-cancel3.left)<=1.5&&Math.abs(summary.right-create3.right)<=1.5&&Math.abs(pin1.left-cancel3.left)<=1.5&&Math.abs(pin2.right-create3.right)<=1.5;
+   result.summaryBadgeUnclipped=getComputedStyle($('wizard-summary-tags').querySelector('.gs-role-badge')).overflow==='visible';
+
+   // #194 Escape / Cancel still closes wizard cleanly
+   $('wizard-cancel').click();
+   await waitForUI(()=>!dlg.open,'wizard closed via Cancel');
+   result.closedViaCancel=!dlg.open;
+   $('profile-add').click();
+   await waitForUI(()=>dlg.open,'wizard reopened for Escape');
+   dlg.dispatchEvent(new Event('cancel',{cancelable:true}));
+   await waitForUI(()=>!dlg.open,'wizard closed via Escape');
+   result.closedViaEscape=!dlg.open;
+   $('profiles-close').click();
+   await waitForUI(()=>!$('profiles-dialog').open,'Profile Manager closed');
+
+   // #185 Whose shelf? picker: 6-wide on desktop, non-overlapping tiles across rows, no More profiles notice, unclipped role badges
+   profileState.active=null;
+   window.forceProfileNeeded=true;
+   await GameShelfProfiles.initialize(true);
+   await waitForUI(()=>$('profile-picker').open,'Whose shelf picker');
+   await pause(120);
+   const pickerList=$('profile-picker-list'),pickerTiles=[...pickerList.querySelectorAll('.gs-profile-tile')].map(t=>t.getBoundingClientRect());
+   const pickerCols=getComputedStyle(pickerList).gridTemplateColumns.split(' ').length;
+   let pickerOverlap=false;
+   for(let i=pickerCols;i<pickerTiles.length;i++){if(pickerTiles[i].top<pickerTiles[i-pickerCols].bottom-1)pickerOverlap=true;}
+   result.picker={
+    cols:pickerCols,
+    overlap:pickerOverlap,
+    noMore:!$('profile-picker-more'),
+    badgesUnclipped:[...pickerList.querySelectorAll('.gs-role-badge')].every(b=>getComputedStyle(b).overflow==='visible'),
+    horizOverflow:pickerList.scrollWidth-pickerList.clientWidth
+   };
+
+   // #187 My Profile rename and tightened menu/dialog sizing
+   profileState.active=profileState.profiles[1];
+   sessionStorage.setItem('gameshelf:profile-context',profileState.active.id);
+   localStorage.setItem('gameshelf:active-profile',profileState.active.id);
+   localStorage.setItem('gameshelf:theme','classic');
+   window.forceProfileNeeded=false;
+   $('profile-picker').close();
+   await GameShelfProfiles.initialize(true);
+   $('profile-switcher').click();
+   await waitForUI(()=>!$('profile-menu').classList.contains('hidden'),'profile menu');
+   result.menuLabel=$('profile-menu-preferences').textContent.trim();
+   result.menuWidth=Math.round($('profile-menu').getBoundingClientRect().width);
+   $('profile-menu-preferences').click();
+   await waitForUI(()=>$('profile-self-dialog').open,'My Profile dialog');
+   result.selfTitle=$('profile-self-title').textContent;
+   result.selfCloseLabel=$('profile-self-close').getAttribute('aria-label');
+   result.selfSaveLabel=$('profile-self-save').getAttribute('aria-label');
+   result.selfWidth=Math.round($('profile-self-dialog').getBoundingClientRect().width);
+  `,{withProfiles:true,configured:false,width,height,live:true});
+
+  assert.equal(r.actionTransparent,true,JSON.stringify({width,r:r.actionTransparent}));
+  assert.ok(r.silhouette.headR<=16&&r.silhouette.bodyWidth<=65&&r.silhouette.neckGap>=2,JSON.stringify({width,silhouette:r.silhouette}));
+  for(const s of r.steppers){assert.ok(s.opacity===1&&s.dx<=1.5&&s.dy<=1.5,JSON.stringify({width,s}));}
+  assert.equal(r.backdropIgnored,true);
+  assert.equal(r.step1Aligned,true,JSON.stringify({width,r}));
+  assert.equal(r.step2Aligned,true,JSON.stringify({width,r}));
+  assert.equal(r.step3Aligned,true,JSON.stringify({width,r}));
+  assert.equal(r.noStaticRoleDesc,true);
+  assert.equal(r.roleTooltipsIntact,true);
+  assert.equal(r.allThemesRoleUnclipped,true);
+  assert.equal(r.summaryBadgeUnclipped,true);
+  assert.equal(r.closedViaCancel,true);
+  assert.equal(r.closedViaEscape,true);
+  assert.equal(r.picker.overlap,false,JSON.stringify({width,picker:r.picker}));
+  assert.equal(r.picker.noMore,true);
+  assert.equal(r.picker.badgesUnclipped,true);
+  assert.ok(r.picker.horizOverflow<=1,JSON.stringify({width,picker:r.picker}));
+  if(width>=1280)assert.equal(r.picker.cols,6,JSON.stringify({width,picker:r.picker}));
+  assert.equal(r.menuLabel,'My Profile');
+  assert.ok(r.menuWidth<=260,JSON.stringify({width,menuWidth:r.menuWidth}));
+  assert.equal(r.selfTitle,'My Profile');
+  assert.equal(r.selfCloseLabel,'Close My Profile');
+  assert.equal(r.selfSaveLabel,'Save My Profile');
+  assert.ok(r.selfWidth<=422,JSON.stringify({width,selfWidth:r.selfWidth}));
  }
 });

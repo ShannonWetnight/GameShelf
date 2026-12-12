@@ -402,6 +402,9 @@ func checkAccess(w http.ResponseWriter, r *http.Request, actions []string) bool 
 		if action == "wipe" && mode != "disable" && hasPIN {
 			mode = "guardian"
 		}
+		if (action == "export" || action == "restore") && mode == "guardian" && !wipeRequiresPIN() {
+			mode = "allow"
+		}
 		if mode == "disable" {
 			writeAccessError(w, 403, "action_disabled", []string{action}, accessActions[action]+" has been disabled by a GameShelf Guardian.")
 			return false
@@ -778,6 +781,16 @@ func handleAccess(w http.ResponseWriter, r *http.Request) {
 			}
 		} else {
 			policy = combinedAccessPolicy(r, policy)
+			if policy != nil && !wipeRequiresPIN() {
+				filtered := &accessPolicy{Rules: make(map[string]accessRule, len(policy.Rules)), Remember: policy.Remember}
+				for action, rule := range policy.Rules {
+					if (action == "export" || action == "restore" || action == "wipe") && rule.Mode == "guardian" {
+						rule.Mode = "allow"
+					}
+					filtered.Rules[action] = rule
+				}
+				policy = filtered
+			}
 		}
 		id := ensurePINSession(w, r)
 		grants := map[string]time.Time{}
@@ -871,7 +884,7 @@ func handleAccess(w http.ResponseWriter, r *http.Request) {
 	}
 	if oldRecord == nil && request.NewPIN == "" {
 		for action, rule := range request.Policy.Rules {
-			if rule.Mode == "pin" || rule.Mode == "guardian" && action != "wipe" {
+			if rule.Mode == "pin" || rule.Mode == "guardian" && action != "wipe" && action != "export" && action != "restore" {
 				writeAccessError(w, 428, "pin_setup_required", nil, "An item requiring a PIN has been selected, but no PIN has been set.")
 				return
 			}

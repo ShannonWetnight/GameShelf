@@ -32,7 +32,7 @@ const assert=require('node:assert/strict'),{spawn}=require('node:child_process')
   assert.equal(await evaluate("favoritesFirst"),false,'first favorite changed ordering without consent');
   await evaluate("document.querySelector('#profile-switcher').click()");await waitFor("!document.querySelector('#profile-menu').classList.contains('hidden')&&!document.querySelector('#profile-self-dialog').open");
   await evaluate("document.querySelector('#profile-menu-preferences').click()");await waitFor("document.querySelector('#profile-self-dialog').open&&!document.querySelector('#profile-picker').open");
-  assert.equal(await evaluate("document.querySelector('#profile-self-title').textContent"),'Personal Preferences');
+  assert.equal(await evaluate("document.querySelector('#profile-self-title').textContent"),'My Profile');
   assert.equal(await evaluate("document.querySelector('#profile-self-identity').hidden"),false,'personal preferences identity hidden');
   assert.equal(await evaluate("document.querySelector('#profile-self-pin-section').hidden"),true,'configured PIN section should start collapsed');
   assert.equal(await evaluate("document.querySelector('#profile-self-dialog').querySelectorAll('select').length"),1,'unexpected extra selects in personal preferences');
@@ -133,6 +133,8 @@ const assert=require('node:assert/strict'),{spawn}=require('node:child_process')
   assert.equal(await evaluate("fetch('/api/access/unlock',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({pin:'7392',actions:['admin'],remember:true})}).then(r=>r.status)"),200);
   await evaluate("GameShelfAccess.refresh().then(()=>GameShelfAccess.enter('admin'))");
   await evaluate("document.querySelector('#profiles-enabled').click()");
+  await waitFor("document.querySelector('#profiles-disable-dialog').open");
+  await evaluate("document.querySelector('#profiles-disable-confirm').click()");
   await waitFor("document.querySelector('#pin-dialog').open");
   await evaluate("document.querySelector('#pin-entry').value='7392';document.querySelector('#pin-form').requestSubmit()");
   await waitFor("!document.querySelector('#profiles-enabled').checked&&!document.querySelector('#profiles-enabled').disabled");

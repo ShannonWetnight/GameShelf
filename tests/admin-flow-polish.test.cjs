@@ -78,9 +78,9 @@ test('only an explicit, acknowledged opt-out sends a plaintext profile export',(
 
 test('restore submits an unencrypted profile backup without requiring a passphrase',()=>{
  const r=fullUI(`${wait}const original=window.fetch;let applies=0;window.fetch=(url,options)=>url.startsWith('/api/library-restore')?(url.includes('apply=1')?(applies++,Promise.resolve(new Response('Intentional fixture rejection',{status:400}))):Promise.resolve(new Response(JSON.stringify({sha256:'fixture',state:false,settings:false,covers:0,profiles:true})))):original(url,options);
- $('open-library-restore').click();const files=new DataTransfer();files.items.add(new File(['fixture'],'backup.zip',{type:'application/zip'}));$('restore-file').files=files.files;$('restore-file').dispatchEvent(new Event('change'));await until(()=>!$('restore-preview').hidden);$('restore-ack').click();$('restore-apply').click();await pause(100);result.applies=applies;result.status=$('restore-status').textContent;
+ $('open-library-restore').click();const files=new DataTransfer();files.items.add(new File(['fixture'],'backup.zip',{type:'application/zip'}));$('restore-file').files=files.files;$('restore-file').dispatchEvent(new Event('change'));await until(()=>!$('restore-preview').hidden);$('restore-ack').click();$('restore-apply').click();await until(()=>$('notification-text').textContent.includes('Intentional fixture rejection'));result.applies=applies;result.inline=!!$('restore-status');result.status=$('notification-text').textContent;result.popover=$('notification-banner').matches(':popover-open');result.errorToast=$('notification-banner').classList.contains('gs-notification-error');
  `,{configured:false,live:true});
- assert.equal(r.applies,1);assert.match(r.status,/Intentional fixture rejection/);
+ assert.equal(r.applies,1);assert.equal(r.inline,false);assert.match(r.status,/Intentional fixture rejection/);assert.equal(r.popover,true);assert.equal(r.errorToast,true);
 });
 
 test('restore file control stays clipped and has visible keyboard focus at narrow widths',()=>{
@@ -463,4 +463,122 @@ test('invalid Recently Added and Refresh Interval fields stay visible in scrolle
   assert.equal(row.offset,'-2px',JSON.stringify(row));
   assert.equal(row.overflow,false,JSON.stringify(row));
  }
+});
+
+test('export passphrase copy shows checkmark and toast feedback, handles clipboard fallback/failure, and centers balanced requirements',()=>{
+ for(const width of [320,390,1280]){
+  const r=fullUI(`${wait}
+   profileState.hasProfileData=true;
+   $('build-info').click();await until(()=>$('settings-dialog').open);
+   $('export-library-data').click();await until(()=>$('export-dialog').open&&!$('export-profile-key-field').hidden);
+   const copy=$('backup-key-copy'),field=$('export-profile-key'),reqs=$('backup-key-requirements');
+   // Empty passphrase produces error toast and no copied checkmark.
+   copy.click();await until(()=>$('notification-text').textContent.includes('Enter or generate'));
+   result.empty={copied:copy.classList.contains('is-copied'),error:$('notification-banner').classList.contains('gs-notification-error'),popover:$('notification-banner').matches(':popover-open')};
+   // Generate passphrase and copy via navigator.clipboard.writeText.
+   $('backup-key-generate').click();
+   let written='';
+   Object.defineProperty(navigator,'clipboard',{configurable:true,value:{writeText:async text=>{written=text;}}});
+   copy.click();await until(()=>copy.classList.contains('is-copied')&&$('notification-text').textContent==='Backup Passphrase copied.');
+   result.copied={written:written===field.value,isCopied:copy.classList.contains('is-copied'),ariaLabel:copy.getAttribute('aria-label'),checkOpacity:getComputedStyle(copy.querySelector('.gs-copy-check')).opacity,popover:$('notification-banner').matches(':popover-open')};
+   // Editing clears copied state; total clipboard failure shows error toast without checkmark.
+   field.value=field.value+'1';field.dispatchEvent(new Event('input'));
+   result.clearedAfterEdit=!copy.classList.contains('is-copied');
+   Object.defineProperty(navigator,'clipboard',{configurable:true,value:{writeText:async()=>{throw new Error('denied');}}});
+   const origExec=document.execCommand;document.execCommand=()=>false;
+   copy.click();await until(()=>$('notification-text').textContent.includes('Clipboard is unavailable'));
+   result.failed={isCopied:copy.classList.contains('is-copied'),error:$('notification-banner').classList.contains('gs-notification-error'),popover:$('notification-banner').matches(':popover-open')};
+   document.execCommand=origExec;
+   // Check balanced centered requirements geometry.
+   const inputRect=field.getBoundingClientRect(),items=[...reqs.children].map(li=>li.getBoundingClientRect());
+   result.overflow=$('export-dialog').scrollWidth>$('export-dialog').clientWidth+1;
+   result.fontSize=parseFloat(getComputedStyle(reqs).fontSize);
+   result.items=items.map(b=>({left:b.left,right:b.right,top:b.top,bottom:b.bottom}));
+   result.inputRect={left:inputRect.left,right:inputRect.right};
+  `,{withProfiles:true,configured:false,width,live:true});
+  assert.deepEqual(r.empty,{copied:false,error:true,popover:true},`width=${width}`);
+  assert.equal(r.copied.written,true,`width=${width}`);
+  assert.equal(r.copied.isCopied,true,`width=${width}`);
+  assert.equal(r.copied.ariaLabel,'Passphrase copied',`width=${width}`);
+  assert.equal(r.copied.checkOpacity,'1',`width=${width}`);
+  assert.equal(r.copied.popover,true,`width=${width}`);
+  assert.equal(r.clearedAfterEdit,true,`width=${width}`);
+  assert.deepEqual(r.failed,{isCopied:false,error:true,popover:true},`width=${width}`);
+  assert.equal(r.overflow,false,`width=${width}`);
+  assert.equal(r.fontSize,12,`width=${width}`);
+  if(width===1280){
+   // Desktop: 3 items on row 1, 2 centered items on row 2, scrunched inward from the input edges.
+   assert.ok(Math.abs(r.items[0].top-r.items[1].top)<1&&Math.abs(r.items[0].top-r.items[2].top)<1,JSON.stringify(r.items));
+   assert.ok(Math.abs(r.items[3].top-r.items[4].top)<1&&r.items[3].top>r.items[0].top,JSON.stringify(r.items));
+   const row1Mid=(r.items[0].left+r.items[2].right)/2;
+   const row2Mid=(r.items[3].left+r.items[4].right)/2;
+   const inputMid=(r.inputRect.left+r.inputRect.right)/2;
+   assert.ok(Math.abs(row1Mid-inputMid)<4,JSON.stringify({row1Mid,inputMid}));
+   assert.ok(Math.abs(row2Mid-inputMid)<4,JSON.stringify({row2Mid,inputMid}));
+   assert.ok(r.items[0].left>r.inputRect.left+20&&r.items[2].right<r.inputRect.right-20,JSON.stringify({items:r.items,inputRect:r.inputRect}));
+   assert.ok(r.items[3].left>r.items[0].left+20,JSON.stringify(r.items));
+  }
+ }
+});
+
+test('restore workflow routes rate-limit, invalid-backup, failure, and success notifications to top-layer toasts above the modal',()=>{
+ const r=fullUI(`${wait}
+  const origFetch=window.fetch;
+  let previewMode='invalid',applyMode='ratelimit';
+  window.fetch=async(url,options)=>{
+   if(!url.startsWith('/api/library-restore'))return origFetch(url,options);
+   if(!url.includes('apply=1')){
+    if(previewMode==='invalid')return new Response('invalid ZIP archive',{status:400});
+    return new Response(JSON.stringify({sha256:'sha-test',state:true,settings:false,covers:0,folderCoversSkipped:0,logsSkipped:false,profiles:true}),{status:200,headers:{'Content-Type':'application/json'}});
+   }
+   if(applyMode==='ratelimit')return new Response('Too many restore attempts. Wait one minute.',{status:429});
+   if(applyMode==='passphrase')return new Response('Incorrect Backup Passphrase.',{status:400});
+   return new Response(JSON.stringify({restored:true,restartRequired:false,requiresLogin:false}),{status:200,headers:{'Content-Type':'application/json'}});
+  };
+  $('open-library-restore').click();await until(()=>$('restore-dialog').open);
+  result.inlineStatus=!!$('restore-status');
+  const pickFile=name=>{const dt=new DataTransfer();dt.items.add(new File(['zip'],name,{type:'application/zip'}));$('restore-file').files=dt.files;$('restore-file').dispatchEvent(new Event('change'));};
+  const snapToast=()=>{
+   const b=$('notification-banner'),br=b.getBoundingClientRect(),dr=$('restore-dialog').getBoundingClientRect();
+   return {
+    text:$('notification-text').textContent,
+    popover:b.matches(':popover-open'),
+    role:b.getAttribute('role'),
+    warning:b.classList.contains('gs-notification-warning'),
+    error:b.classList.contains('gs-notification-error'),
+    opacity:getComputedStyle(b).opacity,
+    atTop:br.top>=0&&br.top<80&&br.width>0&&br.height>0,
+    aboveDialog:br.top<dr.top||b.matches(':popover-open')
+   };
+  };
+  // 1. Invalid backup preview error toast
+  pickFile('broken.zip');
+  await until(()=>$('notification-text').textContent.includes('invalid ZIP archive'));
+  result.previewError=snapToast();
+  // 2. Valid preview -> 429 rate-limit warning toast
+  previewMode='valid';
+  pickFile('valid.zip');
+  await until(()=>!$('restore-preview').hidden);
+  $('restore-ack').click();
+  $('restore-apply').click();
+  await until(()=>$('notification-text').textContent.includes('Too many restore attempts'));
+  result.rateLimit=snapToast();
+  // 3. Wrong passphrase error toast
+  applyMode='passphrase';
+  $('restore-profile-key').value='WrongPass1!';
+  $('restore-apply').click();
+  await until(()=>$('notification-text').textContent.includes('Incorrect Backup Passphrase'));
+  result.wrongPassphrase=snapToast();
+  // 4. Successful restore closes dialog and shows success toast
+  applyMode='ok';
+  $('restore-profiles').checked=false;$('restore-profiles').dispatchEvent(new Event('change'));
+  $('restore-apply').click();
+  await until(()=>!$('restore-dialog').open&&$('notification-text').textContent==='Library data restored.');
+  result.success=snapToast();
+ `,{configured:false,live:true});
+ assert.equal(r.inlineStatus,false);
+ assert.equal(r.previewError.popover,true);assert.equal(r.previewError.error,true);assert.equal(r.previewError.role,'alert');assert.equal(r.previewError.opacity,'1');assert.equal(r.previewError.atTop,true);
+ assert.equal(r.rateLimit.popover,true);assert.equal(r.rateLimit.warning,true);assert.equal(r.rateLimit.role,'alert');assert.equal(r.rateLimit.opacity,'1');assert.equal(r.rateLimit.atTop,true);
+ assert.equal(r.wrongPassphrase.popover,true);assert.equal(r.wrongPassphrase.error,true);assert.equal(r.wrongPassphrase.role,'alert');assert.equal(r.wrongPassphrase.opacity,'1');
+ assert.equal(r.success.popover,true);assert.equal(r.success.error,false);assert.equal(r.success.warning,false);assert.equal(r.success.role,'status');assert.equal(r.success.opacity,'1');
 });

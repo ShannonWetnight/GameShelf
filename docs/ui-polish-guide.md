@@ -180,8 +180,8 @@ independent. Check computed sizes after theme and mobile rules apply.
     (`--radius-sm: 8px`, `--radius-lg: 16px`, and `18px` library cards).
   - Required coverage includes the header active-profile avatar, `Whose shelf?`
     picker tiles, Profile Manager profile tiles (desktop tile and narrow inner
-    media frame) and the **Add Profile** tile (`.gs-profile-add`), Personal
-    Preferences and Edit Profile photo buttons, the Add Profile walkthrough
+    media frame) and the **Add Profile** tile (`.gs-profile-add`), My
+    Profile and Edit Profile photo buttons, the Add Profile walkthrough
     (photo button, theme preview, and summary avatar), Profile Photo picker
     previews/cropper canvases/thumbnails, fallback placeholders, and unsaved
     uploads. Preserve focus outlines, selection rings, and hit areas
@@ -300,8 +300,8 @@ edge at 100% scale). Measure the button box, including on scrolling dialogs,
 at the initial scroll position. The tour uses its tooltip as the panel.
 Reserve room for wrapped titles, neighboring actions and the focus ring.
 Keep the Settings switch and X together in both modes and the Application
-Logs actions and X together in their existing inline groups. Library Health
-and Health Logs follow the standard corner rule. Do not move other icon
+Logs and Library Health Logs actions and X together in their existing inline
+groups. Library Health follows the standard corner rule. Do not move other icon
 buttons that share the close button class.
 
 Reuse native dialog semantics and the common open/close/backdrop helpers. Keep a
@@ -341,8 +341,8 @@ approval have different scopes. Greying or hiding a button is not authorization;
 the enforcing server route must still deny an unauthorized operation.
 
 The Whose shelf? selector only switches profiles. Clicking the active profile
-avatar in the header opens a compact menu with Personal Preferences, Switch
-Profile, and Sign Out. Personal Preferences opens a brief dialog for the signed-in
+avatar in the header opens a compact menu with My Profile, Switch
+Profile, and Sign Out. My Profile opens a brief dialog for the signed-in
 profile (nickname, built-in/uploaded photo, personal theme, and PIN change when a
 PIN is configured) without exposing global settings, assignments, shared
 controls, or Guardian management. The menu supports keyboard navigation,
@@ -399,11 +399,12 @@ mutation or lost recovery and appear in Profile Manager's Standalone Guardian
 PINs section so they can be completed or linked without replacing their PIN.
 Profile-bound approval must retain its Guardian ID; ambiguous shared-shelf
 approvals must not name a slot. Changing an existing Guardian PIN requires that
-selected Guardian's current PIN. Removing the final Guardian requires separate
-confirmation before disabling Family Profiles and resetting shared home
-preferences/access rules. Preserve libraries and unrelated profiles. Disabled
-profiles must dismiss the required picker and restore usable shared-shelf
-navigation.
+selected Guardian's current PIN. Removing the final Guardian or turning off Family Profiles requires explicit
+confirmation warning that anyone will be able to export, restore, and wipe
+GameShelf before disabling Family Profiles (and resetting shared home
+preferences/access rules on final-Guardian removal). Preserve libraries and
+unrelated profiles. Disabled profiles must dismiss the required picker and
+restore usable shared-shelf navigation.
 
 Protect profile/theme drafts during cancellation, failed saves, and switching
 between editors. Preserve required PIN changes, last-Guardian rules, and the
@@ -413,15 +414,15 @@ Use `GameShelfHTTP` for shared HTTP interception rather than stacking new `windo
 
 ### Network locations
 
-The server-boundary confirmation remains explicit, initially unchecked for a new
-or unconfirmed source, and cleared when connection details change. Read-only
-account guidance stays visible. Detailed namespace examples may be expandable,
-but their text remains associated with the confirmation.
+Read-only account guidance (`#network-permissions-note`) stays visible at the top
+of the Add/Edit Network Location dialog across all protocols. The separate
+server-boundary confirmation checkbox and its backend gate are removed; legacy
+configs or backups containing `serverBoundaryConfirmed` remain accepted and
+ignored.
 
-"Connected" means readable, not verified containment. Preserve the backend gate,
-SFTP key verification, secret masking, and restore/reconfirmation behavior. Use
-the [network boundary guide](network-library-boundaries.md) for the actual
-security contract. Tests use disposable fixtures, never a user's server.
+"Connected" means readable, not verified containment. Preserve SFTP key
+verification, secret masking, and credential re-entry after restore. Tests use
+disposable fixtures, never a user's server.
 
 ### Notifications and errors
 

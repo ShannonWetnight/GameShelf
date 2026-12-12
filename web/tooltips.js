@@ -185,7 +185,7 @@
   }
 
   function suppressed(target) {
-    return (target.id === 'sort-button' && document.body.classList.contains('gs-sort-open')) || target.matches('select[aria-expanded="true"]');
+    return (target.id === 'sort-button' && document.body.classList.contains('gs-sort-open')) || target.matches('select[aria-expanded="true"],button[aria-haspopup="menu"][aria-expanded="true"]');
   }
 
   function show(target, immediate = false, overrideText = '') {

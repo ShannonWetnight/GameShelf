@@ -8,7 +8,7 @@
  const labels=()=>state.actions||{};const managerTools=new Set(['sources','storage','refresh','health','healthView']);
  function rule(action){return state.policy?.rules?.[action]||{mode:'allow',hidden:false};}
  function unlocked(action){return (action==='settings'&&mode(action)==='pin'&&state.configured&&!!state.sessionPIN)||menuLease&&menuLease.gates[action]&&Date.parse(menuLease.expiresAt)>Date.now()||Date.parse(state.grants?.[action]||'')>Date.now()||permit&&permit.actions.includes(action)&&Date.parse(permit.until)>Date.now();}
- function mode(action){if(action==='admin')return state.configured?'guardian':'allow';if(action==='wipe')return rule(action).mode==='disable'?'disable':state.configured?'guardian':'allow';return rule(action).mode||'allow';}
+ function mode(action){if(action==='admin')return state.configured?'guardian':'allow';if(action==='wipe')return rule(action).mode==='disable'?'disable':state.configured&&window.GameShelfProfiles?.isEnabled?.()!==false?'guardian':'allow';if((action==='export'||action==='restore')&&window.GameShelfProfiles?.isEnabled?.()===false&&rule(action).mode==='guardian')return 'allow';return rule(action).mode||'allow';}
  function settingCategory(action){return state.guardianProfile&&['admin','libraryManager'].includes(action)?'basic':rule(action).level||state.levels?.[action];}
  function actionsFor(action){
   if(action==='revert')return ['settings','advanced','admin','libraryManager','refresh','logging','health','theme','uiScale','motion','tileAnimation','buttonHints','staticTitles','placeholderArt','cardDepth','playlistFeature','listImages','favoritesFirst','pinnedStars','hoverNames','listOpacity','recentRange','imageExpand','stretchDefault'];
@@ -125,6 +125,7 @@
   const element=event.target.closest?.('[data-access-action],[data-access-setting]');if(!element)return;
   if(event.target.closest('#build-info,#settings-advanced,#open-library-manager,#open-family-controls,#open-family-controls-setup,#open-reset-settings,#reset-settings-confirm,#wipe-export-data'))return;
   if(event.target.closest('.gs-settings-close,.gs-cancel-action,[data-access-exempt]'))return;
+  if(element.id==='cover-editor-folder'&&element.dataset.unavailable==='true'){event.preventDefault();event.stopImmediatePropagation();return;}
   const replay=event.target.closest('button,a,input,select');if(replay&&replaying.has(replay))return;
   const action=element.dataset.accessAction||element.dataset.accessSetting,actions=actionsFor(action);
   if(disabled(action)){event.preventDefault();event.stopImmediatePropagation();return;}
@@ -210,11 +211,13 @@
 
      const gate = action === 'settings' || action === 'advanced';
      const admin = action === 'admin';
+     const guardianProtected = (action === 'export' || action === 'restore') && (!isFamily || configured);
      const select = document.createElement('select');
      select.className = isFamily ? 'gs-family-access' : 'gs-role-mode';
      select.setAttribute('aria-label', label + ' access');
      for (const [value, text, tooltip] of accessModeOptions) {
        if (isFamily && (gate || admin) && value === 'disable') continue;
+       if (guardianProtected && (value === 'allow' || value === 'pin')) continue;
        const option = document.createElement('option');
        option.value = value;
        option.textContent = text;
@@ -223,11 +226,14 @@
      }
      select.value = action === 'wipe'
        ? 'guardian'
-       : isFamily && admin
-         ? (configured ? 'guardian' : 'allow')
-         : currentRule.mode || 'allow';
+       : guardianProtected
+         ? (currentRule.mode === 'disable' ? 'disable' : 'guardian')
+         : isFamily && admin
+           ? (configured ? 'guardian' : 'allow')
+           : currentRule.mode || 'allow';
      select.disabled = action === 'wipe' || (isFamily && admin && configured);
      if (action === 'wipe') select.dataset.tooltip = 'Wipe requires a Guardian PIN while family profiles are enabled.';
+     else if (guardianProtected) select.dataset.tooltip = label + ' requires a Guardian PIN (or Disable) while family profiles are enabled.';
 
      let category;
      const defaultLevel = levels?.[action];
@@ -345,7 +351,7 @@
  for(const id of ['family-close','family-cancel'])$(id).addEventListener('click',()=>$('family-dialog').close());
  async function savePolicy(pin, remember, button) {
    const rules = readRules('family-rules');
-   if (!state.configured && !pin && Object.entries(rules).some(([action, item]) => ['pin', 'guardian'].includes(item.mode) && action !== 'wipe')) {
+   if (!state.configured && !pin && Object.entries(rules).some(([action, item]) => ['pin', 'guardian'].includes(item.mode) && !['wipe', 'export', 'restore'].includes(action))) {
      showNotification('An item requiring a PIN has been selected, but no PIN has been set.', 'error');
      return false;
    }
