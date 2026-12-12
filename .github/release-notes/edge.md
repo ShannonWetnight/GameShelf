@@ -50,6 +50,8 @@
 
 ## Fixed
 
+- Header controls, profile selection, and Add Profile navigation stay reachable when browser zoom and manual UI Scale are combined, including short windows and inline validation.
+
 - Large libraries defer offscreen cover requests and avoid repeated animation scans during Grid/List switches; missing artwork uses the placeholder directly.
 
 - Invalid Recently Added and Refresh Interval entries keep focus on the visible field, announce the error, and recover cleanly after correction or cancelled approval.

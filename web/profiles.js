@@ -53,20 +53,31 @@
  }
  function layoutPicker(){
   const dialog=$('profile-picker'),list=$('profile-picker-list');if(!list.children.length)return;
-  const scale=typeof uiScale==='number'?uiScale:1,style=getComputedStyle(dialog),padding=parseFloat(style.paddingLeft)+parseFloat(style.paddingRight)+2;
-  const padV=parseFloat(style.paddingTop)+parseFloat(style.paddingBottom)+2;
-  const headerH=dialog.open?(dialog.querySelector('.gs-settings-header')?.getBoundingClientRect().height/scale||36):36;
-  const footerH=dialog.open?(dialog.querySelector('.gs-profile-picker-footer')?.getBoundingClientRect().height/scale||44):44;
-  const chrome=Math.max(120,padV+headerH+footerH+36);
-  const width=Math.max(130,innerWidth/scale-32-padding),availHeight=Math.max(180,innerHeight/scale-32-chrome),card=190,gap=12,count=Math.max(1,state.profiles.length),preferred=count<=5?count:3;
-  const fits=columns=>{const rows=Math.min(columns,Math.ceil(count/columns));return columns*card+(columns-1)*gap<=width&&rows*130+(rows-1)*gap<=availHeight;};
+  const scale=typeof uiScale==='number'?uiScale:1,style=getComputedStyle(dialog);
+  const borderH=(parseFloat(style.borderLeftWidth)||0)+(parseFloat(style.borderRightWidth)||0);
+  const borderV=(parseFloat(style.borderTopWidth)||0)+(parseFloat(style.borderBottomWidth)||0);
+  const padding=parseFloat(style.paddingLeft)+parseFloat(style.paddingRight)+borderH;
+  const padV=parseFloat(style.paddingTop)+parseFloat(style.paddingBottom)+borderV;
+  const headerEl=dialog.querySelector('.gs-settings-header'),footerEl=dialog.querySelector('.gs-profile-picker-footer');
+  const headerH=dialog.open?(headerEl?.getBoundingClientRect().height/scale||36):36;
+  const footerH=dialog.open?(footerEl?.getBoundingClientRect().height/scale||44):44;
+  const headerMB=headerEl?(parseFloat(getComputedStyle(headerEl).marginBottom)||0):16;
+  const footerMT=footerEl?(parseFloat(getComputedStyle(footerEl).marginTop)||0):22;
+  const chrome=Math.ceil(padV+headerH+headerMB+footerH+footerMT);
+  const maxDialogH=(innerHeight-24)/scale;
+  const width=Math.max(130,innerWidth/scale-32-padding),availHeight=Math.max(72,Math.floor(maxDialogH-chrome)),card=190,gap=12,count=Math.max(1,state.profiles.length),preferred=count<=5?count:3;
+  const minTile=Math.min(130,availHeight);
+  const fits=columns=>{const rows=Math.min(columns,Math.ceil(count/columns));return columns*card+(columns-1)*gap<=width&&rows*minTile+(rows-1)*gap<=availHeight;};
   const columns=fits(preferred)?preferred:fits(2)?Math.min(2,count):1;
   const totalRows=Math.ceil(count/columns);
   const maxTileByWidth=(width-(columns-1)*gap)/columns;
   const fitAllRowsHeight=(availHeight-(totalRows-1)*gap)/totalRows;
-  const size=Math.min(220,maxTileByWidth,totalRows<=columns?Math.max(130,fitAllRowsHeight):availHeight);
-  dialog.style.width=(columns*size+(columns-1)*gap)+'px';list.style.gridTemplateColumns='repeat('+columns+',minmax(0,1fr))';
-  list.style.maxHeight=Math.floor(availHeight)+'px';
+  const size=Math.min(220,maxTileByWidth,availHeight,totalRows<=columns?Math.max(minTile,fitAllRowsHeight):availHeight);
+  const gridWidth=columns*size+(columns-1)*gap;
+  const dialogInner=Math.max(Math.min(width,220),gridWidth);
+  dialog.style.width=Math.ceil(dialogInner+padding)+'px';
+  list.style.gridTemplateColumns=columns===1&&size<dialogInner?'minmax(0,'+Math.floor(size)+'px)':'repeat('+columns+',minmax(0,1fr))';
+  list.style.maxHeight=availHeight+'px';
   syncPickerScrollCue();
  }
  $('profile-picker-list').addEventListener('scroll',syncPickerScrollCue,{passive:true});
