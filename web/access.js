@@ -11,6 +11,7 @@
  function mode(action){if(action==='admin')return state.configured?'guardian':'allow';if(action==='wipe')return rule(action).mode==='disable'?'disable':state.configured?'guardian':'allow';return rule(action).mode||'allow';}
  function settingCategory(action){return state.guardianProfile&&['admin','libraryManager'].includes(action)?'basic':rule(action).level||state.levels?.[action];}
  function actionsFor(action){
+  if(action==='revert')return ['settings','advanced','admin','libraryManager','refresh','logging','health','theme','uiScale','motion','tileAnimation','buttonHints','staticTitles','placeholderArt','cardDepth','playlistFeature','listImages','favoritesFirst','pinnedStars','hoverNames','listOpacity','recentRange','imageExpand','stretchDefault'];
   const actions=action==='wipe'?['wipe','admin','sources','storage','refresh','logging','health','playlistRemove','covers','titles','metadata','favoriteRemove','theme','uiScale','motion','tileAnimation','buttonHints','staticTitles','placeholderArt','cardDepth','playlistFeature','listImages','favoritesFirst','pinnedStars','hoverNames','listOpacity','recentRange','imageExpand','stretchDefault']:[action];
   if(managerTools.has(action))actions.push('libraryManager');
   if(action!=='admin'&&!document.body.classList.contains('gs-needs-setup')&&(state.levels?.[action]||managerTools.has(action)||action==='advanced')){
@@ -19,7 +20,9 @@
   return [...new Set(actions)];
  }
  function disabled(action){return actionsFor(action).some(item=>mode(item)==='disable');}
- function locked(actions){return actions.filter(action=>['pin','guardian'].includes(mode(action))&&!unlocked(action));}
+ function locked(actions){
+  if(actions.includes('wipe')&&!window.GameShelfProfiles?.isEnabled?.())return [];
+  return actions.filter(action=>['pin','guardian'].includes(mode(action))&&!unlocked(action));}
  function closePrompt(approved){const resolve=promptResolve;promptResolve=null;promptPromise=null;pinHandler=null;$('pin-dialog').close();$('pin-entry').value='';resolve?.(approved);}
  async function ask(actions,force=false){
   actions=[...new Set(actions)];if(promptPromise){const prior=await promptPromise;return prior?ask(actions,force):false;}
@@ -95,7 +98,7 @@
   for(const link of document.querySelectorAll('a[href^="/download"],a[href^="/api/game-file/"]'))setAction(link,'downloads');
  }
  function refreshUI(){
-  if(!loaded)return;bindUI();const familyName=$('open-family-controls')?.closest('.gs-settings-backup')?.querySelector('strong');if(familyName)familyName.dataset.tooltip=window.GameShelfProfiles?.isEnabled?.()?'Manage profiles, roles, and GameShelf Guardians.':'Choose which actions need a PIN, stay available, or are disabled.';
+  if(!loaded)return;bindUI();const familyName=$('open-family-controls')?.closest('.gs-settings-backup')?.querySelector('strong');if(familyName)familyName.dataset.tooltip=window.GameShelfProfiles?.isEnabled?.()?'Manage profiles, roles, and GameShelf Guardians.':'Enable family profiles to manage personal shelves, roles and PIN requirements.';
   for(const element of document.querySelectorAll('[data-access-action],[data-access-setting]')){
    const action=element.dataset.accessAction||element.dataset.accessSetting,blocked=disabled(action),hidden=rule(action).hidden;
    if(blocked)element.dataset.guardianTooltip='This option has been disabled by a GameShelf Guardian.';else delete element.dataset.guardianTooltip;
@@ -125,6 +128,8 @@
   const replay=event.target.closest('button,a,input,select');if(replay&&replaying.has(replay))return;
   const action=element.dataset.accessAction||element.dataset.accessSetting,actions=actionsFor(action);
   if(disabled(action)){event.preventDefault();event.stopImmediatePropagation();return;}
+  // Export validates the selection first, then requests one approval for all selected data.
+  if(action==='export'&&mode(action)==='guardian')return;
   if(event.type==='click'&&permit&&permit.actions.includes(action)&&(action==='playlistAdd'||event.target.closest('#edit-game-cover,#playlist-confirm-accept'))){
     event.preventDefault();event.stopImmediatePropagation();const target=event.target.closest('button,a');if(await enter(action)){replaying.add(target);target.click();replaying.delete(target);}return;
   }
@@ -222,7 +227,7 @@
          ? (configured ? 'guardian' : 'allow')
          : currentRule.mode || 'allow';
      select.disabled = action === 'wipe' || (isFamily && admin && configured);
-     if (action === 'wipe') select.dataset.tooltip = 'Wipe always requires the Guardian PIN when one is configured.';
+     if (action === 'wipe') select.dataset.tooltip = 'Wipe requires a Guardian PIN while family profiles are enabled.';
 
      let category;
      const defaultLevel = levels?.[action];
@@ -302,11 +307,11 @@
      configured: state.configured
    });
  }
- async function prepareFamily(){if(state.configured&&!await enter('admin'))return false;await refresh(true);const remember=state.policy.remember||{enabled:true,minutes:5};$('family-remember-enabled').checked=remember.enabled;$('family-remember-minutes').value=remember.minutes;$('family-remember-minutes').disabled=!remember.enabled;$('family-new-pin').value='';$('family-confirm-pin').value='';$('family-pin-label').textContent=state.configured?'New PIN':'PIN';$('family-status').textContent='';$('family-remove').hidden=!state.configured;$('family-open-pin').textContent='PIN Settings';$('family-open-pin').hidden=!state.configured;policyRows();return true;}
+ async function prepareFamily(){if(state.configured&&!await enter('admin'))return false;await refresh(true);const remember=state.policy.remember||{enabled:true,minutes:5};$('family-remember-enabled').checked=remember.enabled;$('family-remember-minutes').value=remember.minutes;$('family-remember-minutes').disabled=!remember.enabled;$('family-new-pin').value='';$('family-confirm-pin').value='';$('family-pin-label').textContent=state.configured?'New PIN':'PIN';$('family-status').textContent='';policyRows();return true;}
  async function openFamily(){if(await prepareFamily()){await window.GameShelfProfiles?.refreshControls?.();openModal($('family-controls-dialog'));}}
  async function openPIN(selectedGuardian){
   if(pinSettingsResolve)return false;
-  if(!$('family-dialog').open&&!await prepareFamily())return false;
+  if(!await prepareFamily())return false;
   const profileData=await (await window.fetch('/api/profiles?manage=1')).json();
   guardianProfiles=profileData.profiles||[];
   const profilesEnabled=!!(profileData.enabled||window.GameShelfProfiles?.isEnabled?.());
@@ -408,7 +413,6 @@
  }
  $('family-guardian-select').addEventListener('change',()=>{syncGuardianName();$('family-new-pin').value='';$('family-confirm-pin').value='';});
  $('family-guardian-remove').addEventListener('click',()=>GameShelfProfiles.removeGuardian($('family-guardian-select').value));
- $('family-open-pin').addEventListener('click',()=>openPIN().catch(error=>showNotification(error.message,'error')));
  for(const id of ['family-pin-close','family-pin-cancel'])$(id).addEventListener('click',()=>$('family-pin-dialog').close());
  $('family-pin-save').addEventListener('click',async()=>{
   const guardianID=$('family-guardian-select').value||'guardian-1',wasConfigured=state.configured,pin=$('family-new-pin').value,minutes=Number($('family-remember-minutes').value);
@@ -416,9 +420,6 @@
   if(!Number.isInteger(minutes)||minutes<1||minutes>60){showNotification('Choose 1–60 minutes.','error');return;}
   if(await savePolicy(pin,{enabled:$('family-remember-enabled').checked,minutes},$('family-pin-save'))){pinSettingsSaved=true;$('family-pin-dialog').close();policyRows();if(pin&&wasConfigured)$('family-dialog').close();}
  });
- $('guardian-second-no').addEventListener('click',()=>$('guardian-second-dialog').close());
- $('guardian-second-yes').addEventListener('click',()=>{$('guardian-second-dialog').addEventListener('close',()=>{window.GameShelfProfiles?.createSecondGuardian?.().catch(error=>showNotification(error.message,'error'));},{once:true});$('guardian-second-dialog').close();});
- $('guardian-second-dialog').addEventListener('cancel',event=>{event.preventDefault();$('guardian-second-dialog').close();});
  async function applyLease(leaseResult){
   permit=null;
   if(leaseResult?.lease)menuLease={lease:leaseResult.lease,expiresAt:leaseResult.expiresAt,gates:leaseResult.gates||{admin:true}};
@@ -427,14 +428,12 @@
  }
  $('family-pin-dialog').addEventListener('close',()=>{$('family-current-pin').value='';$('family-new-pin').value='';$('family-confirm-pin').value='';const resolve=pinSettingsResolve;pinSettingsResolve=null;resolve?.(pinSettingsSaved);});
  addEventListener('DOMContentLoaded',()=>closeOnBackdropClick($('family-pin-dialog')));
- $('family-remove').addEventListener('click',()=>openModal($('family-remove-dialog')));for(const id of ['family-remove-close','family-remove-cancel'])$(id).addEventListener('click',()=>$('family-remove-dialog').close());
- $('family-remove-confirm').addEventListener('click',async()=>{if(!await ask(['admin']))return;const response=await window.fetch('/api/access',{method:'DELETE'});if(!response.ok){showNotification('Could not remove family controls.');return;}await refresh();await loadServerSettings();$('family-remove-dialog').close();$('family-dialog').close();showNotification('Family controls removed.');});
- addEventListener('DOMContentLoaded',()=>{closeOnBackdropClick($('pin-dialog'),()=>closePrompt(false));closeOnBackdropClick($('family-dialog'));closeOnBackdropClick($('family-controls-dialog'));closeOnBackdropClick($('family-remove-dialog'));});
+ addEventListener('DOMContentLoaded',()=>{closeOnBackdropClick($('pin-dialog'),()=>closePrompt(false));closeOnBackdropClick($('family-dialog'));closeOnBackdropClick($('family-controls-dialog'));});
  addEventListener('focus',()=>{if(loaded)refresh().catch(()=>{});});setInterval(()=>{if(loaded&&document.visibilityState==='visible')refresh().catch(()=>{});},30000);
  async function enter(action){
   const level=action==='settings'&&typeof settingsLevel!=='undefined'?settingsLevel:undefined;
   const response=await window.fetch('/api/access/enter',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({action,level})});
-  if(response.status===428&&!state.configured&&['settings','advanced'].includes(action)){await openFamily();$('family-open-pin').click();return false;}
+  if(response.status===428&&!state.configured&&['settings','advanced'].includes(action)){await openFamily();await openPIN();return false;}
   if(response.ok&&response.status!==204){const result=await http.readJSON(response);if(result?.lease)menuLease=result;refreshUI();}if(response.ok&&['libraryManager','sources','storage','refresh','logging','health'].includes(action)&&!await loadServerSettings()){showNotification('Could not load settings. Please try again.','error');return false;}return response.ok;
  }
  async function leave(scope) {

@@ -76,16 +76,18 @@ func TestMultiRoleAssignmentsBackupRoundTripAndStarterRoles(t *testing.T) {
 	if !p.AllowMultipleRoles || !reflect.DeepEqual(p.Roles, []string{"adult", "child"}) || len(p.Groups) != 0 || rules["settings"].Mode != "allow" || rules["wipe"].Mode != "guardian" {
 		t.Fatal("multi-role grants missing", p, rules)
 	}
-	data, err := encodeProfilesBackup("")
+	backupKey := base64.StdEncoding.EncodeToString([]byte("TestBackup7!"))
+	data, err := encodeProfilesBackup(backupKey)
 	if err != nil {
 		t.Fatal(err)
 	}
-	if strings.Contains(string(data), `"groups"`) || strings.Contains(string(data), `"inheritLibraries"`) {
-		t.Fatalf("new backup serialized legacy group fields: %s", string(data))
-	}
-	restored, err := decodeProfilesBackup(data, "")
+	restored, err := decodeProfilesBackup(data, backupKey)
 	if err != nil || !reflect.DeepEqual(restored.Profiles[p.ID].Roles, []string{"adult", "child"}) || !restored.Profiles[p.ID].AllowMultipleRoles {
 		t.Fatal("multi-role profile lost in backup", err)
+	}
+	decoded, err := json.Marshal(restored)
+	if err != nil || strings.Contains(string(decoded), `"groups"`) || strings.Contains(string(decoded), `"inheritLibraries"`) {
+		t.Fatal("restored backup retained legacy group fields", err)
 	}
 	if w := familyCall(t, handleProfiles, "POST", "/api/profiles", map[string]any{"operation": "deleteRole", "role": familyRole{ID: "adult"}}, nil); w.Code != 409 {
 		t.Fatal("built-in role removed", w.Code)
@@ -692,11 +694,12 @@ func TestRemoveGuardianPreservesOtherIdentityAndLastRemovalNeedsConsent(t *testi
 	if err := autoGuardianProfile("guardian-1"); err != nil {
 		t.Fatal(err)
 	}
-	backup, err := encodeProfilesBackup("")
+	backupKey := base64.StdEncoding.EncodeToString([]byte("TestBackup7!"))
+	backup, err := encodeProfilesBackup(backupKey)
 	if err != nil {
 		t.Fatal(err)
 	}
-	imported, err := decodeProfilesBackup(backup, "")
+	imported, err := decodeProfilesBackup(backup, backupKey)
 	if err != nil || imported.GuardianNames["guardian-1"] != "Pat" || imported.GuardianNames["guardian-2"] != "Sam" {
 		t.Fatal("Guardian nicknames missing from backup", err)
 	}

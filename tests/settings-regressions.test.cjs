@@ -2,6 +2,62 @@ const {test}=require('node:test');
 const assert=require('node:assert/strict');
 const {fullUI}=require('./browser-fixture.cjs');
 
+test('Advanced settings reviews setup defaults, cancels safely and only posts the reviewed revision',()=>{
+ const r=fullUI(`
+  const previous=window.fetch, launch=$('open-revert-settings'), dialog=$('revert-settings-dialog');
+  let posts=0,legacy=true;
+  window.fetch=async(url,options)=>{
+   if(url!=='/api/server-settings/revert')return previous(url,options);
+   if(legacy)return new Response('No saved defaults',{status:409});
+   if(options.method==='POST'){
+    result.match=options.headers['If-Match'];
+    return ++posts===1?new Response('Review again',{status:412}):new Response(null,{status:204});
+   }
+   return new Response(JSON.stringify({refreshInterval:'48h',health:{enabled:true,intervalSeconds:300},verbose:true,logOptions:{system:true},preferences:{theme:'light'}}),{headers:{ETag:'"setup"'}});
+  };
+  $('build-info').click();await pause();result.basic=!!launch.getClientRects().length;
+  $('settings-advanced').click();await pause();result.advanced=!!launch.getClientRects().length;
+  launch.focus();launch.click();await pause();
+  result.legacy=$('revert-apply').disabled&&$('revert-status').textContent==='No saved defaults';
+  $('revert-cancel').click();await pause();legacy=false;
+  launch.click();await pause();
+  const review=dialog.querySelector('.gs-revert-review');
+  result.scroll=review.scrollHeight>review.clientHeight&&review.scrollWidth<=review.clientWidth;
+  result.list=review.querySelectorAll('li').length>10&&review.textContent.includes('48h')&&review.textContent.includes('light');
+  result.fits=dialog.getBoundingClientRect().right<=innerWidth&&$('revert-apply').getBoundingClientRect().bottom<=innerHeight;
+  $('revert-cancel').click();await pause();result.cancel=!dialog.open&&posts===0&&document.activeElement===launch;
+  launch.click();await pause();$('revert-apply').click();await pause();
+  result.stale=$('revert-apply').disabled&&$('revert-status').textContent==='Review again';
+  $('revert-close').click();await pause();launch.click();await pause();
+  localStorage.setItem('gameshelf:cart','["game"]');
+  $('revert-apply').click();$('revert-apply').click();await pause();
+  result.saved=posts===2&&localStorage.getItem('gameshelf:theme')==='light'&&localStorage.getItem('gameshelf:cart')==='["game"]';
+ `,{configured:false,width:320,height:640,live:true});
+ assert.deepEqual(r,{basic:false,advanced:true,legacy:true,scroll:true,list:true,fits:true,cancel:true,match:'"setup"',stale:true,saved:true});
+});
+
+test('Revert Settings respects disabled actions and keeps the review usable across palettes',()=>{
+ const r=fullUI(`
+  const launch=$('open-revert-settings'), previous=window.fetch;
+  $('build-info').click();await pause();$('settings-advanced').click();await pause();
+  result.blocked=launch.inert;
+  accessState.policy.rules={};await GameShelfAccess.refresh();
+  window.fetch=async(url,options)=>url==='/api/server-settings/revert'
+   ?new Response(JSON.stringify({refreshInterval:'0',health:{enabled:false,intervalSeconds:300},verbose:false,logOptions:{}}),{headers:{ETag:'"setup"'}})
+   :previous(url,options);
+  launch.click();await pause();
+  result.failures=[];
+  for(const option of $('theme-select').options){
+   if(['random','system'].includes(option.value))continue;
+   document.body.dataset.theme=document.documentElement.dataset.theme=option.value;
+   const dialog=$('revert-settings-dialog'), review=dialog.querySelector('.gs-revert-review');
+   if(!dialog.open||review.scrollWidth>review.clientWidth||dialog.scrollWidth>dialog.clientWidth||
+      $('revert-apply').disabled||document.activeElement!==$('revert-cancel'))result.failures.push(option.value);
+  }
+ `,{configured:false,rules:{logging:{mode:'disable'}}});
+ assert.deepEqual(r,{blocked:true,failures:[]});
+});
+
 test('health monitoring accepts blank and zero as off and saves while unchecked',()=>{
  const r=fullUI(`
   GameShelfAccess.enter=async()=>true;$('open-library-health').click();await pause();result.saved=[];
@@ -16,7 +72,7 @@ test('health monitoring accepts blank and zero as off and saves while unchecked'
 });
 
 test('sort trigger hint stays hidden for the whole open menu lifetime',()=>{
- const r=fullUI(`$('sort-button').click();$('sort-button').dispatchEvent(new PointerEvent('pointerover',{bubbles:true}));await pause(220);result.openHint=$('app-tooltip').matches(':popover-open');$('sort-button').click();$('sort-button').dispatchEvent(new PointerEvent('pointerover',{bubbles:true}));await pause(220);result.closedHint=$('app-tooltip').matches(':popover-open');`);
+ const r=fullUI(`$('sort-button').click();$('sort-button').dispatchEvent(new PointerEvent('pointerover',{bubbles:true}));await pause(220);result.openHint=$('app-tooltip').matches(':popover-open');$('sort-button').click();$('sort-button').dispatchEvent(new PointerEvent('pointerover',{bubbles:true}));await pause(220);result.closedHint=$('app-tooltip').matches(':popover-open');`,{live:true});
  assert.equal(r.openHint,false);assert.equal(r.closedHint,true);
 });
 
@@ -42,8 +98,64 @@ test('log checklist filters immediately, clears, and closes with Escape',()=>{
   $('logs-filter-system').click();result.changed=!$('logs-clear-filters').hidden;result.count=$('logs-filter-count').textContent;
   $('logs-filter-library').focus();$('logs-filter-library').dispatchEvent(new KeyboardEvent('keydown',{key:'Escape',bubbles:true,cancelable:true}));result.closed=!$('logs-filter-dropdown').open;result.dialog=$('logs-dialog').open;result.focus=document.activeElement.tagName;
   $('logs-clear-filters').click();result.clear=$('logs-clear-filters').hidden&&[...document.querySelectorAll('#logs-filters input')].every(n=>n.checked);
- `,{live:true});
+ `, {live:true});
  assert.deepEqual(r,{initial:true,open:true,changed:true,count:'7 of 8',closed:true,dialog:true,focus:'SUMMARY',clear:true});
+});
+
+test('log sources summary hides triangle, attaches flush across UI scales, and centers Clear filters',()=>{
+ const r=fullUI(`
+  $('view-logs').click();await pause();
+  const dropdown=$('logs-filter-dropdown'),summary=dropdown.querySelector('summary'),menu=$('logs-filter-options'),clear=$('logs-clear-filters');
+  const beforeStyle=getComputedStyle(summary,'::before');
+  result.noTriangle=beforeStyle.display==='none'||beforeStyle.content==='none';
+  result.scales=[];
+  for(const scale of [1,1.35]){
+   uiScale=scale;applyUIScale();await pause();
+   summary.click();await pause();
+   $('logs-filter-system').click();await pause();
+   const s=summary.getBoundingClientRect(),m=menu.getBoundingClientRect(),c=clear.getBoundingClientRect();
+   result.scales.push({
+    scale,
+    leftDiff:Math.abs(m.left-s.left),
+    widthDiff:Math.abs(m.width-s.width),
+    gap:m.top-s.bottom,
+    centerDiff:Math.abs((c.top+c.height/2)-(s.top+s.height/2))
+   });
+   $('logs-clear-filters').click();
+   if(dropdown.open){summary.click();await pause();}
+  }
+ `,{width:1280,live:true});
+ assert.equal(r.noTriangle,true);
+ for(const x of r.scales){
+  assert.ok(x.leftDiff<=1.5,JSON.stringify(x));
+  assert.ok(x.widthDiff<=1.5,JSON.stringify(x));
+  assert.ok(x.gap>=-2.5&&x.gap<=0.5,JSON.stringify(x));
+  assert.ok(x.centerDiff<=2,JSON.stringify(x));
+ }
+});
+
+test('overriding unlimited log days does not autofill 7 while retaining validation and saved values',()=>{
+ const r=fullUI(`
+  $('build-info').click();$('settings-advanced').click();$('configure-logs').click();await pause();
+  result.initial={checked:$('log-override-days').checked,disabled:$('log-days').disabled,value:$('log-days').value,placeholder:$('log-days').placeholder};
+  $('log-override-days').click();await pause();
+  result.overridden={disabled:$('log-days').disabled,value:$('log-days').value};
+  $('log-config-save').click();await pause();
+  result.emptyValidation={open:$('log-config-dialog').open,status:$('log-config-status').textContent};
+  $('log-days').value='14';$('log-config-save').click();await pause();
+  result.saved={open:$('log-config-dialog').open,overrideDays:config.logOptions.overrideDays,days:config.logOptions.days};
+  $('configure-logs').click();await pause();
+  result.reopened={checked:$('log-override-days').checked,value:$('log-days').value};
+  $('log-override-days').click();$('log-config-save').click();await pause();
+  result.unlimited={overrideDays:config.logOptions.overrideDays,days:config.logOptions.days};
+ `,{configured:false,live:true});
+ assert.deepEqual(r.initial,{checked:false,disabled:true,value:'',placeholder:'∞'});
+ assert.deepEqual(r.overridden,{disabled:false,value:''});
+ assert.equal(r.emptyValidation.open,true);
+ assert.match(r.emptyValidation.status,/1–3650/);
+ assert.deepEqual(r.saved,{open:false,overrideDays:true,days:14});
+ assert.deepEqual(r.reopened,{checked:true,value:'14'});
+ assert.deepEqual(r.unlimited,{overrideDays:false,days:0});
 });
 
 test('changed dialogs and log dropdown fit every palette on mobile and desktop',()=>{

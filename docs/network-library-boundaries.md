@@ -18,9 +18,10 @@ other. Treat the server and its administrator as trusted.
    profiles have different game/library access. Avoid hard links or bind aliases
    to private data too: an alias presented as a regular file is indistinguishable
    to these clients. Maintain this policy when changing files or server settings.
-4. In setup or Library Sources, edit the network location, confirm **I configured
-   this source's server-side library boundary and link policy**, then test and
-   save. Saving edits in Library Sources also requires saving the source list.
+4. In setup or Library Sources, enter the connection details, then check the box
+   confirming the server limits access to this library and blocks links and aliases
+   to other folders or games. Test and save the location. In Library Sources,
+   also save the source list.
 
 Confirmation is an operator attestation. The backend blocks unconfirmed sources
 before credential helper processes, key discovery, connector slots, listings,

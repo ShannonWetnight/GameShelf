@@ -161,6 +161,14 @@ coverage in tests and review records.
 
 ### Layout and type
 
+Use the shared rem tokens in `web/styles.css` for text. At a 16px root,
+`--type-dialog` is 20px for dialog and tour headings, `--type-body` 16px for
+prose, `--type-title` 15px for item names, `--type-section` 14px for legends,
+`--type-control` 14px for fields, options and actions, `--type-help` 13px for
+descriptions and metadata, and `--type-compact` 12px for badges and counters.
+Keep branding, display headings, icon glyphs and the fixed Settings switch
+independent. Check computed sizes after theme and mobile rules apply.
+
 - **Profile photo G2 corner standard:** Every profile photo surface and sibling
   profile tile must share `--profile-photo-radius` and `--profile-photo-corner-shape`
   from `web/styles.css` rather than defining per-surface radii:
@@ -285,6 +293,16 @@ destructive consequences, and validation recovery must remain discoverable
 without hovering. Test keyboard focus and dismissal as well as pointer hover.
 
 ## 7. Dialogs and long forms
+
+Place each `.gs-settings-close` X with an ID ending in `-close` 10 CSS px
+inside both the top and right borders of its panel (11px from the outer
+edge at 100% scale). Measure the button box, including on scrolling dialogs,
+at the initial scroll position. The tour uses its tooltip as the panel.
+Reserve room for wrapped titles, neighboring actions and the focus ring.
+Keep the Settings switch and X together in both modes and the Application
+Logs actions and X together in their existing inline groups. Library Health
+and Health Logs follow the standard corner rule. Do not move other icon
+buttons that share the close button class.
 
 Reuse native dialog semantics and the common open/close/backdrop helpers. Keep a
 clear heading, named close control, logical initial focus, and focus within the

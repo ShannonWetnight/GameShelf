@@ -827,7 +827,7 @@ func openUploadedCoverForBackup(dirName, coverPath string) (*os.File, error) {
 	if err != nil {
 		return nil, err
 	}
-	file, _, err := openRegularFile(root, rel)
+	file, _, err := openRegularFile(root, filepath.ToSlash(rel))
 	return file, err
 }
 
@@ -842,7 +842,7 @@ func openFolderCoverForBackup(entry gameEntry) (*os.File, error) {
 	if err != nil {
 		return nil, err
 	}
-	file, _, err := openRegularFile(root, rel)
+	file, _, err := openRegularFile(root, filepath.ToSlash(rel))
 	return file, err
 }
 
@@ -1584,6 +1584,7 @@ func sanitizeFilename(name string) string {
 }
 
 type serverSettings struct {
+	onboarding json.RawMessage // private to the local settings file
 	Access *accessPolicy `json:"access,omitempty"`
 	Health *healthOptions `json:"health,omitempty"`
 	SetupCompleted bool `json:"setupCompleted,omitempty"`
@@ -1807,9 +1808,13 @@ func initializeServerSettings() serverSettings {
 	value := defaults
 	contents, err := os.ReadFile(settingsFile())
 	if err == nil {
-		if jsonErr := json.Unmarshal(contents, &value); jsonErr != nil || validateServerSettings(value) != nil {
+		disk := storedSettings{serverSettings: value}
+		if jsonErr := json.Unmarshal(contents, &disk); jsonErr != nil || validateServerSettings(disk.serverSettings) != nil {
 			logEvent("errors", "invalid saved server settings; using container defaults")
 			value = defaults
+		} else {
+			value = disk.serverSettings
+			value.onboarding = disk.Onboarding
 		}
 	} else if !os.IsNotExist(err) {
 		logEvent("errors", "server settings unavailable: %v", err)
@@ -1830,11 +1835,15 @@ func saveServerSettings(value serverSettings) error {
 	if secretsErr != nil {
 		return secretsErr
 	}
+	return persistServerSettings(value)
+}
+
+func persistServerSettings(value serverSettings) error {
 	value.LogOptions = normalizeLogOptions(value.LogOptions)
 	if err := validateServerSettings(value); err != nil {
 		return err
 	}
-	if err := saveJSONFile(settingsFile(), value, 0600); err != nil {
+	if err := saveJSONFile(settingsFile(), value.forStorage(), 0600); err != nil {
 		return err
 	}
 	settingsMu.Lock()
@@ -1867,6 +1876,7 @@ func handleServerSettings(w http.ResponseWriter, r *http.Request) {
 		old := configuredSettings
 		settingsMu.RUnlock()
 		value.Access=publicAccessPolicy(old.Access)
+		value.onboarding = old.onboarding
 		if !hasLibrary(value) && !value.SetupCompleted && !setupRequired.Load() {
 			http.Error(w, "choose at least one library folder", http.StatusBadRequest)
 			return

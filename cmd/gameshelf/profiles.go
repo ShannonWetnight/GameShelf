@@ -146,6 +146,7 @@ type profileContext struct {
 	PINAuthenticated bool
 }
 type profileContextKey struct{}
+type familyExportKey struct{}
 
 var profileMu sync.Mutex
 var profileSessions = map[string]profileSession{}
@@ -561,7 +562,7 @@ func profileGame(r *http.Request, entry *gameEntry) Game {
 }
 func combinedAccessPolicy(r *http.Request, policy *accessPolicy) *accessPolicy {
 	view := profileView(r)
-	if view == nil {
+	if view == nil && r.Context().Value(familyExportKey{}) != true {
 		return policy
 	}
 	result := &accessPolicy{Rules: map[string]accessRule{}}
@@ -570,6 +571,14 @@ func combinedAccessPolicy(r *http.Request, policy *accessPolicy) *accessPolicy {
 		for action, rule := range policy.Rules {
 			result.Rules[action] = rule
 		}
+	}
+	// A role can still disable export, but cannot weaken this requirement.
+	if rule := result.Rules["export"]; rule.Mode != "disable" {
+		rule.Mode = "guardian"
+		result.Rules["export"] = rule
+	}
+	if view == nil {
+		return result
 	}
 	for action, role := range view.Rules {
 		rule := result.Rules[action]
@@ -611,6 +620,10 @@ func profileGate(next http.Handler) http.Handler {
 			return
 		}
 		enabled := db.Enabled && !setupRequired.Load()
+		// A Guardian menu or setup can reach the access gate without a profile.
+		if db.Enabled {
+			r = r.WithContext(context.WithValue(r.Context(), familyExportKey{}, true))
+		}
 		session, ok := profileSessions[profileCookie(r)]
 		if ok && (session.Home != settingsHome || session.Epoch != db.Epoch || time.Now().After(session.Until)) {
 			ok = false
@@ -771,7 +784,7 @@ func handleProfiles(w http.ResponseWriter, r *http.Request) {
 				colors[id] = role.Color
 			}
 			return colors
-		}(), "active": current, "hasProfileData": func() bool { _, err := os.Stat(profilePath()); return err == nil }()})
+		}(), "active": current, "backupRequiresPassphrase": profileBackupNeedsKey(db), "hasProfileData": func() bool { _, err := os.Stat(profilePath()); return err == nil }()})
 		return
 	}
 	if r.Method != "POST" {

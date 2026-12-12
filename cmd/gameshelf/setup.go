@@ -150,7 +150,7 @@ func setupGate(next http.Handler) http.Handler {
 				return
 			}
 		}
-		configuration := strings.HasPrefix(r.URL.Path, "/api/profiles") || strings.HasPrefix(r.URL.Path, "/api/access") || strings.HasPrefix(r.URL.Path, "/api/health") || r.URL.Path == "/api/settings-events" || r.URL.Path == "/api/setup/restart" || r.URL.Path == "/api/library-restore" || r.URL.Path == "/api/setup" || r.URL.Path == "/api/network-test" || r.URL.Path == "/api/source-status" || r.URL.Path == "/api/library-folders" || r.URL.Path == "/api/server-settings" || r.URL.Path == "/api/server-settings/reset" || r.URL.Path == "/api/version" || r.URL.Path == "/api/logs"
+		configuration := strings.HasPrefix(r.URL.Path, "/api/profiles") || strings.HasPrefix(r.URL.Path, "/api/access") || strings.HasPrefix(r.URL.Path, "/api/health") || r.URL.Path == "/api/settings-events" || r.URL.Path == "/api/setup/restart" || r.URL.Path == "/api/library-restore" || r.URL.Path == "/api/setup" || r.URL.Path == "/api/network-test" || r.URL.Path == "/api/source-status" || r.URL.Path == "/api/library-folders" || r.URL.Path == "/api/server-settings" || r.URL.Path == "/api/server-settings/reset" || r.URL.Path == "/api/server-settings/revert" || r.URL.Path == "/api/version" || r.URL.Path == "/api/logs"
 		libraryRoute := !configuration && (strings.HasPrefix(r.URL.Path, "/api/") || strings.HasPrefix(r.URL.Path, "/download") || strings.HasPrefix(r.URL.Path, "/covers/"))
 		if libraryRoute {
 			// Finish any active library responses before setup replaces runtime paths.
@@ -245,6 +245,7 @@ func handleSetup(w http.ResponseWriter, r *http.Request) {
 		}
 		settingsMu.RLock()
 		value.Access = publicAccessPolicy(configuredSettings.Access)
+		value.onboarding = configuredSettings.onboarding
 		settingsMu.RUnlock()
 		draft := r.URL.Query().Get("draft") == "1"
 		value.SetupCompleted = false
@@ -272,6 +273,7 @@ func handleSetup(w http.ResponseWriter, r *http.Request) {
 		if !draft {
 			saved.SetupCompleted = true
 			saved.SetupStatus = "complete"
+			saved.captureOnboarding()
 			if err := saveServerSettings(saved); err != nil {
 				http.Error(w, "Could not finish setup. Check saved data permissions and try again.", 503)
 				return

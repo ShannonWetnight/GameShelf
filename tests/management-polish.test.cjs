@@ -9,9 +9,16 @@ test('Family Controls opens its hub and gates management by the saved enabled st
  }
 });
 
-test('Guardian management shortcuts appear together in Basic settings and Game Over content is centered',()=>{
- const r=fullUI(`${wait}accessState.guardianProfile=true;accessState.policy.rules.admin={mode:'guardian',level:'advanced'};accessState.policy.rules.libraryManager={mode:'allow',level:'advanced'};await GameShelfAccess.refresh();$('build-info').click();await until(()=>$('settings-dialog').open,'Settings');$('settings-basic').click();const a=$('open-family-controls').closest('.gs-settings-backup'),b=$('open-library-manager').closest('.gs-settings-backup');result.dependencies=GameShelfAccess.actionsFor('libraryManager');result.basic=[a,b].every(row=>getComputedStyle(row).display!=='none');result.same=a.parentElement===b.parentElement&&a.parentElement.id==='settings-management';$('settings-advanced').click();await until(()=>$('settings-dialog').dataset.settingsLevel==='advanced','Advanced settings');const field=document.querySelector('.gs-game-over'),row=field.querySelector('.gs-settings-backup'),name=row.querySelector('strong').getBoundingClientRect(),button=$('open-reset-settings').getBoundingClientRect();const box=field.getBoundingClientRect(),legend=field.querySelector('legend').getBoundingClientRect();result.visible=box.height>0;result.boxCenter=Math.abs((button.top+button.bottom)/2-((legend.top+legend.bottom)/2+box.bottom)/2);result.center=Math.abs((name.top+name.bottom)/2-(button.top+button.bottom)/2);`,{configured:false,live:true});
- assert.equal(r.basic,true);assert.equal(r.dependencies.includes('advanced'),false);assert.equal(r.dependencies.includes('settings'),true);assert.equal(r.same,true);assert.equal(r.visible,true);assert.ok(r.boxCenter<2,JSON.stringify(r));assert.ok(r.center<2,JSON.stringify(r));
+test('Guardian management categories appear separately in Basic settings and Game Over content is centered',()=>{
+ const r=fullUI(`${wait}accessState.guardianProfile=true;accessState.policy.rules.admin={mode:'guardian',level:'advanced'};accessState.policy.rules.libraryManager={mode:'allow',level:'advanced'};await GameShelfAccess.refresh();$('build-info').click();await until(()=>$('settings-dialog').open,'Settings');$('settings-basic').click();const a=$('open-family-controls').closest('.gs-settings-backup'),b=$('open-library-manager').closest('.gs-settings-backup'),fc=$('settings-family-controls'),lm=$('settings-library-manager');result.dependencies=GameShelfAccess.actionsFor('libraryManager');result.basic=[a,b,fc,lm].every(el=>getComputedStyle(el).display!=='none');result.legends=[lm.querySelector('legend').textContent,fc.querySelector('legend').textContent];result.distinct=a.closest('fieldset')===fc&&b.closest('fieldset')===lm&&fc!==lm&&fc.parentElement===lm.parentElement&&fc.parentElement.id==='settings-management';$('settings-advanced').click();await until(()=>$('settings-dialog').dataset.settingsLevel==='advanced','Advanced settings');const field=document.querySelector('.gs-game-over'),row=field.querySelector('.gs-settings-backup'),name=row.querySelector('strong').getBoundingClientRect(),button=$('open-reset-settings').getBoundingClientRect();const box=field.getBoundingClientRect(),legend=field.querySelector('legend').getBoundingClientRect();result.visible=box.height>0;result.boxCenter=Math.abs((button.top+button.bottom)/2-((legend.top+legend.bottom)/2+box.bottom)/2);result.center=Math.abs((name.top+name.bottom)/2-(button.top+button.bottom)/2);`,{configured:false,live:true});
+ assert.equal(r.basic,true);assert.deepEqual(r.legends,['Library Manager','Family Controls']);assert.equal(r.dependencies.includes('advanced'),false);assert.equal(r.dependencies.includes('settings'),true);assert.equal(r.distinct,true);assert.equal(r.visible,true);assert.ok(r.boxCenter<2,JSON.stringify(r));assert.ok(r.center<2,JSON.stringify(r));
+});
+
+test('Library Manager and Family Controls fieldsets sit separated on desktop, stack on narrow, and respect Basic/Advanced and permissions',()=>{
+ const desktop=fullUI(`${wait}$('build-info').click();await until(()=>$('settings-dialog').open,'Settings');result.basicHidden=[$('settings-management'),$('settings-library-manager'),$('settings-family-controls')].every(el=>getComputedStyle(el).display==='none');$('settings-advanced').click();await until(()=>$('settings-dialog').dataset.settingsLevel==='advanced','Advanced settings');const lm=$('settings-library-manager').getBoundingClientRect(),fc=$('settings-family-controls').getBoundingClientRect();result.gap=fc.left-lm.right;result.aligned=Math.abs(fc.top-lm.top)<2;accessState.policy.rules.libraryManager={mode:'allow',level:'basic'};accessState.policy.rules.admin={mode:'guardian',level:'advanced',hidden:true};await GameShelfAccess.refresh();$('settings-basic').click();await until(()=>$('settings-dialog').dataset.settingsLevel==='basic','Basic settings');result.partialBasic={lm:getComputedStyle($('settings-library-manager')).display!=='none',fc:getComputedStyle($('settings-family-controls')).display==='none'};`,{configured:false,live:true,width:1280,height:900});
+ assert.equal(desktop.basicHidden,true);assert.ok(desktop.gap>=12,JSON.stringify(desktop));assert.equal(desktop.aligned,true);assert.deepEqual(desktop.partialBasic,{lm:true,fc:true});
+ const narrow=fullUI(`${wait}$('build-info').click();await until(()=>$('settings-dialog').open,'Settings');$('settings-advanced').click();await until(()=>$('settings-dialog').dataset.settingsLevel==='advanced','Advanced settings');const lm=$('settings-library-manager').getBoundingClientRect(),fc=$('settings-family-controls').getBoundingClientRect();result.stacked=fc.top>=lm.bottom&&Math.abs(fc.left-lm.left)<2&&Math.abs(fc.width-lm.width)<2;`,{configured:false,live:true,width:390,height:900});
+ assert.equal(narrow.stacked,true);
 });
 
 test('role editor persists Access, Category, Show, and color with consistent card icons and fixed Guardian branding',()=>{
@@ -42,11 +49,47 @@ test('banner remains at the top of a long library on desktop and mobile at diffe
 });
 
 // Follow the path shown in empty-shelf and recovery messages in both default views.
-test('Shelf Management guidance reaches sources and health from Guardian Basic and default Advanced',()=>{
+test('Library Manager guidance reaches sources and health from Guardian Basic and default Advanced',()=>{
  for(const guardian of [true,false]){
-  const r=fullUI(`${wait}accessState.guardianProfile=${guardian};await GameShelfAccess.refresh();$('build-info').click();await until(()=>$('settings-dialog').open,'Settings');$('settings-${guardian?'basic':'advanced'}').click();await until(()=>$('settings-dialog').dataset.settingsLevel==='${guardian?'basic':'advanced'}','settings view');const manager=$('open-library-manager');result.section=manager.closest('#settings-management').querySelector('legend').textContent;result.visible=getComputedStyle(manager.closest('.gs-settings-backup')).display!=='none';result.guidance=$('empty-hint').textContent;manager.click();await until(()=>$('library-manager-dialog').open,'Library Manager');$('open-server-settings').click();await until(()=>$('server-settings-dialog').open,'Library Sources');result.sources=$('server-settings-title').textContent;$('server-settings-close').click();await until(()=>!$('server-settings-dialog').open,'close sources');result.returned=$('library-manager-dialog').open;$('open-library-health').click();await until(()=>$('health-dialog').open,'Library Health');result.health=$('health-dialog').querySelector('h2').textContent;`,{configured:false,live:true});
-  assert.equal(r.section,'Shelf Management');assert.equal(r.visible,true);
-  assert.match(r.guidance,/Settings → Shelf Management → Library Manager → Library Sources/);
+  const r=fullUI(`${wait}accessState.guardianProfile=${guardian};await GameShelfAccess.refresh();$('build-info').click();await until(()=>$('settings-dialog').open,'Settings');$('settings-${guardian?'basic':'advanced'}').click();await until(()=>$('settings-dialog').dataset.settingsLevel==='${guardian?'basic':'advanced'}','settings view');const manager=$('open-library-manager');result.section=manager.closest('#settings-library-manager').querySelector('legend').textContent;result.visible=getComputedStyle(manager.closest('.gs-settings-backup')).display!=='none';result.guidance=$('empty-hint').textContent;manager.click();await until(()=>$('library-manager-dialog').open,'Library Manager');$('open-server-settings').click();await until(()=>$('server-settings-dialog').open,'Library Sources');result.sources=$('server-settings-title').textContent;$('server-settings-close').click();await until(()=>!$('server-settings-dialog').open,'close sources');result.returned=$('library-manager-dialog').open;$('open-library-health').click();await until(()=>$('health-dialog').open,'Library Health');result.health=$('health-dialog').querySelector('h2').textContent;`,{configured:false,live:true});
+  assert.equal(r.section,'Library Manager');assert.equal(r.visible,true);
+  assert.match(r.guidance,/Settings → Library Manager → Library Sources/);
   assert.equal(r.sources,'Library Sources');assert.equal(r.returned,true);assert.equal(r.health,'Library Health');
+ }
+});
+
+test('Family Controls disabled rows show hover and keyboard explanations and clear them on enable',async()=>{
+ const hint='Enable family profiles in Family Controls to use this option.';
+ // Disabled state: both Manage and Configure rows get tabindex, guardian tooltip, and aria-describedby.
+ {
+  const r=fullUI(`${wait}await GameShelfAccess.openFamily();await until(()=>$('family-controls-dialog').open,'Family Controls');const manageRow=$('family-open-profiles').closest('.gs-settings-backup'),configRow=$('family-configure').closest('.gs-settings-backup');await pause(80);result.manageDisabled=$('family-open-profiles').disabled;result.configDisabled=$('family-configure').disabled;result.manageTabIndex=manageRow.getAttribute('tabindex');result.configTabIndex=configRow.getAttribute('tabindex');result.manageHint=manageRow.dataset.guardianTooltip||'';result.configHint=configRow.dataset.guardianTooltip||'';const mIds=(manageRow.getAttribute('aria-describedby')||'').split(/\\s+/).filter(Boolean),mDescId=mIds.find(id=>id.startsWith('gs-tooltip-description-'));result.manageDescText=mDescId?document.getElementById(mDescId)?.textContent:'';const cIds=(configRow.getAttribute('aria-describedby')||'').split(/\\s+/).filter(Boolean),cDescId=cIds.find(id=>id.startsWith('gs-tooltip-description-'));result.configDescText=cDescId?document.getElementById(cDescId)?.textContent:'';`,{configured:false,withProfiles:true,profilesEnabled:false,live:true});
+  assert.equal(r.manageDisabled,true,'Manage button should be disabled when profiles off');
+  assert.equal(r.configDisabled,true,'Configure button should be disabled when profiles off');
+  assert.equal(r.manageTabIndex,'0','Manage row needs tabindex=0 for keyboard access to hint');
+  assert.equal(r.configTabIndex,'0','Configure row needs tabindex=0 for keyboard access to hint');
+  assert.equal(r.manageHint,hint,'Manage row guardian tooltip text');
+  assert.equal(r.configHint,hint,'Configure row guardian tooltip text');
+  assert.equal(r.manageDescText,hint,'Manage row aria-describedby span text matches hint');
+  assert.equal(r.configDescText,hint,'Configure row aria-describedby span text matches hint');
+ }
+ // Enabled state: no guardian tooltip and no tabindex on either row.
+ {
+  const r=fullUI(`${wait}await GameShelfAccess.openFamily();await until(()=>$('family-controls-dialog').open,'Family Controls');const manageRow=$('family-open-profiles').closest('.gs-settings-backup'),configRow=$('family-configure').closest('.gs-settings-backup');await pause(80);result.manageDisabled=$('family-open-profiles').disabled;result.configDisabled=$('family-configure').disabled;result.manageTabIndex=manageRow.getAttribute('tabindex');result.configTabIndex=configRow.getAttribute('tabindex');result.manageHint=manageRow.dataset.guardianTooltip||'';result.configHint=configRow.dataset.guardianTooltip||'';`,{configured:false,withProfiles:true,profilesEnabled:true,live:true});
+  assert.equal(r.manageDisabled,false,'Manage button should be enabled when profiles on');
+  assert.equal(r.configDisabled,false,'Configure button should be enabled when profiles on');
+  assert.equal(r.manageTabIndex,null,'Manage row must not have tabindex when enabled');
+  assert.equal(r.configTabIndex,null,'Configure row must not have tabindex when enabled');
+  assert.equal(r.manageHint,'','No guardian tooltip on Manage row when enabled');
+  assert.equal(r.configHint,'','No guardian tooltip on Configure row when enabled');
+ }
+ // Enable transition: hints and tabindex clear after checking profiles-enabled with pre-granted admin.
+ {
+  const r=fullUI(`${wait}accessState.grants.admin=new Date(Date.now()+60000).toISOString();await GameShelfAccess.refresh();await GameShelfAccess.openFamily();await until(()=>$('family-controls-dialog').open,'Family Controls');const manageRow=$('family-open-profiles').closest('.gs-settings-backup'),configRow=$('family-configure').closest('.gs-settings-backup');await pause(80);result.hintBefore=manageRow.dataset.guardianTooltip||'';result.tabBefore=manageRow.getAttribute('tabindex');$('profiles-enabled').click();await until(()=>!$('profiles-enabled').disabled&&!$('family-open-profiles').disabled,'profiles enabled');await pause(80);result.hintAfter=manageRow.dataset.guardianTooltip||'';result.tabAfter=manageRow.getAttribute('tabindex');result.manageEnabled=!$('family-open-profiles').disabled;result.configEnabled=!$('family-configure').disabled;`,{configured:true,withProfiles:true,profilesEnabled:false,live:true});
+  assert.equal(r.hintBefore,hint,'Hint present before enable');
+  assert.equal(r.tabBefore,'0','tabindex=0 before enable');
+  assert.equal(r.hintAfter,'','Guardian tooltip cleared after enable');
+  assert.equal(r.tabAfter,null,'tabindex removed after enable');
+  assert.equal(r.manageEnabled,true,'Manage button enabled after enable');
+  assert.equal(r.configEnabled,true,'Configure button enabled after enable');
  }
 });

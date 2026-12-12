@@ -383,9 +383,8 @@ func checkAccess(w http.ResponseWriter, r *http.Request, actions []string) bool 
 	}
 	policy = combinedAccessPolicy(r, policy)
 	wipeApproved := r.URL.Path == "/api/server-settings/reset" && hasWipeLease(r)
-	// Imported PIN rules carry no authority until a Guardian credential exists.
-	// Do not require creating a PIN merely to erase an unprotected shelf.
-	withoutPINWipe := !hasPIN && (r.URL.Path == "/api/server-settings/reset" || r.Context().Value(wipeEntryKey{}) == true)
+	// Only the wipe flow skips PIN requirements. Explicit denials still apply.
+	withoutPINWipe := (r.URL.Path == "/api/server-settings/reset" || r.Context().Value(wipeEntryKey{}) == true) && !wipeRequiresPIN()
 	required := []string{}
 	seen := map[string]bool{}
 	for _, action := range actions {
@@ -433,6 +432,12 @@ func accessRequestActions(r *http.Request, body []byte) []string {
 		return []string{"admin", "sources"}
 	case path == "/api/server-settings/reset":
 		return resetAccessActions()
+	case path == "/api/server-settings/revert":
+		actions := []string{"advanced", "admin", "refresh", "logging", "health"}
+		for _, action := range preferenceActions {
+			actions = append(actions, action)
+		}
+		return actions
 	case path == "/api/server-settings" && r.Method == "PUT":
 		if len(body) == 0 || len(body) > 524288 {
 			return []string{"sources", "storage", "refresh", "logging", "health"}
@@ -1067,7 +1072,7 @@ func handleAccessEnter(w http.ResponseWriter, r *http.Request) {
 		actions = accessDependencies(combinedAccessPolicy(r, policy), actions, true)
 	}
 	if value.Action == "wipe" {
-		if _, configured, _ := currentAccessPolicy(); configured && !hasWipeLease(r) && !checkFreshPIN(w, r, actions) {
+		if wipeRequiresPIN() && !hasWipeLease(r) && !checkFreshPIN(w, r, actions) {
 			return
 		}
 	}
@@ -1076,6 +1081,10 @@ func handleAccessEnter(w http.ResponseWriter, r *http.Request) {
 	}
 	if isMenuScope(value.Action) {
 		if value.Action == "wipe" {
+			if !wipeRequiresPIN() {
+				w.WriteHeader(http.StatusNoContent)
+				return
+			}
 			actions = []string{"wipe"}
 		}
 		issueMenuLease(w, r, actions)

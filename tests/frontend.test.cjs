@@ -104,7 +104,7 @@ function app(
     elements.set(match[1], element);
   }
   for(const match of html.matchAll(/<select[^>]*id="([^"]+)"[^>]*>([\s\S]*?)<\/select>/g)){elements.get(match[1]).options=[...match[2].matchAll(/<option value="([^"]+)">([^<]+)<\/option>/g)].map(option=>({value:option[1],text:option[2]}));}
-  for (const match of html.matchAll(/<button data-sort="([^"]+)">([^<]+)<\/button>/g)) {
+  for (const match of html.matchAll(/<button[^>]* data-sort="([^"]+)">([^<]+)<\/button>/g)) {
     const button = new Element();
     button.dataset.sort = match[1];
     button.textContent = match[2];
@@ -427,7 +427,7 @@ test('random suggestion highlights a game without downloading and avoids immedia
   ui.element('game-details-dialog').close();
   assert.equal(ui.element('search-input').value, '');
   assert.equal(ui.element('suggestion-status').textContent,
-    `Showing only ${games.find(game => game.id === firstId).name}. Use Return to go back to the library or Reroll to choose again.`);
+    `Showing only ${games.find(game => game.id === firstId).name}. Use Return to go back to the library or Roll again to choose another game.`);
 
   ui.click('random-game');
   assert.equal(ui.element('random-game').classList.contains('is-rolling'), true);
@@ -699,6 +699,8 @@ test('application logs are always available, configurable, filterable, and expor
   ui.element('log-override-days').checked = true;
   ui.element('log-override-days').emit('change');
   assert.equal(ui.element('log-days').disabled, false);
+  assert.equal(ui.element('log-days').value, '');
+  ui.element('log-days').value = '7';
   const saving = ui.click('log-config-save');
   ui.requests.find(item => item.url === '/api/server-settings').resolve(response({ restartRequired: false }));
   await saving;
@@ -904,7 +906,7 @@ test('restore previews a backup and requires acknowledgment before applying', as
     assert.equal(ui.element('restore-dialog').open, false);
     assert.equal(ui.element('settings-dialog').open, true);
     assert.equal(ui.element('notification-text').textContent, requiresLogin
-      ? 'Data restored. Enter share passwords in Settings → Shelf Management → Library Manager → Library Sources.'
+      ? 'Data restored. Enter share passwords in Settings → Library Manager → Library Sources.'
       : 'Library data restored.');
   }
 });

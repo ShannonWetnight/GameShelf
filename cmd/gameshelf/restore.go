@@ -316,6 +316,7 @@ func handleLibraryRestore(w http.ResponseWriter, r *http.Request) {
 		// credentials even when validation rejects the import.
 		var restored serverSettings
 		json.Unmarshal(archive.settings, &restored)
+		restored.onboarding = effective.onboarding
 		effective = restored
 		if record, _ := readPINRecord(); record != nil {
 			effective.Access = &accessPolicy{Rules: record.Rules, Remember: record.Remember}
@@ -342,10 +343,11 @@ func handleLibraryRestore(w http.ResponseWriter, r *http.Request) {
 	if firstSetup {
 		effective.SetupCompleted = true
 		effective.SetupStatus = "complete"
+		effective.captureOnboarding()
 	}
 	writeSettings := settingsSelected || firstSetup
 	if writeSettings {
-		archive.settings, _ = json.MarshalIndent(effective, "", "  ")
+		archive.settings, _ = json.MarshalIndent(effective.forStorage(), "", "  ")
 	}
 	if profilesSelected {
 		profileMu.Lock()

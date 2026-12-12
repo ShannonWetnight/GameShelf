@@ -113,7 +113,7 @@
   $('setup-import').addEventListener('click',()=>$('open-library-restore').click());
   $('setup-defer').addEventListener('click',async()=>{
     const button=$('setup-defer');if(button.disabled)return;button.disabled=true;$('setup-options-status').textContent='Opening your shelf…';
-    try{await jsonRequest('/api/setup?skip=1',{method:'POST'});$('setup-options-dialog').close();await boot();showNotification('Add your games later in Settings → Shelf Management → Library Manager → Library Sources.');}
+    try{await jsonRequest('/api/setup?skip=1',{method:'POST'});$('setup-options-dialog').close();await boot();showNotification('Add your games later in Settings → Library Manager → Library Sources.');}
     catch(error){$('setup-options-status').textContent=error.message;}finally{button.disabled=false;}
   });
 
@@ -125,7 +125,6 @@
       const offline = state.sources.filter(source => source.state === 'offline');
       const alert = $('source-alert'); alert.hidden = !state.busy && !offline.length;
       $('source-alert-text').textContent = state.busy ? state.message || 'Connecting to your libraries…' : `${offline.length} location${offline.length === 1 ? ' is' : 's are'} offline. Cached games remain visible; downloads require a connection and refresh.`;
-      if (state.busy && !$('setup-page').hidden) $('setup-status').textContent = state.message || 'Finding your games…';
       if (state.busy && $('server-settings-dialog').open && $('server-settings-save').disabled) $('server-settings-status').textContent = state.message || 'Reading your libraries…';
       return state;
     } catch { return null; }
@@ -201,18 +200,16 @@
     const hours = Number($('setup-refresh').value);
     if (!$('setup-refresh').value.trim() || !Number.isInteger(hours) || hours < 0 || hours > 8760) { $('setup-status').textContent = 'Choose 0–8760 whole hours.'; return; }
     const paths = roots('setup');
-    const value = { ...serverSettings, rootDir: paths[0] || '', rootDirs: paths, sources: drafts.setup, dataDir: $('setup-data').value.trim(), refreshInterval: hours === 0 ? '0' : `${hours}h` };
+    const value = { ...serverSettings, preferences: capturePreferences(), rootDir: paths[0] || '', rootDirs: paths, sources: drafts.setup, dataDir: $('setup-data').value.trim(), refreshInterval: hours === 0 ? '0' : `${hours}h` };
     const tour = $('setup-tour').checked; const controls = [...$('setup-form').querySelectorAll('input,select,button')]; controls.forEach(control => control.disabled = true);
-    $('setup-status').textContent = 'Connecting and finding your games…';
-    const progress = setInterval(readStatus, 1200);
     try {
       const result = await jsonRequest('/api/setup', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(value) });
       serverSettings = {...(result.settings || value),setupCompleted:true,setupStatus:'complete'}; if(typeof syncSetupResume==='function')syncSetupResume(); drafts.setup = []; $('setup-roots').value = ''; current.required = false;
       if(window.GameShelfProfiles&&!await GameShelfProfiles.initialize()){if(tour)localStorage.setItem('gameshelf:pending-tour','true');return;}
-      if(tour)window.GameShelfTour?.prepare();$('setup-page').hidden = true; document.body.classList.remove('gs-needs-setup'); syncSetupHeader(false);await loadGames(); showNotification('Your shelf is ready. Welcome to GameShelf!'); watchScan();
+      if(tour)window.GameShelfTour?.prepare();$('setup-page').hidden = true; document.body.classList.remove('gs-needs-setup'); syncSetupHeader(false);await loadGames(); watchScan();
       if (tour) window.GameShelfTour?.offer();
     } catch (error) { $('setup-status').textContent = error.message; }
-    finally { clearInterval(progress); controls.forEach(control => control.disabled = false);$('setup-next').disabled=sourceCount('setup')===0; }
+    finally { controls.forEach(control => control.disabled = false);$('setup-next').disabled=sourceCount('setup')===0; }
   });
 
   function editorSource() {
@@ -245,7 +242,13 @@
     $('network-advanced').open = false; invalidateTest(); updateProtocol(); openModal($('network-editor-dialog'));
   }
   async function testConnection(save = false) {
-    if (!$('network-boundary-confirmed').checked) { showNotification('Configure the server-side library boundary and link policy, then confirm it before connecting.','error'); $('network-boundary-confirmed').focus(); return; }
+    const confirmation = $('network-boundary-confirmed');
+    if (!confirmation.checked) {
+      showNotification('Confirm the server’s access and link restrictions before connecting.','error');
+      confirmation.focus({ preventScroll: true });
+      confirmation.closest('label').scrollIntoView({ block: 'center' });
+      return;
+    }
     if (testing) return; const version = editorVersion;let failed=false; networkController = new AbortController(); testing = true; $('network-test').disabled = true;$('network-test').setAttribute('aria-busy','true');animateControl($('network-test')); $('network-use').disabled = true;
 
     try {

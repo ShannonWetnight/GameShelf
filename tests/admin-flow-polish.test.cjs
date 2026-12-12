@@ -29,6 +29,53 @@ test('application log filters cannot resurrect previous logs after a failed relo
  `,{configured:false,live:true});
  assert.equal(r.content,'');assert.deepEqual(r.disabled,[true,true]);
 });
+test('export requests one Guardian approval for the selection and preserves the draft on cancellation',()=>{
+ const r=fullUI(`
+  profileState.hasProfileData=true;
+  $('build-info').click();await pause(80);$('export-library-data').click();await pause(80);
+  $('backup-key-generate').click();$('export-confirm').click();await pause(40);
+  result.prompt=[$('pin-dialog').open,$('pin-entry').getAttribute('aria-label'),$('pin-action-label').textContent];
+  $('pin-cancel').click();await pause(40);
+  result.kept=[$('export-dialog').open,!!$('export-profile-key').value,$('export-confirm').disabled];
+  $('export-profiles').click();$('export-confirm').click();await pause(40);
+  result.library=[$('pin-dialog').open,$('pin-action-label').textContent];
+  result.sent=requests.some(x=>x.url.startsWith('/api/library-backup'));
+ `,{configured:true,withProfiles:true,profilesEnabled:true,rules:{export:{mode:'guardian'}},live:true});
+ assert.deepEqual(r.prompt.slice(0,2),[true,'4-digit Guardian PIN']);assert.match(r.prompt[2],/Family Controls/);
+ assert.deepEqual(r.kept,[true,true,false]);assert.equal(r.library[0],true);assert.doesNotMatch(r.library[1],/Family Controls/);
+ assert.equal(r.sent,false);
+});
+
+test('only an explicit, acknowledged opt-out sends a plaintext profile export',()=>{
+ const r=fullUI(`
+  profileState.hasProfileData=true;
+  profileState.backupRequiresPassphrase=false;
+  $('build-info').click();await pause(80);$('export-library-data').click();await pause(80);
+  const skip=$('export-skip-key'),ack=$('export-unprotected-ack'),warning=$('export-unprotected-option');
+  result.initial=[skip.checked,$('export-skip-option').hidden,warning.hidden,$('export-profile-key-field').hidden];
+  const original=window.fetch, exports=[];
+  window.fetch=(url,options)=>{if(!url.startsWith('/api/library-backup'))return original(url,options);exports.push([url,!!options.headers['X-GameShelf-Backup-Key']]);return Promise.resolve(new Response('fixture',{status:400}));};
+  $('export-confirm').click();await pause(20);
+  result.blank=[exports.length,document.activeElement.id];
+  skip.click();
+  result.skipped=[warning.hidden,$('export-profile-key-field').hidden,ack.checked];
+  $('export-confirm').click();await pause(20);
+  result.unconfirmed=[exports.length,document.activeElement.id];
+  ack.click();$('export-confirm').click();await pause(30);
+  skip.click();result.reset=[warning.hidden,ack.checked];
+  $('backup-key-generate').click();$('export-confirm').click();await pause(30);
+  result.exports=exports;
+ `,{configured:false,withProfiles:true,profilesEnabled:false,live:true});
+ assert.deepEqual(r.initial,[false,false,true,false]);
+ assert.deepEqual(r.blank,[0,'export-profile-key']);
+ assert.deepEqual(r.skipped,[false,true,false]);
+ assert.deepEqual(r.unconfirmed,[0,'export-unprotected-ack']);
+ assert.deepEqual(r.reset,[true,false]);
+ assert.equal(r.exports.length,2);
+ assert.match(r.exports[0][0],/unprotected=1/);assert.equal(r.exports[0][1],false);
+ assert.doesNotMatch(r.exports[1][0],/unprotected/);assert.equal(r.exports[1][1],true);
+});
+
 test('restore submits an unencrypted profile backup without requiring a passphrase',()=>{
  const r=fullUI(`${wait}const original=window.fetch;let applies=0;window.fetch=(url,options)=>url.startsWith('/api/library-restore')?(url.includes('apply=1')?(applies++,Promise.resolve(new Response('Intentional fixture rejection',{status:400}))):Promise.resolve(new Response(JSON.stringify({sha256:'fixture',state:false,settings:false,covers:0,profiles:true})))):original(url,options);
  $('open-library-restore').click();const files=new DataTransfer();files.items.add(new File(['fixture'],'backup.zip',{type:'application/zip'}));$('restore-file').files=files.files;$('restore-file').dispatchEvent(new Event('change'));await until(()=>!$('restore-preview').hidden);$('restore-ack').click();$('restore-apply').click();await pause(100);result.applies=applies;result.status=$('restore-status').textContent;
@@ -70,6 +117,7 @@ test('validation rejects decimal recent-days, blank refresh interval, and unbloc
   result.disabledSizeMB=config.logOptions?.sizeMB;
   profileState.profiles=[{id:'p1',nickname:'Alex',roles:['adult']}];
   $('export-library-data').click();await pause(60);
+  result.skipHidden=$('export-skip-option').hidden;
   result.unprotectedShownWithProfiles=!$('export-unprotected-option').hidden&&getComputedStyle($('export-unprotected-option')).display!=='none';
   $('export-profiles').checked=false;$('export-profiles').dispatchEvent(new Event('change'));
   result.unprotectedHiddenWithoutProfiles=$('export-unprotected-option').hidden&&getComputedStyle($('export-unprotected-option')).display==='none';
@@ -78,7 +126,7 @@ test('validation rejects decimal recent-days, blank refresh interval, and unbloc
  assert.equal(r.recentValidClosed,true);assert.equal(r.recentStored,'14');
  assert.equal(r.refreshBlankOpen,true);assert.match(r.refreshBlankStatus,/0–8760/);assert.equal(r.refreshBlankPuts,0);
  assert.equal(r.disabledSizeSaved,true);assert.equal(r.disabledSizeMB,10);
- assert.equal(r.unprotectedShownWithProfiles,true);assert.equal(r.unprotectedHiddenWithoutProfiles,true);
+ assert.equal(r.skipHidden,true);assert.equal(r.unprotectedShownWithProfiles,false);assert.equal(r.unprotectedHiddenWithoutProfiles,true);
 });
 
 test('focus outlines, tour focus transitions/return, uppercase protocol detection, source-status focus preservation, log empty-filter message, and link rel hold',()=>{

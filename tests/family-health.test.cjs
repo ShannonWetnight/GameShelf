@@ -16,20 +16,20 @@ test('family policy greys actions, explains disabled controls with themed toolti
 test('family hub enables profiles through guided Guardian creation, exposes focused submenus, saves granular modes, and requires PIN to reopen management',()=>{
  const r=fullUI(`
   await GameShelfAccess.openFamily();result.hub=$('family-controls-dialog').open;result.hubDisabled=$('family-open-profiles').disabled&&$('family-configure').disabled;
-  $('profiles-enabled').click();await pause(100);result.wizard=$('profile-wizard-dialog').open;
+  $('profiles-enabled').click();await waitForUI(()=>$('profile-wizard-dialog').open,'first Guardian walkthrough');result.wizard=$('profile-wizard-dialog').open;
   $('wizard-nickname').value='Pat';$('wizard-next').click();$('wizard-next').click();$('wizard-next').click();
-  $('wizard-new-pin').value='7392';$('wizard-confirm-pin').value='7392';$('wizard-create').click();await pause(300);
+  $('wizard-new-pin').value='7392';$('wizard-confirm-pin').value='7392';$('wizard-create').click();await waitForUI(()=>!$('profile-wizard-dialog').open&&profileState.enabled&&!$('profiles-enabled').disabled,'first Guardian created');
   result.enabled=profileState.enabled;result.checked=$('profiles-enabled').checked;result.available=!$('family-open-profiles').disabled&&!$('family-configure').disabled;
   result.guardianCreated=profileState.profiles.some(p=>p.nickname==='Pat'&&p.usesGuardianPIN);
-  $('family-configure').click();await pause(100);result.beforeCancel=$('family-dialog').open;$('family-cancel').click();await pause(200);result.cancelled=!$('family-dialog').open;
-  $('family-open-profiles').click();await pause(100);result.manager=$('profiles-dialog').open;result.noToggle=!$('profiles-dialog').contains($('profiles-enabled'));
-  $('profiles-close').click();await pause(200);
-  $('family-configure').click();await pause(100);result.open=$('family-dialog').open;result.hint=document.querySelector('.gs-family-access:not(:disabled)').dataset.tooltip||'';
-  const row=document.querySelector('[data-action="theme"]');row.querySelector('select').value='disable';row.querySelector('input').checked=false;$('family-save').click();await pause(250);
+  $('family-configure').click();await waitForUI(()=>$('family-dialog').open,'Family Controls rules dialog');result.beforeCancel=$('family-dialog').open;$('family-cancel').click();await waitForUI(()=>!$('family-dialog').open,'cancelled rules dialog');result.cancelled=!$('family-dialog').open;
+  $('family-open-profiles').click();await waitForUI(()=>$('profiles-dialog').open,'Profile Manager');result.manager=$('profiles-dialog').open;result.noToggle=!$('profiles-dialog').contains($('profiles-enabled'));
+  $('profiles-close').click();await waitForUI(()=>!$('profiles-dialog').open,'closed Profile Manager');
+  $('family-configure').click();await waitForUI(()=>$('family-dialog').open,'reopened rules dialog');result.open=$('family-dialog').open;result.hint=document.querySelector('.gs-family-access:not(:disabled)').dataset.tooltip||'';
+  const row=document.querySelector('[data-action="theme"]');row.querySelector('select').value='disable';row.querySelector('input').checked=false;$('family-save').click();await waitForUI(()=>!$('family-dialog').open&&accessState.policy.rules.theme?.mode==='disable','saved family rules');
   result.saved=accessState.configured;result.rule=accessState.policy.rules.theme;result.disabled=$('theme-select').inert||$('theme-select').disabled;
-  $('family-controls-close').click();await pause(220);accessState.grants={};await GameShelfAccess.refresh();
+  $('family-controls-close').click();await waitForUI(()=>!$('family-controls-dialog').open,'closed Family Controls hub');accessState.grants={};await GameShelfAccess.refresh();
   const priorFetch=window.fetch;window.fetch=async(url,options)=>{if(url==='/api/access/enter')await pause(120);return priorFetch(url,options);};
-  $('open-family-controls').click();await pause(180);result.asked=$('pin-dialog').open;$('pin-cancel').click();await pause(200);result.notReopened=!$('family-controls-dialog').open;
+  $('open-family-controls').click();await waitForUI(()=>$('pin-dialog').open,'reopen PIN prompt');result.asked=$('pin-dialog').open;$('pin-cancel').click();await waitForUI(()=>!$('pin-dialog').open,'cancelled reopen PIN');await pause(40);result.notReopened=!$('family-controls-dialog').open;
  `,{configured:false,withProfiles:true,profilesEnabled:false,live:true});
  assert.equal(r.hub,true);assert.equal(r.hubDisabled,true);assert.equal(r.wizard,true);assert.equal(r.enabled,true);assert.equal(r.checked,true);assert.equal(r.available,true);assert.equal(r.guardianCreated,true);assert.equal(r.beforeCancel,true);assert.equal(r.cancelled,true);assert.equal(r.manager,true);assert.equal(r.noToggle,true);assert.equal(r.open,true);assert.equal(r.hint,'');assert.equal(r.saved,true);assert.deepEqual(r.rule,{mode:'disable',hidden:true,level:'basic'});assert.equal(r.disabled,true);assert.equal(r.asked,true);assert.equal(r.notReopened,true);
 });
