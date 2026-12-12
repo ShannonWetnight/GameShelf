@@ -176,7 +176,7 @@ func defaultProfileDB() *profileDatabase {
 				rules[action] = accessRule{Mode: "guardian"}
 			}
 		}
-		rules["wipe"] = accessRule{Mode: "guardian"}
+		rules["wipe"] = accessRule{Mode: "guardian", Hidden: item.ID == "child"}
 		roles[item.ID] = familyRole{ID: item.ID, Name: item.Name, Template: item.ID, Rules: rules}
 	}
 	return &profileDatabase{Version: 1, SelectionVersion: 1, GroupDefaultsVersion: groupMigrationVersion, Epoch: 1, Roles: roles, Profiles: map[string]familyProfile{}}
@@ -572,10 +572,13 @@ func combinedAccessPolicy(r *http.Request, policy *accessPolicy) *accessPolicy {
 			result.Rules[action] = rule
 		}
 	}
-	// A role can still disable export, but cannot weaken this requirement.
-	if rule := result.Rules["export"]; rule.Mode != "disable" {
-		rule.Mode = "guardian"
-		result.Rules["export"] = rule
+	// Export and restore require a Guardian PIN while Family Profiles are enabled.
+	// A role can still disable them, but cannot weaken the Guardian requirement.
+	for _, action := range []string{"export", "restore"} {
+		if rule := result.Rules[action]; rule.Mode != "disable" {
+			rule.Mode = "guardian"
+			result.Rules[action] = rule
+		}
 	}
 	if view == nil {
 		return result
@@ -1096,6 +1099,14 @@ func handleProfiles(w http.ResponseWriter, r *http.Request) {
 			role.Rules = defaultProfileDB().Roles["administrator"].Rules
 			role.Template = "administrator"
 			role.Color = ""
+		} else {
+			for _, action := range []string{"export", "restore"} {
+				rule := role.Rules[action]
+				if rule.Mode != "disable" {
+					rule.Mode = "guardian"
+				}
+				role.Rules[action] = rule
+			}
 		}
 		wipe := role.Rules["wipe"]
 		wipe.Mode = "guardian"

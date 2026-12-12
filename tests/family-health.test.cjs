@@ -36,9 +36,12 @@ test('family hub enables profiles through guided Guardian creation, exposes focu
 
 test('health shows themed statuses and saves monitoring separately from viewing status',()=>{
  const r=fullUI(`
- $('build-info').click();$('open-library-health').click();await pause();result.open=$('health-dialog').open;result.badges=[...document.querySelectorAll('.gs-health-badge')].map(el=>el.dataset.state);$('health-view-logs').click();await pause();result.history=$('health-history').textContent;$('health-logs-close').click();await pause();
+ $('build-info').click();$('open-library-health').click();await pause();result.open=$('health-dialog').open;result.badges=[...document.querySelectorAll('.gs-health-badge')].map(el=>el.dataset.state);$('health-view-logs').click();await pause();result.history=$('health-history').textContent;
+ const copyRect=$('health-logs-copy').getBoundingClientRect(),dlRect=$('health-logs-download').getBoundingClientRect(),closeRect=$('health-logs-close').getBoundingClientRect();
+ result.logsCloseInline={pos:getComputedStyle($('health-logs-close')).position,sameGroup:$('health-logs-close').parentElement===$('health-logs-download').parentElement&&$('health-logs-download').parentElement===$('health-logs-copy').parentElement,ordered:copyRect.right<=dlRect.left&&dlRect.right<=closeRect.left,aligned:Math.abs((copyRect.top+copyRect.height/2)-(closeRect.top+closeRect.height/2))<=1&&Math.abs((dlRect.top+dlRect.height/2)-(closeRect.top+closeRect.height/2))<=1};
+ $('health-logs-close').click();await pause();
  $('health-check').click();await pause(300);result.checked=checks;$('health-configure').click();await pause();$('health-interval').value=60;$('health-interval').dispatchEvent(new Event('input'));result.saveSize=[$('health-save').offsetWidth,$('health-save').offsetHeight];$('health-save').click();await pause();result.saved=config.health;result.banner=$('notification-text').textContent;
- `);assert.equal(r.open,true);assert.deepEqual(r.badges,['healthy','degraded']);assert.match(r.history,/Home NAS/);assert.equal(r.checked,1);assert.deepEqual(r.saved,{enabled:true,intervalSeconds:60});assert.match(r.banner,/monitoring saved/);assert.deepEqual(r.saveSize,[38,38]);
+ `);assert.equal(r.open,true);assert.deepEqual(r.badges,['healthy','degraded']);assert.match(r.history,/Home NAS/);assert.deepEqual(r.logsCloseInline,{pos:'static',sameGroup:true,ordered:true,aligned:true});assert.equal(r.checked,1);assert.deepEqual(r.saved,{enabled:true,intervalSeconds:60});assert.match(r.banner,/monitoring saved/);assert.deepEqual(r.saveSize,[38,38]);
 });
 test('one themed tooltip replaces native titles, follows changes, and closes on leaving',()=>{
  const r=fullUI(`
@@ -119,8 +122,8 @@ test('application log actions inherit accent text feedback across all themes and
 
 test('setup requires a source, shows network test banners, and puts health before its nickname',()=>{
  const r=fullUI(`window.setupMounts=[];config.rootDir='';config.rootDirs=[];await GameShelfSetup.boot();result.disabled=$('setup-next').disabled;result.hint=$('setup-next').dataset.tooltip;$('setup-next').click();result.status=$('setup-status').textContent;
- $('setup-add-network').click();$('network-url').value='smb://nas/games';$('network-url').dispatchEvent(new Event('input'));window.networkDelay=100;$('network-boundary-confirmed').checked=true;$('network-test').click();result.testingInline=!!$('network-editor-status');result.busy=$('network-test').getAttribute('aria-busy');await pause(150);result.success=$('notification-text').textContent;result.successStyle=$('notification-banner').classList.contains('gs-notification-error');$('network-boundary-confirmed').checked=true;$('network-use').click();await pause();result.enabled=!$('setup-next').disabled;result.dot=document.querySelector('#setup-source-list strong>i')?.dataset.state;
- $('setup-add-network').click();$('network-url').value='smb://bad/games';$('network-url').dispatchEvent(new Event('input'));window.networkFailure=true;$('network-boundary-confirmed').checked=true;$('network-test').click();await pause(150);result.errorBanner=$('notification-banner').classList.contains('gs-notification-error');result.message=$('notification-text').textContent;`,{setup:true});
+ $('setup-add-network').click();$('network-url').value='smb://nas/games';$('network-url').dispatchEvent(new Event('input'));window.networkDelay=100;$('network-test').click();result.testingInline=!!$('network-editor-status');result.busy=$('network-test').getAttribute('aria-busy');await pause(150);result.success=$('notification-text').textContent;result.successStyle=$('notification-banner').classList.contains('gs-notification-error');$('network-use').click();await pause();result.enabled=!$('setup-next').disabled;result.dot=document.querySelector('#setup-source-list strong>i')?.dataset.state;
+ $('setup-add-network').click();$('network-url').value='smb://bad/games';$('network-url').dispatchEvent(new Event('input'));window.networkFailure=true;$('network-test').click();await pause(150);result.errorBanner=$('notification-banner').classList.contains('gs-notification-error');result.message=$('notification-text').textContent;`,{setup:true});
  assert.equal(r.disabled,true);assert.equal(r.hint,undefined);assert.equal(r.status,'');assert.equal(r.testingInline,false);assert.equal(r.busy,'true');assert.match(r.success,/Connected/);assert.equal(r.successStyle,false);assert.equal(r.enabled,true);assert.equal(r.dot,'healthy');assert.equal(r.errorBanner,true);assert.match(r.message,/Could not connect/);
 });
 test('PIN prompt offers optional five-minute remembrance and Guardian can hide and bound it',()=>{
@@ -208,7 +211,7 @@ for (const setup of [true, false]) {
     $('network-url').value='smb://nas/new-games';$('network-url').dispatchEvent(new Event('input'));
     $('network-username').value='read-only-user';$('network-password').value='test-secret';
     result.requiresBoundary=!!dialog.querySelector('#network-boundary-confirmed');
-    $('network-boundary-confirmed').checked=true;$('network-use').click();await pause(150);result.added=!dialog.open;
+    $('network-use').click();await pause(150);result.added=!dialog.open;
     result.credentials=JSON.parse(requests.filter(r=>r.url==='/api/network-test').at(-1).body);
     document.querySelector('#${setup ? 'setup' : 'server'}-source-list [aria-label="Edit Family NAS"]').click();await pause();
     result.edit=dialog.open&&$('network-editor-title').textContent==='Edit Network Location'&&note.getBoundingClientRect().height>0;
@@ -221,7 +224,7 @@ for (const setup of [true, false]) {
    assert.match(r.text,/dedicated read-only account/);assert.match(r.text,/share configured as read-only on your server/);
    assert.equal(r.static,true);assert.equal(r.beforeFields,true);
    assert.ok(r.layouts.every(layout=>layout.visible&&layout.fits),JSON.stringify({width,layouts:r.layouts}));
-   assert.deepEqual(r.protocols,[true,true,true,true,true,true]);assert.equal(r.requiresBoundary,true);
+   assert.deepEqual(r.protocols,[true,true,true,true,true,true]);assert.equal(r.requiresBoundary,false);
    assert.equal(r.added,true);assert.equal(r.credentials.username,'read-only-user');assert.equal(r.credentials.password,'test-secret');
    assert.equal(r.edit,true);assert.equal(r.editDescription,true);assert.equal(r.cancelled,true);assert.equal(r.cleared,true);
    if(!setup){assert.equal(r.savedWarning,true);assert.equal(r.savedPassword,'');assert.equal(r.savedPlaceholder,'••••••••');}

@@ -1,11 +1,13 @@
 package main
 
 import (
+	"bytes"
 	"context"
 	"encoding/base64"
 	"encoding/json"
 	"errors"
 	"net/http"
+	"net/http/httptest"
 	"os"
 	"reflect"
 	"strings"
@@ -1571,5 +1573,198 @@ func TestAdultDisplayDefaultsPreservePersistedRolesUntilReset(t *testing.T) {
 		if loaded.Roles["adult"].Rules[action].Mode != "guardian" {
 			t.Errorf("Adult default %s lost Guardian protection", action)
 		}
+	}
+}
+
+func TestDefaultExportRestoreWipeLockedToGuardiansWhenProfilesEnabled(t *testing.T) {
+	setupFreshServer(t)
+	profileMu.Lock()
+	previousAttempts := profileAttempts
+	profileAttempts = map[string]pinBudget{}
+	profileMu.Unlock()
+	t.Cleanup(func() {
+		profileMu.Lock()
+		profileAttempts = previousAttempts
+		profileMu.Unlock()
+	})
+
+	defaults := defaultProfileDB()
+	for _, action := range []string{"export", "restore", "wipe"} {
+		if defaults.Roles["adult"].Rules[action].Mode != "guardian" {
+			t.Fatalf("adult default %s = %+v, want guardian", action, defaults.Roles["adult"].Rules[action])
+		}
+	}
+	if defaults.Roles["child"].Rules["export"] != (accessRule{Mode: "disable", Hidden: true}) ||
+		defaults.Roles["child"].Rules["restore"] != (accessRule{Mode: "disable", Hidden: true}) ||
+		defaults.Roles["child"].Rules["wipe"] != (accessRule{Mode: "guardian", Hidden: true}) {
+		t.Fatalf("child defaults unexpected: export=%+v restore=%+v wipe=%+v",
+			defaults.Roles["child"].Rules["export"], defaults.Roles["child"].Rules["restore"], defaults.Roles["child"].Rules["wipe"])
+	}
+
+	adult := createProfileForTest(t, "Alex Adult", []string{"adult"})
+	child := createProfileForTest(t, "Jamie Child", []string{"child"})
+	fc := familyCreate(t, map[string]accessRule{
+		"export":  {Mode: "guardian"},
+		"restore": {Mode: "guardian"},
+		"wipe":    {Mode: "guardian"},
+	})
+	enableProfilesForTest(t)
+
+	mux := http.NewServeMux()
+	registerAppRoutes(mux)
+	handler := setupGate(profileGate(accessGate(mux)))
+
+	// Even if a non-Guardian role attempts to save export/restore as allow, server clamps to guardian.
+	familyUnlock(t, "7392", []string{"admin"}, fc)
+	weakRole := familyRole{
+		ID:       "r-weak-data",
+		Name:     "Weak Data",
+		Template: "adult",
+		Rules: map[string]accessRule{
+			"export":  {Mode: "allow"},
+			"restore": {Mode: "pin"},
+			"wipe":    {Mode: "allow"},
+		},
+	}
+	if w := profileTestCall(t, handler, "POST", "/api/profiles", map[string]any{"operation": "role", "role": weakRole}, []*http.Cookie{fc}, nil); w.Code != 200 {
+		t.Fatalf("save role: %d %s", w.Code, w.Body.String())
+	}
+	profileMu.Lock()
+	savedDB, _ := readProfileDBLocked()
+	savedWeak := savedDB.Roles[weakRole.ID]
+	profileMu.Unlock()
+	for _, action := range []string{"export", "restore", "wipe"} {
+		if savedWeak.Rules[action].Mode != "guardian" {
+			t.Fatalf("non-guardian role weakened %s to %q", action, savedWeak.Rules[action].Mode)
+		}
+	}
+
+	// Even if a persisted role on disk had legacy allow/pin rules for export/restore,
+	// runtime combinedAccessPolicy still requires Guardian PIN while Family Profiles are enabled.
+	profileMu.Lock()
+	db, _ := readProfileDBLocked()
+	copyDB := cloneProfileDB(db)
+	rAdult := copyDB.Roles["adult"]
+	rAdult.Rules["export"] = accessRule{Mode: "allow"}
+	rAdult.Rules["restore"] = accessRule{Mode: "allow"}
+	copyDB.Roles["adult"] = rAdult
+	if err := saveProfileDBLocked(copyDB, false); err != nil {
+		profileMu.Unlock()
+		t.Fatal(err)
+	}
+	profileMu.Unlock()
+
+	adultCookie := profileLoginTest(t, adult.ID, nil)
+	adultAccess := profileTestCall(t, handler, "GET", "/api/access", nil, []*http.Cookie{adultCookie}, nil)
+	adultFamilyCookie := cookieNamed(t, adultAccess, "gameshelf-family")
+	adultCookies := []*http.Cookie{adultCookie, adultFamilyCookie}
+
+	var backup bytes.Buffer
+	if err := writeLibraryBackup(&backup, backupOptions{IncludeState: true, SelectedCovers: map[string]bool{}}); err != nil {
+		t.Fatal(err)
+	}
+	backupBytes := backup.Bytes()
+
+	// Adult cannot export, restore (preview or apply), or wipe without Guardian PIN.
+	if w := profileTestCall(t, handler, "GET", "/api/library-backup?select=1&state=1", nil, adultCookies, nil); w.Code != 423 {
+		t.Fatalf("adult export not challenged: %d %s", w.Code, w.Body.String())
+	}
+	restorePreviewReq := httptest.NewRequest("POST", "/api/library-restore", bytes.NewReader(backupBytes))
+	for _, c := range adultCookies {
+		restorePreviewReq.AddCookie(c)
+	}
+	w := httptest.NewRecorder()
+	handler.ServeHTTP(w, restorePreviewReq)
+	if w.Code != 423 {
+		t.Fatalf("adult restore preview not challenged: %d %s", w.Code, w.Body.String())
+	}
+	if w := profileTestCall(t, handler, "POST", "/api/access/enter", map[string]string{"action": "wipe"}, adultCookies, nil); w.Code != 423 {
+		t.Fatalf("adult wipe enter not challenged: %d %s", w.Code, w.Body.String())
+	}
+	if w := profileTestCall(t, handler, "POST", "/api/server-settings/reset", map[string]any{"confirm": "Game Over", "acknowledgeBackup": true}, adultCookies, nil); w.Code != 423 {
+		t.Fatalf("adult wipe reset not challenged: %d %s", w.Code, w.Body.String())
+	}
+
+	// Adult's personal PIN (2468) is rejected for export, restore, and wipe.
+	for _, action := range []string{"export", "restore", "wipe"} {
+		if w := profileTestCall(t, handler, "POST", "/api/access/unlock", map[string]any{"pin": "2468", "actions": []string{action}}, adultCookies, nil); w.Code != 401 {
+			t.Fatalf("adult personal PIN unlocked %s: %d %s", action, w.Code, w.Body.String())
+		}
+	}
+
+	// Child is explicitly denied (403) on export, restore, and wipe.
+	childCookie := profileLoginTest(t, child.ID, nil)
+	if w := profileTestCall(t, handler, "GET", "/api/library-backup?select=1&state=1", nil, []*http.Cookie{childCookie}, nil); w.Code != 403 {
+		t.Fatalf("child export not forbidden: %d %s", w.Code, w.Body.String())
+	}
+	childRestoreReq := httptest.NewRequest("POST", "/api/library-restore", bytes.NewReader(backupBytes))
+	childRestoreReq.AddCookie(childCookie)
+	w = httptest.NewRecorder()
+	handler.ServeHTTP(w, childRestoreReq)
+	if w.Code != 403 {
+		t.Fatalf("child restore not forbidden: %d %s", w.Code, w.Body.String())
+	}
+
+	// Guardian PIN (7392) can unlock export and restore.
+	if w := profileTestCall(t, handler, "POST", "/api/access/unlock", map[string]any{"pin": "7392", "actions": []string{"export", "restore"}, "remember": true}, adultCookies, nil); w.Code != 200 {
+		t.Fatalf("guardian unlock for export/restore failed: %d %s", w.Code, w.Body.String())
+	}
+	if w := profileTestCall(t, handler, "GET", "/api/library-backup?select=1&state=1", nil, adultCookies, nil); w.Code != 200 {
+		t.Fatalf("guardian-approved export failed: %d %s", w.Code, w.Body.String())
+	}
+	restorePreviewReq = httptest.NewRequest("POST", "/api/library-restore", bytes.NewReader(backupBytes))
+	for _, c := range adultCookies {
+		restorePreviewReq.AddCookie(c)
+	}
+	w = httptest.NewRecorder()
+	handler.ServeHTTP(w, restorePreviewReq)
+	if w.Code != 200 {
+		t.Fatalf("guardian-approved restore preview failed: %d %s", w.Code, w.Body.String())
+	}
+
+	// Removing the last Guardian without confirmation warns about export, restore, and wipe.
+	familyUnlock(t, "7392", []string{"admin"}, fc)
+	if w := familyCall(t, handleAccess, "DELETE", "/api/access?guardianID=guardian-1&role=adult", nil, fc); w.Code != 409 || !strings.Contains(w.Body.String(), "export, restore, and wipe") {
+		t.Fatalf("last-guardian 409 missing export/restore/wipe warning: %d %s", w.Code, w.Body.String())
+	}
+
+	// Disabling Family Profiles (even while retaining family-pin.json with guardian rules)
+	// restores unrestricted export, restore, and wipe on the shared shelf.
+	profileMu.Lock()
+	db, _ = readProfileDBLocked()
+	disabledDB := cloneProfileDB(db)
+	disabledDB.Enabled = false
+	if err := saveProfileDBLocked(disabledDB, true); err != nil {
+		profileMu.Unlock()
+		t.Fatal(err)
+	}
+	profileMu.Unlock()
+
+	sharedAccess := profileTestCall(t, handler, "GET", "/api/access", nil, nil, nil)
+	var accessReply struct {
+		Policy accessPolicy `json:"policy"`
+	}
+	if err := json.Unmarshal(sharedAccess.Body.Bytes(), &accessReply); err != nil {
+		t.Fatal(err)
+	}
+	for _, action := range []string{"export", "restore", "wipe"} {
+		if policyMode(&accessReply.Policy, action) != "allow" {
+			t.Fatalf("disabled-profiles GET /api/access kept %s=%q", action, policyMode(&accessReply.Policy, action))
+		}
+	}
+	if w := profileTestCall(t, handler, "GET", "/api/library-backup?select=1&state=1", nil, nil, nil); w.Code != 200 {
+		t.Fatalf("disabled-profiles export required PIN: %d %s", w.Code, w.Body.String())
+	}
+	sharedRestoreReq := httptest.NewRequest("POST", "/api/library-restore", bytes.NewReader(backupBytes))
+	w = httptest.NewRecorder()
+	handler.ServeHTTP(w, sharedRestoreReq)
+	if w.Code != 200 {
+		t.Fatalf("disabled-profiles restore preview required PIN: %d %s", w.Code, w.Body.String())
+	}
+	if w := profileTestCall(t, handler, "POST", "/api/access/enter", map[string]string{"action": "wipe"}, nil, nil); w.Code != 204 {
+		t.Fatalf("disabled-profiles wipe enter required PIN: %d %s", w.Code, w.Body.String())
+	}
+	if w := profileTestCall(t, handler, "POST", "/api/server-settings/reset", map[string]any{"confirm": "Game Over", "acknowledgeBackup": true}, nil, nil); w.Code != 200 {
+		t.Fatalf("disabled-profiles wipe reset failed: %d %s", w.Code, w.Body.String())
 	}
 }

@@ -40,7 +40,7 @@ type networkSource struct {
 	Domain                  string `json:"domain,omitempty"`
 	Password                string `json:"password,omitempty"`
 	HasPassword             bool   `json:"hasPassword,omitempty"`
-	ServerBoundaryConfirmed bool   `json:"serverBoundaryConfirmed,omitempty"`
+	ServerBoundaryConfirmed bool   `json:"serverBoundaryConfirmed,omitempty"` // Deprecated; accepted for legacy config/backup compatibility and ignored.
 	PasswordCipher          string `json:"passwordCipher,omitempty"`
 	HostKey                 string `json:"hostKey,omitempty"`
 	NFSVersion              int    `json:"nfsVersion,omitempty"`
@@ -62,17 +62,6 @@ var nfsBinary = "/app/gameshelf-nfs"
 var networkSecretMu sync.Mutex
 var networkSourcesMu sync.RWMutex
 var activeNetworkSources []networkSource
-var errNetworkBoundary = errors.New("Network access paused. In Library Sources, edit this location and confirm its dedicated server-side library boundary and link policy")
-
-// This records an operator's server configuration, not a client-side proof.
-// Remote protocols can expose aliases as ordinary files. No path or length
-// check in this process can replace a server-enforced namespace/link policy.
-func requireNetworkBoundary(source networkSource) error {
-	if !source.ServerBoundaryConfirmed {
-		return errNetworkBoundary
-	}
-	return nil
-}
 
 func setActiveSources(sources []networkSource) {
 	networkSourcesMu.Lock()
@@ -444,9 +433,6 @@ func remoteCommand(ctx context.Context, source networkSource, operation, relativ
 	if err != nil {
 		return nil, func() {}, err
 	}
-	if err := requireNetworkBoundary(source); err != nil {
-		return nil, func() {}, err
-	}
 	if (operation == "cat" && (relative == "" || offset < 0 || count < -1)) || (relative != "" && !safeRemotePath(relative)) {
 		return nil, func() {}, errors.New("invalid network file path or range")
 	}
@@ -692,10 +678,6 @@ func handleNetworkTest(w http.ResponseWriter, r *http.Request) {
 	source, err = normalizeNetworkSource(source)
 	if err != nil {
 		http.Error(w, err.Error(), 400)
-		return
-	}
-	if err := requireNetworkBoundary(source); err != nil {
-		http.Error(w, err.Error(), http.StatusBadRequest)
 		return
 	}
 	if source.ID == "" {
@@ -1217,9 +1199,6 @@ func listRemote(ctx context.Context, source networkSource, recursive bool) ([]re
 		return nil, err
 	}
 	source = normalized
-	if err := requireNetworkBoundary(source); err != nil {
-		return nil, err
-	}
 	if source.Protocol != "nfs" || source.NFSVersion != 0 {
 		return listRemoteVersion(ctx, source, recursive)
 	}
@@ -1414,11 +1393,7 @@ func restoreNetworkGame(source networkSource, game networkSnapshotGame, state li
 }
 
 func rejectUnavailableNetwork(w http.ResponseWriter, r *http.Request, entry *gameEntry) bool {
-	source, err := remoteSourceForEntry(entry)
-	if err == nil {
-		err = requireNetworkBoundary(source)
-	}
-	if err != nil {
+	if _, err := remoteSourceForEntry(entry); err != nil {
 		w.Header().Set("Cache-Control", "no-store")
 		http.Error(w, err.Error(), http.StatusServiceUnavailable)
 		return true

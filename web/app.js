@@ -82,6 +82,9 @@ let editorLoadVersion = 0;
 let editorOpenVersion = 0;
 let editorGridTimer;
 let editorSnap=true;
+let editorFolderImages = null;
+let editorFolderTruncated = false;
+let editorFolderScanState = 'idle';
 
 const cardMap = new Map(); // game.id -> card element
 const openDialogs = new Set();
@@ -90,21 +93,28 @@ const saveFeedbackTimers = new WeakMap();
 let notificationTimer;
 let notificationHideTimer;
 let notificationMotion;
+let settingsLevelMotions = [];
+
+function clearSettingsLevelMotions() {
+  for (const animation of settingsLevelMotions) animation?.cancel();
+  settingsLevelMotions = [];
+}
 
 let modalScrollPosition = null;
 const EAGER_COVER_COUNT = 16;
 const motionDuration = duration => Math.round(duration / (animationSpeed || 1));
 function shouldScaleAnimation(animation) {
   const target = animation.effect?.target;
-  return !(animation.id === 'gs-theme-redraw' || animation.id === 'gs-dropdown' || animation.id === 'gs-notification' || animation.id === 'gs-window-resize' || animation.id === 'gs-details-resize' || target?.closest?.('.gs-shuffle-deck, .gs-random') || target?.tagName === 'DIALOG');
+  return !(animation.id === 'gs-theme-redraw' || animation.id === 'gs-dropdown' || animation.id === 'gs-notification' || animation.id === 'gs-window-resize' || animation.id === 'gs-details-resize' || animation.id === 'gs-setting-enter' || animation.id === 'gs-setting-exit' || target?.closest?.('.gs-shuffle-deck, .gs-random') || target?.tagName === 'DIALOG');
 }
 function syncAnimationSpeed(animation) {
-  if (!shouldScaleAnimation(animation)) return;
+  if (animation.playState !== 'running' || !shouldScaleAnimation(animation)) return;
   const rate = animationSpeed || 1;
   if (animation.playbackRate !== rate) animation.updatePlaybackRate?.(rate);
 }
 function applyMotionSpeed() {
   document.body.classList.toggle('gs-no-animations', disableEffects);
+  if (disableEffects) clearSettingsLevelMotions();
   window.GameShelfRain?.refreshBackground?.();
   window.GameShelfAmbience?.refresh();
   for (const animation of document.getAnimations?.() || []) syncAnimationSpeed(animation);
@@ -123,6 +133,13 @@ function openModal(dialog) {
       if (dialog.open) return;
       openDialogs.delete(dialog);
       const parent = [...openDialogs].filter(item => item.open && !item.dataset.closing).at(-1);
+      const banner = document.getElementById('notification-banner');
+      if (banner && dialog.contains?.(banner)) {
+        const activeBanner = !banner.hidden;
+        if (banner.hidePopover && banner.matches?.(':popover-open')) banner.hidePopover();
+        (parent || document.body).appendChild(banner);
+        if (activeBanner && banner.showPopover) banner.showPopover();
+      }
       const returnTarget = dialog._returnFocus;
       dialog._returnFocus = null;
       if (returnTarget?.isConnected && (!parent || parent.contains(returnTarget)) && returnTarget.getClientRects().length) {
@@ -171,10 +188,12 @@ function showNotification(message, variant = 'success') {
   const banner = document.getElementById('notification-banner');
   banner.classList.toggle('gs-notification-warning',variant==='warning');banner.classList.toggle('gs-notification-error',variant==='error');banner.setAttribute('role',variant==='error'||variant==='warning'?'alert':'status');const mark=banner.querySelector?.('.gs-notification-check');if(mark)mark.innerHTML=variant==='error'?'<svg viewBox="0 0 20 20" aria-hidden="true"><path d="m6 6 8 8m0-8-8 8"/></svg>':variant==='warning'?'<svg viewBox="0 0 20 20" aria-hidden="true"><path d="M10 4v7m0 4h.01"/></svg>':'<svg viewBox="0 0 20 20" aria-hidden="true"><path d="m5 10 3 3 7-7"/></svg>';
   const visibleDialog = [...openDialogs].filter(dialog => dialog.open && !dialog.dataset.closing).at(-1);
-  (visibleDialog || document.body).appendChild(banner);
+  const host = visibleDialog || document.body;
+  if (banner.hidePopover && banner.matches?.(':popover-open')) banner.hidePopover();
+  host.appendChild(banner);
   document.getElementById('notification-text').textContent = message;
   clearTimeout(notificationTimer);clearTimeout(notificationHideTimer);notificationMotion?.cancel();
-  banner.hidden=false;if(banner.showPopover&&!banner.matches(':popover-open'))banner.showPopover();
+  banner.hidden=false;if(banner.showPopover&&!banner.matches?.(':popover-open'))banner.showPopover();
   banner.classList.remove('gs-notification-leaving');banner.classList.add('gs-notification-visible');
   const reduced = disableEffects || globalThis.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
   const animate=(frames,duration)=>{const motion=reduced?null:banner.animate?.(frames,{duration:motionDuration(duration),easing:'ease',fill:'both'});if(motion)motion.id='gs-notification';return motion;};
@@ -184,6 +203,24 @@ function showNotification(message, variant = 'success') {
     const hide=()=>{if(banner.hidePopover&&banner.matches(':popover-open'))banner.hidePopover();banner.hidden=true;banner.classList.remove('gs-notification-leaving');notificationMotion?.cancel();document.body.appendChild(banner);};
     notificationHideTimer=setTimeout(hide,reduced?0:motionDuration(190));
   },3500);
+}
+
+function showPendingNotice() {
+  try {
+    const revertNotice = globalThis.sessionStorage?.getItem('gameshelf:revert-notice');
+    if (revertNotice) {
+      sessionStorage.removeItem('gameshelf:revert-notice');
+      showNotification(revertNotice);
+      return;
+    }
+  } catch { /* ignore storage restrictions */ }
+  try {
+    const restoreNotice = localStorage.getItem('gameshelf:restore-notice');
+    if (restoreNotice) {
+      localStorage.removeItem('gameshelf:restore-notice');
+      showNotification(restoreNotice);
+    }
+  } catch { /* ignore storage restrictions */ }
 }
 
 function showSaveFeedback(button) {
@@ -1021,10 +1058,83 @@ async function toggleGameFiles() {
   }
 }
 
+function filterCoverFolderImages(result) {
+  return (result?.files || []).filter(file => /\.(png|jpe?g|gif|webp)$/i.test(file.path) && file.sizeBytes <= 20 * 1024 * 1024);
+}
+
+function updateCoverSourceTrigger() {
+  const trigger = document.getElementById('cover-source-trigger');
+  if (!trigger) return;
+  const label = editorImage ? 'Change cover image' : 'Choose cover image';
+  trigger.setAttribute('aria-label', label);
+  trigger.dataset.tooltip = label;
+}
+
+function setCoverFolderOptionState(state) {
+  const folderButton = document.getElementById('cover-editor-folder');
+  editorFolderScanState = state;
+  if (!folderButton) return;
+  if (state === 'available') {
+    folderButton.dataset.unavailable = 'false';
+    folderButton.setAttribute('aria-disabled', 'false');
+    delete folderButton.dataset.tooltip;
+    return;
+  }
+  folderButton.dataset.unavailable = 'true';
+  folderButton.setAttribute('aria-disabled', 'true');
+  folderButton.dataset.tooltip = state === 'checking'
+    ? 'Checking this game folder for cover images…'
+    : state === 'error'
+      ? 'Could not check this game folder for cover images.'
+      : 'No cover image found in this game folder.';
+}
+
+function closeCoverSourceMenu(restoreFocus = false) {
+  const menu = document.getElementById('cover-source-menu');
+  const trigger = document.getElementById('cover-source-trigger');
+  if (!menu || menu.hidden) return;
+  menu.hidden = true;
+  trigger?.setAttribute('aria-expanded', 'false');
+  if (restoreFocus) trigger?.focus();
+}
+
+function openCoverSourceMenu(focusTarget = null) {
+  const menu = document.getElementById('cover-source-menu');
+  const trigger = document.getElementById('cover-source-trigger');
+  if (!menu) return;
+  menu.hidden = false;
+  trigger?.setAttribute('aria-expanded', 'true');
+  if (focusTarget) focusTarget.focus();
+}
+
+function detectCoverFolderImages(game, openVersion) {
+  editorFolderImages = null;
+  editorFolderTruncated = false;
+  setCoverFolderOptionState(game.coverSource === 'folder' ? 'available' : 'checking');
+  fetch(`/api/game-files/${encodeURIComponent(game.id)}`)
+    .then(response => {
+      if (!response.ok) throw new Error(`HTTP ${response.status}`);
+      return response.json();
+    })
+    .then(result => {
+      if (editorOpenVersion !== openVersion || !document.getElementById('cover-editor-dialog').open || editorGame?.id !== game.id) return;
+      const images = filterCoverFolderImages(result);
+      editorFolderImages = images;
+      editorFolderTruncated = Boolean(result?.truncated);
+      setCoverFolderOptionState(images.length ? 'available' : 'empty');
+    })
+    .catch(() => {
+      if (editorOpenVersion !== openVersion || !document.getElementById('cover-editor-dialog').open || editorGame?.id !== game.id) return;
+      editorFolderImages = null;
+      setCoverFolderOptionState(game.coverSource === 'folder' ? 'available' : 'error');
+    });
+}
+
 function drawCoverEditor() {
   const canvas = document.getElementById('cover-editor-canvas');
   document.getElementById('cover-preview').classList.toggle('is-empty', !editorImage);
   document.getElementById('cover-mirror').setAttribute('aria-pressed', String(editorMirrored));
+  updateCoverSourceTrigger();
   const context = canvas.getContext('2d');
   context.fillStyle = '#0a1324';
   context.fillRect(0, 0, canvas.width, canvas.height);
@@ -1055,6 +1165,7 @@ function openCoverEditor(game) {
   const openVersion = ++editorOpenVersion;
   editorRotation = 0;editorMirrored=false;
   editorPan = { x: 0, y: 0 };
+  closeCoverSourceMenu(false);
   document.getElementById('cover-editor-title').textContent = game.name;
   document.getElementById('cover-editor-file').value = '';
   document.getElementById('cover-zoom').value = '1';
@@ -1064,6 +1175,7 @@ function openCoverEditor(game) {
   document.getElementById('cover-editor-save').disabled = true;
   openModal(document.getElementById('cover-editor-dialog'));
   drawCoverEditor();
+  detectCoverFolderImages(game, openVersion);
   if (game.hasCover) {
     const image = new Image();
     image.onload = () => {
@@ -1111,16 +1223,96 @@ function bindCoverEditor() {
   const canvas = document.getElementById('cover-editor-canvas');
   const status = document.getElementById('cover-editor-status');
   const save = document.getElementById('cover-editor-save');
+  const sourceAnchor = document.getElementById('cover-source-anchor');
+  const sourceTrigger = document.getElementById('cover-source-trigger');
+  const sourceMenu = document.getElementById('cover-source-menu');
+  const fileInput = document.getElementById('cover-editor-file');
+  const folderButton = document.getElementById('cover-editor-folder');
+  const populateFolderList = (images, truncated) => {
+    folderList.replaceChildren();
+    folderSave.disabled = true;
+    for (const file of images) {
+      const row = document.createElement('li');
+      const label = document.createElement('label');
+      const radio = document.createElement('input');
+      radio.type = 'radio';
+      radio.name = 'cover-folder-image';
+      radio.value = file.path;
+      radio.addEventListener('change', () => { folderSave.disabled = false; });
+      const name = document.createElement('span');
+      name.textContent = file.path;
+      label.append(radio, name);
+      row.appendChild(label);
+      folderList.appendChild(row);
+    }
+    folderStatus.textContent = images.length ? 'Choose an image to use in the cover editor.' : 'No supported image file was detected in this game folder.';
+    if (truncated) folderStatus.textContent += ' The file list was limited to the first 2,000 files.';
+  };
   document.getElementById('edit-game-cover').addEventListener('click', () => {
     const game = gamesCache.find(candidate => candidate.id === detailsGameId);
     if (game) openCoverEditor(game);
   });
   document.getElementById('cover-editor-close').addEventListener('click', () => dialog.close());
+  sourceTrigger.addEventListener('click', event => {
+    if (!sourceMenu.hidden) closeCoverSourceMenu(false);
+    else openCoverSourceMenu(event.detail === 0 ? fileInput : null);
+  });
+  sourceTrigger.addEventListener('keydown', event => {
+    if (event.key === 'ArrowDown') {
+      event.preventDefault();
+      openCoverSourceMenu(fileInput);
+    } else if (event.key === 'ArrowUp') {
+      event.preventDefault();
+      openCoverSourceMenu(folderButton);
+    } else if (event.key === 'Escape' && !sourceMenu.hidden) {
+      event.preventDefault();
+      event.stopPropagation();
+      closeCoverSourceMenu(true);
+    }
+  });
+  sourceMenu.addEventListener('keydown', event => {
+    const items = [fileInput, folderButton];
+    const index = items.indexOf(document.activeElement);
+    if (event.key === 'Escape') {
+      event.preventDefault();
+      event.stopPropagation();
+      closeCoverSourceMenu(true);
+    } else if (event.key === 'ArrowDown') {
+      event.preventDefault();
+      items[(index + 1 + items.length) % items.length].focus();
+    } else if (event.key === 'ArrowUp') {
+      event.preventDefault();
+      items[(index - 1 + items.length) % items.length].focus();
+    } else if (event.key === 'Home') {
+      event.preventDefault();
+      items[0].focus();
+    } else if (event.key === 'End') {
+      event.preventDefault();
+      items[items.length - 1].focus();
+    } else if (event.key === 'Tab') {
+      closeCoverSourceMenu(false);
+    }
+  });
+  dialog.addEventListener('pointerdown', event => {
+    if (!sourceMenu.hidden && !sourceAnchor.contains(event.target)) closeCoverSourceMenu(false);
+  });
+  dialog.addEventListener('cancel', event => {
+    if (!sourceMenu.hidden) {
+      event.preventDefault();
+      closeCoverSourceMenu(true);
+    }
+  });
   let folderLoad = 0;
-  document.getElementById('cover-editor-folder').addEventListener('click', async () => {
-    if (!editorGame) return;
+  folderButton.addEventListener('click', async () => {
+    if (!editorGame || folderButton.dataset.unavailable === 'true') return;
+    closeCoverSourceMenu(false);
     const gameId = editorGame.id;
     const request = ++folderLoad;
+    if (Array.isArray(editorFolderImages)) {
+      populateFolderList(editorFolderImages, editorFolderTruncated);
+      openModal(folderDialog);
+      return;
+    }
     folderList.replaceChildren();
     folderSave.disabled = true;
     folderStatus.textContent = 'Looking for images…';
@@ -1130,23 +1322,11 @@ function bindCoverEditor() {
       if (!response.ok) throw new Error(`HTTP ${response.status}`);
       const result = await response.json();
       if (request !== folderLoad || !folderDialog.open || editorGame?.id !== gameId) return;
-      const images = (result.files || []).filter(file => /\.(png|jpe?g|gif|webp)$/i.test(file.path) && file.sizeBytes <= 20 * 1024 * 1024);
-      for (const file of images) {
-        const row = document.createElement('li');
-        const label = document.createElement('label');
-        const radio = document.createElement('input');
-        radio.type = 'radio';
-        radio.name = 'cover-folder-image';
-        radio.value = file.path;
-        radio.addEventListener('change', () => { folderSave.disabled = false; });
-        const name = document.createElement('span');
-        name.textContent = file.path;
-        label.append(radio, name);
-        row.appendChild(label);
-        folderList.appendChild(row);
-      }
-      folderStatus.textContent = images.length ? 'Choose an image to use in the cover editor.' : 'No supported image file was detected in this game folder.';
-      if (result.truncated) folderStatus.textContent += ' The file list was limited to the first 2,000 files.';
+      const images = filterCoverFolderImages(result);
+      editorFolderImages = images;
+      editorFolderTruncated = Boolean(result.truncated);
+      setCoverFolderOptionState(images.length ? 'available' : 'empty');
+      populateFolderList(images, result.truncated);
     } catch {
       if (request === folderLoad && folderDialog.open) folderStatus.textContent = 'Could not check this game folder. Try again.';
     }
@@ -1183,19 +1363,24 @@ function bindCoverEditor() {
   closeOnBackdropClick(dialog);
   dialog.addEventListener('close', () => {
     if (dialog.open) return;
+    closeCoverSourceMenu(false);
     editorGame = null;
     editorImage = null;
     editorInitialImage = null;
+    editorFolderImages = null;
+    editorFolderTruncated = false;
+    editorFolderScanState = 'idle';
     editorLoadVersion++;
     editorOpenVersion++;
     document.getElementById('cover-preview').classList.remove('is-adjusting');
   });
   document.getElementById('cover-editor-reset').addEventListener('click', () => {
+    closeCoverSourceMenu(false);
     editorLoadVersion++;
     editorImage = editorInitialImage;
     editorRotation = 0;editorMirrored=false;
     editorPan = { x: 0, y: 0 };
-    document.getElementById('cover-editor-file').value = '';
+    fileInput.value = '';
     document.getElementById('cover-zoom').value = '1';
     document.getElementById('cover-tilt').value = '0';
     save.disabled = !editorImage;
@@ -1204,8 +1389,9 @@ function bindCoverEditor() {
     updateCoverReadouts();
     drawCoverEditor();
   });
-  document.getElementById('cover-editor-file').addEventListener('cancel', event => event.stopPropagation());
-  document.getElementById('cover-editor-file').addEventListener('change', event => {
+  fileInput.addEventListener('cancel', event => { event.stopPropagation(); closeCoverSourceMenu(false); });
+  fileInput.addEventListener('change', event => {
+    closeCoverSourceMenu(false);
     const file = event.target.files?.[0];
     if (!file) return;
     if (!file.type.startsWith('image/') || file.size > 20 * 1024 * 1024) {
@@ -1244,14 +1430,61 @@ function bindCoverEditor() {
   const snapButton=document.getElementById('cover-snap');
   snapButton.addEventListener('click',()=>{editorSnap=!editorSnap;snapButton.setAttribute('aria-pressed',String(editorSnap));snapButton.dataset.tooltip=editorSnap?'Disable edge snapping':'Enable edge snapping';snapButton.setAttribute('aria-label',snapButton.dataset.tooltip);animateControl(snapButton);});
   let pointer = null;
+  let pinch = null;
+  const activePointers = new Map();
+  const pointerDistance = () => {
+    const [a, b] = [...activePointers.values()];
+    return Math.hypot(b.x - a.x, b.y - a.y);
+  };
+  canvas.addEventListener('click', () => {
+    if (!editorImage && sourceMenu.hidden) openCoverSourceMenu(null);
+  });
+  canvas.addEventListener('wheel', event => {
+    if (!editorImage) return;
+    event.preventDefault();
+    const zoom = document.getElementById('cover-zoom');
+    const delta = event.deltaY < 0 ? 0.1 : -0.1;
+    const next = Math.min(2.5, Math.max(1, Math.round((Number(zoom.value) + delta) * 20) / 20));
+    if (next === Number(zoom.value)) return;
+    zoom.value = String(next);
+    updateCoverReadouts();
+    showCoverGrid();
+    drawCoverEditor();
+  }, { passive: false });
   canvas.addEventListener('pointerdown', event => {
     if (!editorImage) return;
-    pointer = { x:event.clientX,y:event.clientY,panX:editorPan.x,panY:editorPan.y };
-    showCoverGrid();
+    activePointers.set(event.pointerId, { x: event.clientX, y: event.clientY });
     canvas.setPointerCapture(event.pointerId);
+    if (activePointers.size === 2) {
+      pointer = null;
+      const dist = pointerDistance();
+      pinch = dist > 0 ? { dist, zoom: Number(document.getElementById('cover-zoom').value) } : null;
+      showCoverGrid();
+      return;
+    }
+    if (activePointers.size === 1) {
+      pinch = null;
+      pointer = { id: event.pointerId, x: event.clientX, y: event.clientY, panX: editorPan.x, panY: editorPan.y };
+      showCoverGrid();
+    }
   });
   canvas.addEventListener('pointermove', event => {
-    if (!pointer) return;
+    if (activePointers.has(event.pointerId)) activePointers.set(event.pointerId, { x: event.clientX, y: event.clientY });
+    if (pinch && activePointers.size === 2) {
+      const dist = pointerDistance();
+      if (dist > 0) {
+        const zoom = document.getElementById('cover-zoom');
+        const next = Math.min(2.5, Math.max(1, Math.round(pinch.zoom * (dist / pinch.dist) * 20) / 20));
+        if (next !== Number(zoom.value)) {
+          zoom.value = String(next);
+          updateCoverReadouts();
+          showCoverGrid();
+          drawCoverEditor();
+        }
+      }
+      return;
+    }
+    if (!pointer || pointer.id !== event.pointerId) return;
     editorPan.x = pointer.panX + (event.clientX - pointer.x) * canvas.width / canvas.getBoundingClientRect().width;
     editorPan.y = pointer.panY + (event.clientY - pointer.y) * canvas.height / canvas.getBoundingClientRect().height;
     if(editorSnap){
@@ -1266,7 +1499,11 @@ function bindCoverEditor() {
     drawCoverEditor();
   });
   for (const eventName of ['pointerup', 'pointercancel']) {
-    canvas.addEventListener(eventName, () => { pointer = null; });
+    canvas.addEventListener(eventName, event => {
+      activePointers.delete(event.pointerId);
+      if (activePointers.size < 2) pinch = null;
+      if (pointer?.id === event.pointerId) pointer = null;
+    });
   }
   save.addEventListener('click', async () => {
     if (!editorGame || !editorImage || save.disabled) return;
@@ -1678,7 +1915,7 @@ document.addEventListener('DOMContentLoaded', () => {
   document.body.classList.toggle('gs-show-list-images', showListImages);
   document.body.classList.toggle('gs-no-animations', disableEffects);
   loadVersion();
-  const begin=async()=>{if(window.GameShelfProfiles&&!await window.GameShelfProfiles.initialize())return;if(window.GameShelfSetup)window.GameShelfSetup.boot();else{document.body.classList.remove('gs-booting');loadServerSettings();loadGames();}};
+  const begin=async()=>{if(window.GameShelfProfiles&&!await window.GameShelfProfiles.initialize()){showPendingNotice();return;}if(window.GameShelfSetup)window.GameShelfSetup.boot();else{document.body.classList.remove('gs-booting');loadServerSettings();loadGames();showPendingNotice();}};
   if(window.GameShelfAccess)window.GameShelfAccess.initialize().then(begin).catch(()=>{document.getElementById('boot-message').textContent='Could not load family controls. Reload to try again.';document.getElementById('boot-retry').hidden=false;});else begin();
 
   /* -------- Search -------- */
@@ -1907,17 +2144,36 @@ document.addEventListener('DOMContentLoaded', () => {
     if (changingSettingsLevel || settingsLevel === level) return;
     if(level==='advanced'&&window.GameShelfAccess&&!await window.GameShelfAccess.enter('advanced'))return;
     changingSettingsLevel = true;
+    clearSettingsLevelMotions();
     const before = settingsDialog.getBoundingClientRect?.().height;
-    if (level === 'basic' && !disableEffects && !globalThis.matchMedia?.('(prefers-reduced-motion: reduce)').matches) {
-      const exits = Array.from(settingsDialog.querySelectorAll('[data-setting-level="advanced"]')).map(node =>
-        node.animate?.([{ opacity: 1, transform: 'translateY(0)' }, { opacity: 0, transform: 'translateY(-5px)' }],
-          { duration: motionDuration(220), easing: 'ease-in', fill: 'forwards' }));
-      await Promise.all(exits.map(animation => animation?.finished?.catch(() => {})));
-      exits.forEach(animation => animation?.cancel());
+    const reduced = disableEffects || globalThis.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
+    if (level === 'basic' && !reduced) {
+      const exits = Array.from(settingsDialog.querySelectorAll('[data-setting-level="advanced"]')).map(node => {
+        const animation = node.animate?.([{ opacity: 1, transform: 'translateY(0)' }, { opacity: 0, transform: 'translateY(-5px)' }],
+          { duration: motionDuration(220), easing: 'ease-in', fill: 'forwards' });
+        if (animation) animation.id = 'gs-setting-exit';
+        return animation;
+      }).filter(Boolean);
+      settingsLevelMotions = exits;
+      await Promise.all(exits.map(animation => animation.finished?.catch(() => {})));
+      if (settingsLevelMotions === exits) clearSettingsLevelMotions();
+      else exits.forEach(animation => animation.cancel());
     }
     settingsLevel = level;
     localStorage.setItem('gameshelf:settings-level', level);recordSettingChange({'settings-level':level});
     applySettingsLevel();
+    if (level === 'advanced' && !disableEffects && !globalThis.matchMedia?.('(prefers-reduced-motion: reduce)').matches) {
+      const enters = Array.from(settingsDialog.querySelectorAll('[data-setting-level="advanced"]')).map(node => {
+        const animation = node.animate?.([{ opacity: 0, transform: 'translateY(-5px)' }, { opacity: 1, transform: 'translateY(0)' }],
+          { duration: motionDuration(220), easing: 'ease-out' });
+        if (animation) animation.id = 'gs-setting-enter';
+        return animation;
+      }).filter(Boolean);
+      settingsLevelMotions = enters;
+      Promise.all(enters.map(animation => animation.finished?.catch(() => {}))).then(() => {
+        if (settingsLevelMotions === enters) settingsLevelMotions = [];
+      });
+    }
     const after = settingsDialog.getBoundingClientRect?.().height;
     if (!window.GameShelfMotion && !disableEffects && !globalThis.matchMedia?.('(prefers-reduced-motion: reduce)').matches && before && after && before !== after) settingsDialog.animate?.(
       [{ height: `${before}px`, overflow: 'hidden' }, { height: `${after}px`, overflow: 'hidden' }],
@@ -2020,8 +2276,8 @@ document.addEventListener('DOMContentLoaded', () => {
   closeOnBackdropClick(exportDialog);
   const restoreDialog = document.getElementById('restore-dialog');
   const restoreFile = document.getElementById('restore-file');
+  const restoreBrowse = document.getElementById('restore-browse');
   const restoreApply = document.getElementById('restore-apply');
-  const restoreStatus = document.getElementById('restore-status');
   const restorePreviewPanel = document.getElementById('restore-preview');
   const restoreChoices = ['restore-state', 'restore-covers', 'restore-settings','restore-health','restore-profiles'].map(id => document.getElementById(id));
   let restorePreview = null;
@@ -2034,7 +2290,8 @@ document.addEventListener('DOMContentLoaded', () => {
     restorePreview = null;
     restoreFile.value = '';document.getElementById('restore-file-name').textContent='No file chosen';document.getElementById('restore-profile-key').value='';document.getElementById('restore-profile-option').hidden=true;document.getElementById('restore-profile-key-field').hidden=true;
     restorePreviewPanel.hidden = true;
-    restoreStatus.textContent = '';
+    restoreBrowse.removeAttribute('aria-busy');
+    restoreApply.removeAttribute('aria-busy');
     document.getElementById('restore-ack').checked = false;
     updateRestoreButton();
     const setupMode=document.body.classList.contains('gs-needs-setup');
@@ -2046,21 +2303,21 @@ document.addEventListener('DOMContentLoaded', () => {
   });
   for (const id of ['restore-close', 'restore-cancel']) document.getElementById(id).addEventListener('click', () => restoreDialog.close());
   closeOnBackdropClick(restoreDialog);
-  restoreDialog.addEventListener('close', () => { restoreVersion++; restorePreview = null;document.getElementById('restore-profile-key').value=''; });
+  restoreDialog.addEventListener('close', () => { restoreVersion++; restorePreview = null; restoreBrowse.removeAttribute('aria-busy'); restoreApply.removeAttribute('aria-busy'); document.getElementById('restore-profile-key').value=''; });
   for (const input of [...restoreChoices, document.getElementById('restore-ack')]) input.addEventListener('change', ()=>{updateRestoreButton();document.getElementById('restore-profile-key-field').hidden=!restoreChoices[4].checked;});
   restoreFile.addEventListener('change', async () => {
     const file = restoreFile.files?.[0];
     const version = ++restoreVersion;
     restorePreview = null;
     restorePreviewPanel.hidden = true;
-    restoreStatus.textContent = '';
+    restoreBrowse.removeAttribute('aria-busy');
     updateRestoreButton();
     if (!file) return;
-    if (file.size > 64 * 1024 * 1024) { restoreStatus.textContent = 'Choose a backup ZIP smaller than 64 MiB.'; return; }
-    restoreStatus.textContent = 'Validating backup…';
+    if (file.size > 64 * 1024 * 1024) { showNotification('Choose a backup ZIP smaller than 64 MiB.', 'error'); return; }
+    restoreBrowse.setAttribute('aria-busy', 'true');
     try {
       const response = await fetch('/api/library-restore', { method: 'POST', headers: { 'Content-Type': 'application/zip' }, body: file });
-      if (!response.ok) throw new Error((await response.text()).trim());
+      if (!response.ok) { const err = new Error((await response.text()).trim() || 'Invalid backup.'); err.status = response.status; throw err; }
       const preview = await response.json();
       if (version !== restoreVersion || !restoreDialog.open) return;
       restorePreview = preview;
@@ -2072,20 +2329,23 @@ document.addEventListener('DOMContentLoaded', () => {
       document.getElementById('restore-skipped').textContent = `${preview.folderCoversSkipped} game-folder cover copies and ${preview.logsSkipped ? 'the log snapshot' : 'no log snapshot'} will be skipped; mounted game folders are never changed.`;
       document.getElementById('restore-ack').checked = false;
       restorePreviewPanel.hidden = false;
-      restoreStatus.textContent = 'Review the selection, then confirm the restore.';
       updateRestoreButton();
-    } catch (error) { if (version === restoreVersion) restoreStatus.textContent = `Could not preview backup: ${error.message}`; }
+    } catch (error) {
+      if (version === restoreVersion && restoreDialog.open) showNotification(`Could not preview backup: ${error.message || 'Try again.'}`, error.status === 429 ? 'warning' : 'error');
+    } finally {
+      if (version === restoreVersion) restoreBrowse.removeAttribute('aria-busy');
+    }
   });
   restoreApply.addEventListener('click', async () => {
     if (restoreApply.disabled || !restorePreview || !restoreFile.files?.[0]) return;
     const backupKey=restoreChoices[4].checked?profileBackupKey('restore-profile-key'):'';if(backupKey===null)return;
     restoreApply.disabled = true;
-    restoreStatus.textContent = 'Restoring selected data…';
+    restoreApply.setAttribute('aria-busy', 'true');
     const selected = new URLSearchParams({ apply: '1' });
     for (const [index, key] of ['state', 'covers', 'settings','health','profiles'].entries()) if (restoreChoices[index].checked) selected.set(key, '1');
     try {
       const response = await fetch(`/api/library-restore?${selected}`, { method: 'POST', headers: { 'Content-Type': 'application/zip', 'X-Preview-SHA256': restorePreview.sha256,...(backupKey?{'X-GameShelf-Backup-Key':backupKey}:{}) }, body: restoreFile.files[0] });
-      if (!response.ok) throw new Error((await response.text()).trim());
+      if (!response.ok) { const err = new Error((await response.text()).trim() || 'Try again.'); err.status = response.status; throw err; }
       const result = await response.json();
       restoreDialog.close();
       if (restoreChoices[2].checked) importPreferences(result.preferences || restorePreview?.preferences);
@@ -2094,7 +2354,12 @@ document.addEventListener('DOMContentLoaded', () => {
         localStorage.setItem('gameshelf:restore-notice',message);window.location.reload();return;
       }
       showNotification(message);loadServerSettings();loadGames();window.GameShelfSetup?.watchScan();
-    } catch (error) { restoreStatus.textContent = `Could not restore backup: ${error.message}`; updateRestoreButton(); }
+    } catch (error) {
+      if (restoreDialog.open) showNotification(`Could not restore backup: ${error.message || 'Try again.'}`, error.status === 429 ? 'warning' : 'error');
+      updateRestoreButton();
+    } finally {
+      restoreApply.removeAttribute('aria-busy');
+    }
   });
   const favoriteDialog = document.getElementById('favorite-dialog');
   document.getElementById('game-details-favorite').addEventListener('click', event => { const game = gamesCache.find(item => item.id === detailsGameId); if (game) openFavoriteConfirm(game, event.detail > 0); });
@@ -2521,6 +2786,7 @@ document.addEventListener('DOMContentLoaded', () => {
     detailsGameId = null;
   });
   settingsDialog.addEventListener('close', () => {
+    clearSettingsLevelMotions();
     if (![...openDialogs].some(dialog => dialog.open && !dialog.dataset.closing)) settingsButton.focus();
   });
   const syncSpeed = () => {
@@ -2799,9 +3065,16 @@ function bindRevertSettings() {
       }
     } catch {
       status.textContent = 'Shared settings reverted. Browser storage is unavailable. Reload GameShelf.';
+      showNotification('Shared settings reverted. Reload GameShelf to apply them.', 'warning');
       saving = cancel.disabled = close.disabled = false;
       return;
     }
+    const revertedMessage = 'Settings reverted to first-time setup defaults.';
+    try {
+      globalThis.sessionStorage?.setItem('gameshelf:revert-notice', revertedMessage);
+    } catch { /* ignore storage restrictions */ }
+    dialog.close();
+    showNotification(revertedMessage);
     setTimeout(() => window.location.reload(), 800);
   });
 }
@@ -2836,10 +3109,12 @@ function backupPassphraseChecks(value){return {length:[...value].length>=8,upper
 function profileBackupKey(id){const value=document.getElementById(id).value;if(!value)return '';const strong=id!=='export-profile-key'||Object.values(backupPassphraseChecks(value)).every(Boolean);if(!strong||[...value].length<8||new TextEncoder().encode(value).length>1024){showNotification(id==='export-profile-key'?'Use at least 8 characters, including uppercase, lowercase, a number, and a symbol.':'Use the Backup Passphrase from your export.','error');return null;}return btoa(String.fromCharCode(...new TextEncoder().encode(value)));}
 
 document.addEventListener('DOMContentLoaded',()=>{
- const $=id=>document.getElementById(id),field=$('export-profile-key');
+ const $=id=>document.getElementById(id),field=$('export-profile-key'),copyButton=$('backup-key-copy');
+ let copyTimer;
+ function clearCopyFeedback(){clearTimeout(copyTimer);copyButton.classList.remove('is-copied');copyButton.dataset.tooltip='Copy passphrase';copyButton.setAttribute('aria-label','Copy passphrase');}
  function syncKey(){const checks=backupPassphraseChecks(field.value);for(const item of $('backup-key-requirements').children)item.classList.toggle('is-met',checks[item.dataset.check]);const show=$('backup-key-show'),visible=field.type==='text';show.dataset.tooltip=visible?'Hide passphrase':'Show passphrase';show.setAttribute('aria-label',show.dataset.tooltip);show.setAttribute('aria-pressed',String(visible));show.innerHTML=visible?'<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 3l18 18M10 5.2A12 12 0 0 1 12 5c6 0 10 7 10 7a20 20 0 0 1-4.2 4.7M6.2 6.2A21 21 0 0 0 2 12s4 7 10 7a12 12 0 0 0 4.1-.7M10 10a3 3 0 0 0 4 4"/></svg>':'<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2 12s4-7 10-7 10 7 10 7-4 7-10 7S2 12 2 12Z"/><circle cx="12" cy="12" r="3"/></svg>';}
- field.addEventListener('input',syncKey);$('export-dialog').addEventListener('close',()=>{field.type='password';syncKey();});syncKey();
+ field.addEventListener('input',()=>{clearCopyFeedback();syncKey();});$('export-dialog').addEventListener('close',()=>{field.type='password';clearCopyFeedback();syncKey();});syncKey();
  $('backup-key-generate').addEventListener('click',()=>{const bytes=crypto.getRandomValues(new Uint8Array(20)),alphabet='ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnopqrstuvwxyz23456789-_$!';const generated=['A','a','7','!',...[...bytes].map(b=>alphabet[b%alphabet.length])];for(let i=generated.length-1;i>0;i--){const j=crypto.getRandomValues(new Uint32Array(1))[0]%(i+1);[generated[i],generated[j]]=[generated[j],generated[i]];}field.value=generated.join('');field.dispatchEvent(new Event('input'));showNotification('Backup Passphrase generated. Copy it somewhere safe.');animateControl($('backup-key-generate'));});
- $('backup-key-copy').addEventListener('click',async()=>{if(!field.value){showNotification('Enter or generate a passphrase first.','error');return;}try{await navigator.clipboard.writeText(field.value);showNotification('Backup Passphrase copied.');animateControl($('backup-key-copy'));}catch{showNotification('Clipboard is unavailable. Select and copy the passphrase.','error');}});
+ copyButton.addEventListener('click',async()=>{if(!field.value){showNotification('Enter or generate a passphrase first.','error');field.focus({preventScroll:true});return;}let copied=false;if(navigator.clipboard?.writeText){try{await navigator.clipboard.writeText(field.value);copied=true;}catch{/* fall back */}}if(!copied){const probe=document.createElement('textarea');probe.value=field.value;probe.setAttribute('readonly','');probe.style.position='fixed';probe.style.opacity='0';$('export-dialog').appendChild(probe);probe.select();try{copied=document.execCommand?.('copy')===true;}catch{copied=false;}probe.remove();copyButton.focus({preventScroll:true});}if(!copied){clearCopyFeedback();showNotification('Clipboard is unavailable. Select and copy the passphrase.','error');return;}clearTimeout(copyTimer);copyButton.classList.add('is-copied');copyButton.dataset.tooltip='Copied!';copyButton.setAttribute('aria-label','Passphrase copied');copyTimer=setTimeout(clearCopyFeedback,1600);showNotification('Backup Passphrase copied.');animateControl(copyButton);});
  $('backup-key-show').addEventListener('click',()=>{field.type=field.type==='password'?'text':'password';syncKey();animateControl($('backup-key-show'));});
 });

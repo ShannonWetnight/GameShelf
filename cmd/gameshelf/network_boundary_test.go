@@ -14,8 +14,8 @@ import (
 	"testing"
 )
 
-func TestUnconfirmedNetworkBoundaryNeverStartsConnector(t *testing.T) {
-	_, calls := operationFixture(t)
+func TestNetworkOperationsWorkWithoutBoundaryConfirmation(t *testing.T) {
+	operationFixture(t)
 	for _, protocol := range []string{"smb", "nfs", "sftp", "webdav", "ftp", "ftps"} {
 		t.Run(protocol, func(t *testing.T) {
 			source := operationSource(protocol)
@@ -23,35 +23,33 @@ func TestUnconfirmedNetworkBoundaryNeverStartsConnector(t *testing.T) {
 			for _, operation := range []string{"list", "cat"} {
 				cmd, cleanup, err := remoteCommand(context.Background(), source, operation, "Game/file.bin", true, 0, 7)
 				cleanup()
-				if cmd != nil || err == nil || !strings.Contains(err.Error(), "Network access paused") {
-					t.Fatalf("%s was not paused: %v", operation, err)
+				if cmd == nil || err != nil {
+					t.Fatalf("%s failed without boundary confirmation: %v", operation, err)
 				}
 			}
-			if _, err := listRemote(context.Background(), source, true); err == nil || !strings.Contains(err.Error(), "Library Sources") {
-				t.Fatalf("scan/health did not preserve recovery guidance: %v", err)
+			if items, err := listRemote(context.Background(), source, true); err != nil || len(items) == 0 {
+				t.Fatalf("listRemote failed without boundary confirmation: %v", err)
 			}
 			var output bytes.Buffer
-			if err := copyRemote(context.Background(), &output, source, "Game/file.bin", 0, 7); err == nil || output.Len() != 0 {
-				t.Fatalf("download was not paused before output: %v", err)
+			if err := copyRemote(context.Background(), &output, source, "Game/file.bin", 0, 7); err != nil || output.Len() == 0 {
+				t.Fatalf("copyRemote failed without boundary confirmation: %v", err)
 			}
-			// SFTP must fail before ssh-keyscan as well as before authenticated IO.
-			source.HostKey = ""
-			data, err := json.Marshal(source)
-			if err != nil {
-				t.Fatal(err)
-			}
-			response := httptest.NewRecorder()
-			handleNetworkTest(response, httptest.NewRequest("POST", "/api/network-test", bytes.NewReader(data)))
-			if response.Code != 400 || !strings.Contains(response.Body.String(), "Network access paused") {
-				t.Fatalf("connection test was not paused: %d %s", response.Code, response.Body.String())
+			for _, confirmed := range []bool{false, true} {
+				source.ServerBoundaryConfirmed = confirmed
+				data, err := json.Marshal(source)
+				if err != nil {
+					t.Fatal(err)
+				}
+				response := httptest.NewRecorder()
+				handleNetworkTest(response, httptest.NewRequest("POST", "/api/network-test", bytes.NewReader(data)))
+				if response.Code != 200 {
+					t.Fatalf("connection test (confirmed=%v) failed: %d %s", confirmed, response.Code, response.Body.String())
+				}
 			}
 		})
 	}
-	if _, err := os.Stat(calls); !os.IsNotExist(err) {
-		t.Fatalf("unconfirmed source launched a connector: %v", err)
-	}
 	if len(metadataSlots) != 0 || len(transferSlots) != 0 || len(connectionTestSlots) != 0 {
-		t.Fatal("paused source consumed a slot")
+		t.Fatal("completed network operations leaked a slot")
 	}
 }
 
@@ -76,7 +74,7 @@ func TestRemoteReadRejectsEmptyPathAndInvalidRangeBeforeProcesses(t *testing.T) 
 	}
 }
 
-func TestUnconfirmedBoundaryHealthExplainsRecoveryWithoutProbe(t *testing.T) {
+func TestHealthCheckRunsWithoutBoundaryConfirmation(t *testing.T) {
 	setupFreshServer(t)
 	rootDir, rootDirs = "", nil
 	oldSources, oldProbe := snapshotSources(), healthNetworkList
@@ -85,23 +83,26 @@ func TestUnconfirmedBoundaryHealthExplainsRecoveryWithoutProbe(t *testing.T) {
 	source.ID = newSourceID()
 	source.ServerBoundaryConfirmed = false
 	setActiveSources([]networkSource{source})
+	probed := false
 	healthNetworkList = func(context.Context, networkSource) ([]remoteItem, error) {
-		t.Fatal("unconfirmed health check contacted the server")
-		return nil, nil
+		probed = true
+		return []remoteItem{{Path: "Game", IsDir: true}}, nil
 	}
 	resetHealthCache()
 	runHealthCheck()
 	status := healthSnapshot()
-	if len(status.Sources) != 1 || status.Sources[0].State != "critical" || !strings.Contains(status.Sources[0].Message, "Library Sources") {
-		t.Fatalf("missing boundary recovery guidance: %+v", status.Sources)
+	if !probed || len(status.Sources) != 1 || status.Sources[0].State != "healthy" || status.Sources[0].Games != 1 {
+		t.Fatalf("health check did not run cleanly without boundary confirmation: probed=%v status=%+v", probed, status.Sources)
 	}
 }
 
-func TestRestoreCannotImportNetworkBoundaryConfirmation(t *testing.T) {
+func TestRestoreAcceptsLegacyBoundaryConfirmationFieldWithoutGating(t *testing.T) {
 	_, data := setupFreshServer(t)
+	operationFixture(t)
 	source := operationSource("smb")
 	source.ID = newSourceID()
 	source.Password = ""
+	source.ServerBoundaryConfirmed = true
 	settings := serverSettings{DataDir: data, RefreshInterval: "0", Sources: []networkSource{source}}
 	contents, err := json.Marshal(settings)
 	if err != nil {
@@ -116,14 +117,8 @@ func TestRestoreCannotImportNetworkBoundaryConfirmation(t *testing.T) {
 	if response.Code != 200 {
 		t.Fatalf("restore: %d %s", response.Code, response.Body.String())
 	}
-	settingsMu.RLock()
-	saved := configuredSettings.Sources[0]
-	settingsMu.RUnlock()
-	if saved.ServerBoundaryConfirmed {
-		t.Fatal("restored a confirmation for another server's policy")
-	}
-	if err := requireNetworkBoundary(snapshotSources()[0]); err == nil {
-		t.Fatal("restored source became active without review")
+	if items, err := listRemote(context.Background(), snapshotSources()[0], true); err != nil || len(items) == 0 {
+		t.Fatalf("restored source failed without boundary confirmation: %v", err)
 	}
 }
 

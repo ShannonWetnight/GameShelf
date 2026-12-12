@@ -35,7 +35,7 @@ func removeGuardianCredential(w http.ResponseWriter, r *http.Request, record *pi
 	}
 	last := len(guardianCredentials(record)) == 1
 	if last && r.URL.Query().Get("disableProfiles") != "1" {
-		http.Error(w, "Removing the last Guardian PIN turns off Family Profiles. Confirm this choice or create another Guardian PIN first.", 409)
+		http.Error(w, "Removing the last Guardian PIN turns off Family Profiles, allowing anyone to export, restore, and wipe GameShelf. Confirm this choice or create another Guardian PIN first.", 409)
 		return
 	}
 	next := *record

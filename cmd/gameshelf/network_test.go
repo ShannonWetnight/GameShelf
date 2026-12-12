@@ -474,8 +474,8 @@ func TestNetworkSettingsBackupOmitsPasswordsAndEncryptionKey(t *testing.T) {
 		if len(settings.Sources) != 1 || settings.Sources[0].ID != configuredSettings.Sources[0].ID {
 			t.Fatal("source identity missing from backup")
 		}
-		if settings.Sources[0].ServerBoundaryConfirmed || !configuredSettings.Sources[0].ServerBoundaryConfirmed {
-			t.Fatal("backup carried server confirmation or changed the live setting")
+		if settings.Sources[0].ServerBoundaryConfirmed {
+			t.Fatal("backup emitted deprecated serverBoundaryConfirmed flag")
 		}
 	}
 	if !found {

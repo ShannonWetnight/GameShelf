@@ -241,10 +241,7 @@ func runHealthCheck() {
 				if source.ID == value.ID {
 					ctx, cancel := context.WithTimeout(context.Background(), healthProbeTimeout)
 					var entries []remoteItem
-					err = requireNetworkBoundary(source)
-					if err == nil {
-						entries, err = healthNetworkList(ctx, source)
-					}
+					entries, err = healthNetworkList(ctx, source)
 					cancel()
 					if err == nil {
 						for _, entry := range entries {
@@ -271,9 +268,6 @@ func runHealthCheck() {
 			}
 			value.State = "degraded"
 			value.Message = "Connection check failed; verify the server and saved sign-in"
-			if errors.Is(err, errNetworkBoundary) {
-				value.Message = errNetworkBoundary.Error()
-			}
 			if value.Protocol == "folder" {
 				value.Message = "Folder is unavailable or cannot be read"
 			}

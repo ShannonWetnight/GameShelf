@@ -14,7 +14,7 @@ GameShelf uses **roles** as the single reusable permission preset mechanism. Mem
 - **Starter roles:** `child` (*Child*), `adult` (*Adult*), and `administrator` (*Guardian*). Starter roles can be edited or reset to their built-in defaults, but cannot be removed.
 - **Custom roles:** Guardians can create, edit (name, optional color, template, and per-action Access / Category / Show rules), and remove custom roles when no profile assigns them.
 - **Guardian immutability:** The `administrator` role keeps fixed full-access permissions (`admin` and `libraryManager` in Basic settings) and fixed Guardian gold branding; only its display name may be customized.
-- **Wipe invariant:** `wipe` always enforces `mode: "guardian"` across every role and profile while preserving its `hidden` and `level` presentation fields.
+- **Export, Restore, and Wipe invariants:** While Family Profiles are enabled, `export`, `restore`, and `wipe` are locked to GameShelf Guardians by default: `wipe` always enforces `mode: "guardian"` across every role and profile (preserving `hidden` and `level`), and `export` / `restore` enforce `mode: "guardian"` (unless explicitly set to `"disable"` on a role) so non-Guardian roles cannot weaken them. Only when Family Profiles are disabled do `export`, `restore`, and `wipe` become unrestricted by Guardian status on the shared shelf.
 
 ### Direct role assignment and combination
 
@@ -141,7 +141,7 @@ GameShelf unifies Guardian setup and profile management inside Profile Manager a
    - Linked Guardian profiles appear in Profile Manager with named **Edit `<Name>`** and **Remove `<Name>`** actions (preserving compact desktop scrim buttons and 44×44 narrow/touch footer targets).
    - **Edit `<Name>`** edits nickname, photo (with exclusive `builtin:ember-knight` portrait available), theme, hidden, and tour, and provides **Change Guardian PIN** (opens PIN Settings scoped to that Guardian's slot, requiring its current PIN) and **Remove Guardian**.
    - **Remove `<Name>`** / **Remove Guardian** opens the Guardian removal confirmation (`#guardian-unlink-dialog`), offering either demotion to a replacement non-Guardian role (Adult, Child, or custom role) or deletion of the Guardian profile, removing the Guardian credential atomically via `DELETE /api/access?guardianID=...` without leaving an orphaned standalone PIN.
-   - Removing the **final Guardian** warns that Family Profiles will be turned off, offers **Create Replacement Guardian** (opening the guided walkthrough for the alternate slot), and requires a separate second confirmation (`#guardian-last-dialog` + `disableProfiles=1`) before disabling Family Profiles, resetting shared home preferences/access rules, and preserving libraries and unrelated profiles.
+   - Turning off Family Profiles (via the Family Controls toggle or by removing the **final Guardian**) warns explicitly that anyone will be able to export, restore, and wipe GameShelf. Removing the **final Guardian** also offers **Create Replacement Guardian** (opening the guided walkthrough for the alternate slot) and requires a separate second confirmation (`#guardian-last-dialog` + `disableProfiles=1`) before disabling Family Profiles, resetting shared home preferences/access rules, and preserving libraries and unrelated profiles.
 
 ### Legacy standalone Guardian handling and migration
 

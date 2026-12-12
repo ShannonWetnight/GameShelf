@@ -98,7 +98,7 @@
     const state = { previous: null, animation: null };
     states.set(element, state);
     new ResizeObserver(() => {
-      if (element.open && element.matches('.gs-settings-dialog:not(#settings-dialog, #logs-dialog)')) {
+      if (element.open && element.matches('.gs-settings-dialog:not(#settings-dialog, #logs-dialog, #health-logs-dialog)')) {
         // Absolute offsets start inside a classic scrollbar. Overlay scrollbars consume no space.
         const panel = element.querySelector('.gs-details-content') || element;
         const gutter = panel.offsetWidth - panel.clientWidth - 2 * panel.clientLeft;
