@@ -117,6 +117,7 @@ function applyMotionSpeed() {
   if (disableEffects) clearSettingsLevelMotions();
   window.GameShelfRain?.refreshBackground?.();
   window.GameShelfAmbience?.refresh();
+  window.GameShelfSeasons?.refresh();
   for (const animation of document.getAnimations?.() || []) syncAnimationSpeed(animation);
 }
 function applyTargetMotionSpeed(event) {
@@ -775,6 +776,7 @@ function createGameCard(game, options = {}) {
     if (!card.contains(event.relatedTarget)) card.classList.remove('gs-hover-suppressed');
   });
   card.dataset.id = game.id;
+  if (window.GameShelfSeasons?.hasGarland(game.id)) card.classList.add('gs-evergreen');
   card.dataset.library = game.libraryID || '';
   card.dataset.name = game.name.toLowerCase();
   card.dataset.size = game.sizeBytes;
@@ -818,7 +820,10 @@ function createGameCard(game, options = {}) {
       const bounds = cover.getBoundingClientRect();
       sparkleEffect?.move(event.clientX - bounds.left, event.clientY - bounds.top);
     } else { sparkleEffect?.stop(); sparkleEffect = null; }
-    if (!['retro', 'rose', 'midnight', 'lattice'].includes(theme) || document.getElementById('games-container').classList.contains('list-view')) return;
+    const seasonal = window.GameShelfSeasons?.supports(theme);
+    if (!seasonal && !['retro', 'rose', 'midnight', 'lattice'].includes(theme)) return;
+    if (document.getElementById('games-container').classList.contains('list-view')) return;
+    if (seasonal && !window.GameShelfSeasons.moving) return;
     const bounds = cover.getBoundingClientRect();
     cover.style.setProperty?.('--pointer-x', ((event.clientX - bounds.left) / bounds.width * 100) + '%');
     cover.style.setProperty?.('--pointer-y', ((event.clientY - bounds.top) / bounds.height * 100) + '%');
@@ -1868,8 +1873,9 @@ document.addEventListener('DOMContentLoaded', () => {
   const uiWindow = typeof window === 'undefined' ? { scrollY: 0, matchMedia: () => ({ matches: false }), scrollTo: () => {} } : window;
   const themeMedia = uiWindow.matchMedia('(prefers-color-scheme: dark)');
   const themeSelect = document.getElementById('theme-select');
-  if (!['random', 'system', 'classic', 'light', 'dark', 'retro', 'neon', 'cartridge', 'cosmos', 'ion', 'rose', 'midnight', 'lattice', 'rain', 'storm', 'autumn'].includes(themePreference)) themePreference = 'classic';
-  const randomThemes=[...themeSelect.options].map(option=>option.value).filter(value=>!['system','random'].includes(value));
+  const themeOptions = [...themeSelect.options].map(option => option.value);
+  if (!themeOptions.includes(themePreference)) themePreference = 'classic';
+  const randomThemes = themeOptions.filter(value => !['system', 'random'].includes(value));
   const sessionTheme=randomThemes[Math.floor(Math.random()*randomThemes.length)];
   function applyTheme(preference = themePreference) {
     const theme = preference === 'random' ? sessionTheme : preference === 'system' ? (themeMedia.matches ? 'dark' : 'light') : preference;
@@ -1878,6 +1884,7 @@ document.addEventListener('DOMContentLoaded', () => {
     document.body.dataset.theme = theme;
     window.GameShelfRain?.setTheme?.(theme, () => animationSpeed);
     window.GameShelfAmbience?.setTheme(theme, () => animationSpeed);
+    window.GameShelfSeasons?.setTheme(theme, () => animationSpeed);
     themeSelect.value = themePreference;
     sizeSettingsSelect(themeSelect);
   }
@@ -1907,7 +1914,7 @@ document.addEventListener('DOMContentLoaded', () => {
     themeMotions=[];
     document.body.classList.remove('gs-theme-committing');
     applyTheme(signedOut?'classic':themePreference);
-  },preview:redrawTheme,restore:()=>redrawTheme(signedOut?'classic':themePreference),commit:preference=>{if(!['random','system','classic','light','dark','retro','neon','cartridge','cosmos','ion','rose','midnight','lattice','rain','storm','autumn'].includes(preference))return Promise.resolve();themePreference=preference;localStorage.setItem('gameshelf:theme',themePreference);themeSelect.value=themePreference;sizeSettingsSelect(themeSelect);return redrawTheme(themePreference);}};
+  },preview:redrawTheme,restore:()=>redrawTheme(signedOut?'classic':themePreference),commit:preference=>{if(!themeOptions.includes(preference))return Promise.resolve();themePreference=preference;localStorage.setItem('gameshelf:theme',themePreference);themeSelect.value=themePreference;sizeSettingsSelect(themeSelect);return redrawTheme(themePreference);}};
   document.body.classList.toggle('gs-pin-favorite-stars', favoriteStarsOnly);
   document.body.classList.toggle('gs-hide-tooltips', !showHoverText);
   document.body.classList.toggle('gs-show-game-titles', showGameTitles);

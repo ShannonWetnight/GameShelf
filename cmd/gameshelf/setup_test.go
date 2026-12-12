@@ -429,6 +429,20 @@ func TestFirstSetupImportsBackupWithoutCredentialsOrRestart(t *testing.T) {
 		t.Fatal("first-time restore did not capture the installed settings")
 	}
 }
+
+func TestSeasonalThemePreferences(t *testing.T) {
+	for _, theme := range []string{"spring", "summer", "autumn", "winter"} {
+		if err := validatePreferences(map[string]string{"theme": theme}); err != nil {
+			t.Errorf("theme %q rejected: %v", theme, err)
+		}
+	}
+	for _, theme := range []string{"winter|spring", "Summer", "winter-frost", "spring "} {
+		if validatePreferences(map[string]string{"theme": theme}) == nil {
+			t.Errorf("invalid theme %q accepted", theme)
+		}
+	}
+}
+
 func TestBackupPreferenceWhitelist(t *testing.T) {
 	for _, values := range []map[string]string{{"password": "secret"}, {"theme": "system|classic"}, {"animation-speed": "NaN"}, {"list-opacity": "101"}, {"view": "javascript"}} {
 		if validatePreferences(values) == nil {

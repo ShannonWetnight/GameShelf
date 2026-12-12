@@ -349,7 +349,7 @@ func validatePreferences(values map[string]string) error {
 		} else {
 			switch key {
 			case "theme":
-				for _, theme := range strings.Split("random|system|classic|light|dark|retro|neon|cartridge|cosmos|ion|rose|midnight|lattice|rain|storm|autumn", "|") {
+				for _, theme := range strings.Split("random|system|classic|light|dark|retro|neon|cartridge|cosmos|ion|rose|midnight|lattice|rain|storm|autumn|spring|summer|winter", "|") {
 					if value == theme {
 						valid = true
 						break

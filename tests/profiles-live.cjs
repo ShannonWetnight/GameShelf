@@ -47,6 +47,23 @@ const assert=require('node:assert/strict'),{spawn}=require('node:child_process')
   await waitFor("!document.querySelector('#profile-self-dialog').open&&document.documentElement.dataset.theme==='rose'");
   assert.equal(await evaluate("fetch('/api/profiles').then(r=>r.json()).then(r=>r.active.nickname+'|'+r.active.avatar+'|'+(r.active.preferences?.theme||''))"),'Jamie Personal|builtin:star-pilot|rose');
   assert.equal(await evaluate("document.querySelector('#profile-switcher img')?.src.includes('star-pilot')"),true,'header avatar did not update');
+  // A preview must not persist until Save. Exercise the embedded script and real preference validator.
+  let previousTheme='rose';
+  for(const season of ['spring','summer','winter']){
+   await evaluate("document.querySelector('#profile-switcher').click()");
+   await waitFor("!document.querySelector('#profile-menu').classList.contains('hidden')");
+   await evaluate("document.querySelector('#profile-menu-preferences').click()");
+   await waitFor("document.querySelector('#profile-self-dialog').open");
+   assert.equal(await evaluate("document.querySelector('#profile-self-theme').value"),previousTheme);
+   await evaluate(`document.querySelector('#profile-self-theme').value='${season}';document.querySelector('#profile-self-theme').dispatchEvent(new Event('change'))`);
+   await waitFor(`document.body.dataset.theme==='${season}'&&document.querySelectorAll('.gs-season-canvas').length===1`);
+   const stored="fetch('/api/profiles').then(r=>r.json()).then(r=>r.active.preferences.theme)";
+   assert.equal(await evaluate(stored),previousTheme);
+   await evaluate("document.querySelector('#profile-self-save').click()");
+   await waitFor("!document.querySelector('#profile-self-dialog').open");
+   assert.equal(await evaluate(stored),season);
+   previousTheme=season;
+  }
   // Wrong current PIN on PIN change is rejected (401) and preserves drafts.
   await evaluate("document.querySelector('#profile-switcher').click()");await waitFor("!document.querySelector('#profile-menu').classList.contains('hidden')");
   await evaluate("document.querySelector('#profile-menu-preferences').click()");await waitFor("document.querySelector('#profile-self-dialog').open");

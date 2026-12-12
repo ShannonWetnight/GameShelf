@@ -1098,7 +1098,7 @@ test('menu dismissal animates and reopening cancels a pending close', () => {
 });
 
 test('all extra themes are saved and restored with confirmation', async () => {
-  for (const theme of ['neon','cartridge','cosmos','ion','rose','midnight','lattice','rain','storm','autumn']) {
+  for (const theme of ['neon','cartridge','cosmos','ion','rose','midnight','lattice','rain','storm','autumn','spring','summer','winter']) {
     const storage = new Map(); const ui=app(undefined,storage);ui.start();
     ui.element('theme-select').value=theme;ui.element('theme-select').emit('change');await settle();
     assert.equal(storage.get('gameshelf:theme'),theme);

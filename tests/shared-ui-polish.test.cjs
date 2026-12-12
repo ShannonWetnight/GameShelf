@@ -44,7 +44,7 @@ test('dialog X targets, inline exceptions and text roles stay consistent in ever
     }
    }
   `,{width,live:true});
-  assert.ok(r.count>=54&&r.themes>=14);
+  assert.ok(r.count>=54&&r.themes>=17);
   assert.deepEqual(r.errors,[],JSON.stringify({width,errors:r.errors.slice(0,7)}));
  }
 });
@@ -89,7 +89,7 @@ test('shared narrow-screen controls and action footers keep their geometry in ev
  const r=fullUI(`
   $('setup-add-network').click();const dialog=$('network-editor-dialog');$('network-advanced').open=true;
   result.themes=[];
-  for(const theme of ['classic','light','dark','retro','neon','cartridge','cosmos','ion','rose','midnight','lattice','rain','storm','autumn']){
+  for(const theme of ['classic','light','dark','retro','neon','cartridge','cosmos','ion','rose','midnight','lattice','rain','storm','autumn','spring','summer','winter']){
    document.documentElement.dataset.theme=theme;await pause(10);
    const close=$('network-editor-close').getBoundingClientRect(),actions=document.querySelector('.gs-network-editor-actions').getBoundingClientRect(),bounds=dialog.getBoundingClientRect();
    result.themes.push({theme,target:[close.width,close.height],footer:actions.top>=bounds.top&&actions.bottom<=bounds.bottom+1,overflow:dialog.scrollWidth>dialog.clientWidth+1});
@@ -103,7 +103,7 @@ test('permission controls keep readable labels and fit every palette on mobile a
   const r=fullUI(`
    await GameShelfProfiles.open();$('role-add').click();await pause();result.palettes=[];
    const row=$('role-rules').querySelector('[data-action="settings"]');
-   for(const theme of ['classic','light','dark','retro','neon','cartridge','cosmos','ion','rose','midnight','lattice','rain','storm','autumn']){
+   for(const theme of ['classic','light','dark','retro','neon','cartridge','cosmos','ion','rose','midnight','lattice','rain','storm','autumn','spring','summer','winter']){
     document.documentElement.dataset.theme=theme;const rect=row.getBoundingClientRect(),mode=row.querySelector('.gs-role-mode'),box=mode.getBoundingClientRect();
     result.palettes.push({theme,overflow:$('role-editor-dialog').scrollWidth>$('role-editor-dialog').clientWidth+1,inside:box.left>=rect.left&&box.right<=rect.right+1,label:mode.closest('label').textContent.startsWith('Access'),size:parseFloat(getComputedStyle(mode).fontSize)});
    }
@@ -113,7 +113,7 @@ test('permission controls keep readable labels and fit every palette on mobile a
 });
 
 
-test('Settings Basic/Advanced tabs, Playlist badge, Wipe button, and Game Over legend meet 4.5:1 contrast across all 14 palettes',()=>{
+test('Settings Basic/Advanced tabs, Playlist badge, Wipe button, and Game Over legend meet 4.5:1 contrast across all 17 palettes',()=>{
  const r=fullUI(`
   await loadGames();await pause(60);
   const parseRGB=s=>{const m=s.match(/rgba?\\((\\d+),\\s*(\\d+),\\s*(\\d+)(?:,\\s*([\\d.]+))?\\)/);return m?{r:+m[1],g:+m[2],b:+m[3],a:m[4]===undefined?1:+m[4]}:null;};
@@ -123,7 +123,7 @@ test('Settings Basic/Advanced tabs, Playlist badge, Wipe button, and Game Over l
   toggleCart(gamesCache[0].id);
   $('build-info').click();await pause(30);$('settings-advanced').click();await pause(30);
   result.palettes=[];
-  for(const theme of ['classic','light','dark','retro','neon','cartridge','cosmos','ion','rose','midnight','lattice','rain','storm','autumn']){
+  for(const theme of ['classic','light','dark','retro','neon','cartridge','cosmos','ion','rose','midnight','lattice','rain','storm','autumn','spring','summer','winter']){
    document.documentElement.dataset.theme=theme;document.body.dataset.theme=theme;await pause(10);
    const bgElev=parseRGB(getComputedStyle($('settings-dialog')).backgroundColor);
    const wipe=$('open-reset-settings'),wipeFg=parseRGB(getComputedStyle(wipe).color),wipeBgRaw=parseRGB(getComputedStyle(wipe).backgroundColor);
@@ -154,7 +154,7 @@ test('Basic/Advanced settings toggle preserves compact 142x30 dimensions across 
    $('build-info').click();$('settings-advanced').click();await pause();
    const mode=document.querySelector('.gs-settings-mode'),basic=$('settings-basic'),adv=$('settings-advanced');
    result.palettes=[];
-   for(const theme of ['classic','light','dark','retro','neon','cartridge','cosmos','ion','rose','midnight','lattice','rain','storm','autumn']){
+   for(const theme of ['classic','light','dark','retro','neon','cartridge','cosmos','ion','rose','midnight','lattice','rain','storm','autumn','spring','summer','winter']){
     document.documentElement.dataset.theme=theme;
     const mr=mode.getBoundingClientRect(),br=basic.getBoundingClientRect(),ar=adv.getBoundingClientRect();
     result.palettes.push({theme,w:Math.round(mr.width),h:Math.round(mr.height),bh:Math.round(br.height),ah:Math.round(ar.height),bw:Math.round(br.width)});
@@ -429,8 +429,8 @@ test('Settings nested validation and Add Profile nested photo/validation preserv
  }
 });
 
-test('header prevents horizontal overflow, logo overlap, and off-screen actions across combined zoom/scale and all 14 palettes',()=>{
- const palettes=['classic','light','dark','retro','neon','cartridge','cosmos','ion','rose','midnight','lattice','rain','storm','autumn'];
+test('header prevents horizontal overflow, logo overlap, and off-screen actions across combined zoom/scale and all 17 palettes',()=>{
+ const palettes=['classic','light','dark','retro','neon','cartridge','cosmos','ion','rose','midnight','lattice','rain','storm','autumn','spring','summer','winter'];
  const cases=[
   [1264,905,1.5,palettes],
   [843,603,1,['classic','light','cartridge']],
@@ -484,8 +484,8 @@ test('header prevents horizontal overflow, logo overlap, and off-screen actions 
  }
 });
 
-test('Add Profile wizard keeps actions and inline validation unclipped across zoomed/short viewports, motion modes, and all 14 palettes',()=>{
- const palettes=['classic','light','dark','retro','neon','cartridge','cosmos','ion','rose','midnight','lattice','rain','storm','autumn'];
+test('Add Profile wizard keeps actions and inline validation unclipped across zoomed/short viewports, motion modes, and all 17 palettes',()=>{
+ const palettes=['classic','light','dark','retro','neon','cartridge','cosmos','ion','rose','midnight','lattice','rain','storm','autumn','spring','summer','winter'];
  const cases=[
   [843,603,1.5,palettes,0],
   [632,452,1.25,['classic','light','cartridge'],0],
@@ -578,8 +578,8 @@ test('Add Profile wizard keeps actions and inline validation unclipped across zo
  }
 });
 
-test('profile picker stays within viewport vertically and keeps tiles/footer reachable at 200%+150% and short viewports across all 14 palettes',()=>{
- const palettes=['classic','light','dark','retro','neon','cartridge','cosmos','ion','rose','midnight','lattice','rain','storm','autumn'];
+test('profile picker stays within viewport vertically and keeps tiles/footer reachable at 200%+150% and short viewports across all 17 palettes',()=>{
+ const palettes=['classic','light','dark','retro','neon','cartridge','cosmos','ion','rose','midnight','lattice','rain','storm','autumn','spring','summer','winter'];
  const cases=[
   [632,452,1.5,3,palettes],
   [632,452,1.5,1,['classic','light','cartridge']],

@@ -218,14 +218,40 @@ test('shared checkbox help stays scoped to setting text without decorative quest
 });
 
 test('nickname dice use theme-specific character pools without repeating the current selection',()=>{
- const r=fullUI(`await GameShelfProfiles.open();$('profile-add').click();await waitForUI(()=>$('profile-wizard-dialog').open,'Add Profile walkthrough');result.names={};for(const theme of ['retro','cosmos','rose','autumn','classic']){$('wizard-theme').value=theme;$('wizard-theme').dispatchEvent(new Event('change'));result.names[theme]=[];for(let n=0;n<18;n++){$('wizard-random-name').click();result.names[theme].push($('wizard-nickname').value);}}result.hint=$('wizard-random-name').dataset.tooltip;`,{withProfiles:true,configured:false,live:true});
+ const r=fullUI(`
+  await GameShelfProfiles.open();$('profile-add').click();
+  await waitForUI(()=>$('profile-wizard-dialog').open,'Add Profile walkthrough');
+  result.names={};result.previews=[];
+  for(const theme of ['retro','cosmos','rose','autumn','classic','spring','summer','winter']){
+   $('wizard-theme').value=theme;$('wizard-theme').dispatchEvent(new Event('change'));
+   result.previews.push(document.body.dataset.theme);
+   result.names[theme]=[];
+   for(let n=0;n<18;n++){$('wizard-random-name').click();result.names[theme].push($('wizard-nickname').value);}
+  }
+  result.hint=$('wizard-random-name').dataset.tooltip;
+  $('wizard-cancel').click();
+  await waitForUI(()=>!$('profile-wizard-dialog').open,'dismissed Add Profile walkthrough');
+  result.restored=document.body.dataset.theme;
+  result.cleared=!document.querySelector('.gs-season-canvas');
+ `,{withProfiles:true,configured:false,live:true});
+ assert.deepEqual(r.previews,Object.keys(r.names));
+ assert.equal(r.restored,'classic');assert.ok(r.cleared);
  assert.match(r.hint,/Choose a random nickname/);for(const names of Object.values(r.names)){assert.ok(names.every((name,i)=>name&&name.length<=60&&(!i||name!==names[i-1])));assert.ok(new Set(names).size>4);}
  const source=fs.readFileSync(path.join(__dirname,'../web/profiles.js'),'utf8');const pools=source.slice(source.indexOf('const nicknamePools='),source.indexOf('const nicknameThemes='));assert.ok((pools.match(/','/g)||[]).length>350);
- const retro=Function('return ('+pools.slice(pools.indexOf('=')+1).trim().replace(/;$/,'' )+')')().retro;assert.ok(r.names.retro.every(name=>retro.includes(name)));
+ const namesByPool=Function('return ('+pools.slice(pools.indexOf('=')+1).trim().replace(/;$/,'' )+')')();
+ for(const [theme,pool] of Object.entries({retro:'retro',spring:'cozy',summer:'retro',winter:'fantasy'})){
+  assert.ok(r.names[theme].every(name=>namesByPool[pool].includes(name)),theme);
+ }
 });
 
 test('profile library selection filters game choices, keeps individual exceptions, and keeps Guardian access fixed',()=>{
- const r=fullUI(`profileState.libraries.push({id:'secret',name:'Private Games',location:'/private'});profileState.profiles=[{id:'p',nickname:'Jamie',roles:['child'],pinRequired:true,allLibraries:false,libraries:['library'],allGames:false,games:['game']},{id:'g',nickname:'Pat',roles:['administrator'],usesGuardianPIN:true,guardianID:'guardian-1',pinRequired:true,allLibraries:true,allGames:true}];await GameShelfProfiles.open();$('profiles-list').querySelector('[aria-label="Edit Jamie"]').click();await waitForUI(()=>$('profile-editor-dialog').open,'Edit Jamie dialog');result.noInherit=!$('profile-inherit-libraries');result.game=$('profile-game-choices').querySelector('input').checked;const lib=$('profile-library-choices').querySelector('input[value="library"]');lib.checked=false;lib.dispatchEvent(new Event('change',{bubbles:true}));result.noGames=!$('profile-game-choices').querySelector('input');lib.checked=true;lib.dispatchEvent(new Event('change',{bubbles:true}));$('profile-editor-save').click();await waitForUI(()=>!$('profile-editor-dialog').open,'saved Jamie profile');result.saved=profileState.profiles.find(p=>p.id==='p');$('profiles-list').querySelector('[aria-label="Edit Pat"]').click();await waitForUI(()=>$('profile-editor-dialog').open,'Edit Pat dialog');result.guardianAllLibsDisabled=$('profile-all-libraries').disabled&&$('profile-all-libraries').checked;result.guardianAllGamesDisabled=$('profile-all-games').disabled&&$('profile-all-games').checked;`,{withProfiles:true,configured:false,live:true});
+ const r=fullUI(`profileState.libraries.push({id:'secret',name:'Private Games',location:'/private'});profileState.profiles=[{id:'p',nickname:'Jamie',roles:['child'],pinRequired:true,allLibraries:false,libraries:['library'],allGames:false,games:['game']},{id:'g',nickname:'Pat',roles:['administrator'],usesGuardianPIN:true,guardianID:'guardian-1',pinRequired:true,allLibraries:true,allGames:true}];await GameShelfProfiles.open();$('profiles-list').querySelector('[aria-label="Edit Jamie"]').click();await waitForUI(()=>$('profile-editor-dialog').open,'Edit Jamie dialog');result.noInherit=!$('profile-inherit-libraries');result.game=$('profile-game-choices').querySelector('input').checked;const lib=$('profile-library-choices').querySelector('input[value="library"]');lib.checked=false;lib.dispatchEvent(new Event('change',{bubbles:true}));result.noGames=!$('profile-game-choices').querySelector('input');lib.checked=true;lib.dispatchEvent(new Event('change',{bubbles:true}));
+  // The native close event finishes invalidating the previous editor after open becomes false.
+  let closed=false;
+  $('profile-editor-dialog').addEventListener('close',()=>{closed=true;},{once:true});
+  $('profile-editor-save').click();
+  await waitForUI(()=>closed&&!$('profile-editor-dialog').open,'saved Jamie profile');
+  result.saved=profileState.profiles.find(p=>p.id==='p');$('profiles-list').querySelector('[aria-label="Edit Pat"]').click();await waitForUI(()=>$('profile-editor-dialog').open,'Edit Pat dialog');result.guardianAllLibsDisabled=$('profile-all-libraries').disabled&&$('profile-all-libraries').checked;result.guardianAllGamesDisabled=$('profile-all-games').disabled&&$('profile-all-games').checked;`,{withProfiles:true,configured:false,live:true});
  assert.equal(r.noInherit,true);assert.equal(r.game,true);assert.equal(r.noGames,true);assert.equal(r.saved.allLibraries,false);assert.deepEqual(r.saved.libraries,['library']);assert.deepEqual(r.saved.games,['game']);assert.equal(r.guardianAllLibsDisabled,true);assert.equal(r.guardianAllGamesDisabled,true);
 });
 
@@ -431,7 +457,7 @@ test('all profile photo surfaces share consistent G2 squircle corners across pal
  `,{withProfiles:true,configured:false,width:390,height:844,live:true});
  const expectedRadius=r.supportsSquircle?'20%':'12%';
  const expectedCorner=r.supportsSquircle?'superellipse(2)':'round';
- assert.equal(r.paletteChecks.length,14);
+ assert.equal(r.paletteChecks.length,17);
  for(const item of r.paletteChecks){assert.equal(item.radius,expectedRadius,JSON.stringify(item));assert.equal(item.corner,expectedCorner,JSON.stringify(item));assert.equal(item.fit,'cover',JSON.stringify(item));}
  assert.deepEqual(r.identityFailures,[]);assert.equal(r.fixedResults,true);
  assert.equal(r.selfVisible,true);
@@ -661,7 +687,7 @@ test('Personal Preferences obtains theme approval before preview and preserves t
  `,{withProfiles:true,rules:{theme:{mode:'pin'}},live:true});
  assert.equal(r.prompt,true);assert.equal(r.before,'classic');assert.equal(r.cancelChoice,'classic');assert.equal(r.cancelTheme,'classic');assert.equal(r.approvedTheme,'rose');assert.equal(r.restored,'classic');
 });
-test('Personal Preferences stays compact and overflow-free at 320px, 390px, and 1280px across all 14 palettes',()=>{
+test('Personal Preferences stays compact and overflow-free at 320px, 390px, and 1280px across all 17 palettes',()=>{
  for(const [width,height] of [[320,640],[390,844],[1280,900]]){
   const r=fullUI(`
    profileState.enabled=true;
@@ -697,7 +723,7 @@ test('Personal Preferences stays compact and overflow-free at 320px, 390px, and 
   assert.equal(r.menuInside,true,JSON.stringify({width,r}));
   assert.equal(r.guardianLegend,'Change Guardian PIN');
   assert.equal(r.guardianCurrentLabel,'Current Guardian PIN');
-  assert.equal(r.palettes.length,14);
+  assert.equal(r.palettes.length,17);
   for(const item of r.palettes){
    assert.ok(item.overflowX<=1,JSON.stringify({width,item}));
    assert.equal(item.insideViewport,true,JSON.stringify({width,item}));
@@ -708,7 +734,7 @@ test('Personal Preferences stays compact and overflow-free at 320px, 390px, and 
  }
 });
 
-test('Profile Manager edit/delete corner overlays stay photo-led, readable, hit-testable against squircle clipping, and overlap-free across all 14 palettes',()=>{
+test('Profile Manager edit/delete corner overlays stay photo-led, readable, hit-testable against squircle clipping, and overlap-free across all 17 palettes',()=>{
  for(const [width,height] of [[320,700],[390,844],[768,1000],[1280,1000]]){
   const r=fullUI(`
    const mkSolid=color=>{const c=document.createElement('canvas');c.width=128;c.height=128;const x=c.getContext('2d');x.fillStyle=color;x.fillRect(0,0,128,128);return c.toDataURL('image/jpeg',.95);};
@@ -763,7 +789,7 @@ test('Profile Manager edit/delete corner overlays stay photo-led, readable, hit-
   assert.equal(r.columns,width<=680?2:3,JSON.stringify({width,r}));
   assert.ok(r.dialogOverflow<=1,JSON.stringify({width,r}));
   assert.deepEqual(r.labels,[['Edit Bright Photo','Remove Bright Photo'],['Edit Dark Photo','Remove Dark Photo'],['Edit Pat Guardian','Remove Pat Guardian']]);
-  assert.equal(r.checks.length,14);
+  assert.equal(r.checks.length,17);
   for(const item of r.checks){
    assert.equal(item.borderless,true,JSON.stringify(item));assert.equal(item.hitAll,true,JSON.stringify({width,item}));
    assert.equal(item.overlapSummary,false,JSON.stringify({width,item}));
@@ -937,7 +963,7 @@ test('unified Guardian flows support second-slot creation, ordinary profile prom
  assert.equal(r.guardianCapDisabled,true);assert.equal(r.demotedBack,true);assert.equal(r.lastOffersReplacement,true);assert.equal(r.replacementOpensWizard,true);
 });
 
-test('Add Profile walkthrough and standalone Guardian panel stay bounded and >=44px on narrow widths across all 14 palettes',()=>{
+test('Add Profile walkthrough and standalone Guardian panel stay bounded and >=44px on narrow widths across all 17 palettes',()=>{
  for(const [width,height] of [[320,640],[390,844],[768,900],[1280,900]]){
   const r=fullUI(`
    accessState.guardians=[{id:'guardian-1',name:'Legacy Guardian'}];
@@ -971,7 +997,7 @@ test('Add Profile walkthrough and standalone Guardian panel stay bounded and >=4
   assert.equal(r.unlinkedVisible,true);
   assert.ok(r.unlinkedOverflow<=1,JSON.stringify({width,r}));
   if(width<=680)assert.ok(r.unlinkedMinH>=44,JSON.stringify({width,r}));
-  assert.equal(r.palettes.length,28);
+  assert.equal(r.palettes.length,34);
   for(const item of r.palettes){
    assert.ok(item.overflowX<=1&&item.stepsOverflow<=1,JSON.stringify({width,item}));
    assert.equal(item.inside,true,JSON.stringify({width,item}));
@@ -1010,7 +1036,7 @@ test('promote to standalone Guardian sends only allowlisted profileWriteInput fi
  assert.equal(r.body.profile.preferences.theme,'cosmos');
 });
 
-test('Roles Manager cards keep Edit/Remove hit-testable without clipping across 320/390/768/1280 and all 14 palettes',()=>{
+test('Roles Manager cards keep Edit/Remove hit-testable without clipping across 320/390/768/1280 and all 17 palettes',()=>{
  for(const [width,height] of [[320,640],[390,844],[768,900],[1280,900]]){
   const r=fullUI(`
    profileState.roles.club={id:'club',name:'Evening Gaming Club',color:'#45d4a8',template:'child',rules:{}};

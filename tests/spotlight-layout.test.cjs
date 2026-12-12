@@ -7,6 +7,8 @@ const path = require('node:path');
 const { spawnSync } = require('node:child_process');
 const { pathToFileURL } = require('node:url');
 
+const { fullUI } = require('./browser-fixture.cjs');
+
 const root = path.join(__dirname, '..');
 const html = fs.readFileSync(path.join(root, 'web/index.html'), 'utf8');
 const css = fs.readFileSync(path.join(root, 'web/styles.css'), 'utf8') + '\n' + fs.readFileSync(path.join(root, 'web/themes.css'), 'utf8') + '\n:root{--ui-scale:1!important;}';
@@ -163,3 +165,50 @@ test('dice selection shows one centered card and reset restores the library', ()
     fs.rmSync(dir, { recursive: true, force: true });
   }
 });
+
+for (const width of [320, 390, 768, 1280, 1920]) {
+  test(`dice cuts stay in frame and settle on the centered cover at ${width}px`, () => {
+    const result = fullUI(`
+      const grid = $('games-container');
+      for (const id of ['alpha', 'beta']) {
+        const game = { id, name: id, sizeBytes: 1024 };
+        gamesCache.push(game);
+        const card = createGameCard(game);
+        cardMap.set(id, card);
+        grid.appendChild(card);
+      }
+      $('random-game').focus();
+      $('random-game').click();
+      const deck = grid.querySelector('.gs-shuffle-deck');
+      const faces = [...deck.children];
+      const animations = deck.getAnimations({ subtree: true });
+      const stage = grid.getBoundingClientRect();
+      const center = stage.left + stage.width / 2;
+      const main = grid.closest('main').getBoundingClientRect();
+      result.centered = Math.abs(center - (main.left + main.right) / 2) < 1;
+      result.inBounds = true;
+      result.left = result.right = false;
+      for (let step = 0; step <= 20; step++) {
+        for (const animation of animations) {
+          animation.pause();
+          animation.currentTime = animation.effect.getTiming().duration * step / 20;
+        }
+        const boxes = faces.map(face => face.getBoundingClientRect());
+        result.inBounds &&= boxes.every(b => b.left >= stage.left && b.right <= stage.right);
+        const offset = b => b.left + b.width / 2 - center;
+        if (offset(boxes[0]) < -20) result.left = true;
+        if (result.left && offset(boxes[1]) > 20) result.right = true;
+      }
+      const last = faces[2].getBoundingClientRect();
+      await waitForUI(() => !deck.isConnected, 'shuffle completion');
+      const cover = grid.querySelector('.gs-random-selected .gs-card-cover').getBoundingClientRect();
+      result.aligned = ['left', 'top', 'width', 'height'].every(key => Math.abs(last[key] - cover[key]) < 1);
+      result.clear = ['::before', '::after'].every(side => getComputedStyle(grid, side).content === 'none');
+      result.focus = document.activeElement.id;
+    `, { width, motion: 1.1 });
+    assert.deepEqual(result, {
+      centered: true, inBounds: true, left: true, right: true,
+      aligned: true, clear: true, focus: 'reroll-game',
+    });
+  });
+}

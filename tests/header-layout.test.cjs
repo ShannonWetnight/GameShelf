@@ -444,7 +444,7 @@ test('light list rows have transparent action carriers and optional cover thumbn
         gridInfoSize: [gridInfo.width, gridInfo.height], gridStarSize: [gridStar.width, gridStar.height],
         gridOffsets: [gridInfo.top-gridCard.top, gridCard.right-gridInfo.right, gridStar.top-gridCard.top, gridStar.left-gridCard.left]
       };
-      result.icons = ['classic', 'light', 'dark', 'retro'].map(theme => {
+      result.icons = ['classic', 'light', 'dark', 'retro', 'spring', 'summer', 'winter'].map(theme => {
         document.documentElement.dataset.theme = theme;
         const download = card.querySelector('.gs-card-download'); download.tabIndex = 0;
         download.style.transition = 'none'; download.blur();
@@ -531,7 +531,7 @@ test('themes retain readable palettes and shared controls retain their geometry'
       const center=(nodes)=>{const boxes=nodes.map(n=>n.getBoundingClientRect()),r=row.getBoundingClientRect();return Math.abs((boxes[0].left+boxes.at(-1).right-r.left-r.right)/2)};
       result.rowBoxes=[...row.children].map(n=>({id:n.id,x:n.getBoundingClientRect().x,w:n.getBoundingClientRect().width,display:getComputedStyle(n).display}));result.rowBox={x:row.getBoundingClientRect().x,w:row.getBoundingClientRect().width};result.threeCentered=center([...row.children]);document.body.classList.add('gs-playlist-disabled');result.twoCentered=center([...row.children].filter(n=>getComputedStyle(n).display!=='none'));document.body.classList.remove('gs-playlist-disabled');dialog.close();
       const root=document.documentElement;
-      for(const theme of ['classic','light','dark','retro','neon','cartridge','cosmos','ion','rose','midnight','lattice']){root.dataset.theme=theme;const s=getComputedStyle(root);result.themes.push({theme,text:s.getPropertyValue('--text').trim(),bg:s.getPropertyValue('--bg-elevated').trim(),logo:getComputedStyle(document.querySelector('.gs-logo-icon')).filter});}
+      for(const theme of ['classic','light','dark','retro','neon','cartridge','cosmos','ion','rose','midnight','lattice','rain','storm','autumn','spring','summer','winter']){root.dataset.theme=theme;const s=getComputedStyle(root);result.themes.push({theme,text:s.getPropertyValue('--text').trim(),bg:s.getPropertyValue('--bg-elevated').trim(),logo:getComputedStyle(document.querySelector('.gs-logo-icon')).filter});}
       const report=document.createElement('pre');report.id='theme-controls-report';report.textContent=JSON.stringify(result);document.body.append(report);
     </script>`;
     const source=html.replace('<link rel="stylesheet" href="/styles.css">',`<style>${css}</style>`).replace('<script src="/app.js"></script>',probe);
@@ -558,7 +558,7 @@ test('advanced sliders align and every theme respects row transparency and share
       const card=grid.querySelector('.gs-card'),search=document.querySelector('.gs-search'),header=document.querySelector('.gs-header');
       const paint=document.createElement('canvas').getContext('2d');paint.canvas.width=paint.canvas.height=1;
       const alpha=color=>{paint.clearRect(0,0,1,1);paint.fillStyle=color;paint.fillRect(0,0,1,1);return paint.getImageData(0,0,1,1).data[3]/255};
-      for(const theme of ['classic','light','dark','retro','neon','cartridge','cosmos','ion','rose','midnight','lattice','rain','storm','autumn']){
+      for(const theme of ['classic','light','dark','retro','neon','cartridge','cosmos','ion','rose','midnight','lattice','rain','storm','autumn','spring','summer','winter']){
         root.dataset.theme=theme;root.style.setProperty('--list-opacity','0%');root.style.setProperty('--list-opacity-factor','0');
         const row=getComputedStyle(card),empty=alpha(row.backgroundColor),backdrop=row.backdropFilter,body=alpha(getComputedStyle(card.querySelector('.gs-card-body')).backgroundColor),tray=+getComputedStyle(card.querySelector('.gs-card-actions'),'::before').opacity;
         root.style.setProperty('--list-opacity','80%');root.style.setProperty('--list-opacity-factor','.8');const middle=alpha(getComputedStyle(card).backgroundColor);

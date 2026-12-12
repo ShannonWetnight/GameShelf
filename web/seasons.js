@@ -1,0 +1,348 @@
+/* One background per shelf. Card highlights use the existing clipped ambience layer. */
+(() => {
+  const circle = Math.PI * 2;
+  const strandHeight = 48;
+  const seasons = new Set(['winter', 'spring', 'summer']);
+  let active;
+
+  function crystal(forked) {
+    const path = new Path2D();
+    for (let i = 0; i < 6; i++) {
+      const x = Math.cos(i * circle / 6), y = Math.sin(i * circle / 6);
+      path.moveTo(0, 0);
+      path.lineTo(x, y);
+      if (forked) {
+        path.moveTo(.8 * x - .24 * y, .8 * y + .24 * x);
+        path.lineTo(.53 * x, .53 * y);
+        path.lineTo(.8 * x + .24 * y, .8 * y - .24 * x);
+      }
+    }
+    return path;
+  }
+
+  // All distances in the tree drawing are relative to a 100-unit spruce. Reuse
+  // the paths and lamp gradients across trees, frames and motion changes.
+  function winterScene(ctx, width, height, strand) {
+    const depth = Math.min(225, height * .21, 80 + width * .145);
+    const tallest = Math.min(width * .31, depth);
+    const branch = new Path2D('M0 0 Q-8 16 -30 26 L-23 26 L-33 31 Q-21 33 -13 30 L-16 33 Q-5 32 0 29 Q9 34 19 32 L15 30 Q27 33 33 30 L23 26 L30 26 Q10 16 0 0Z');
+    const dust = new Path2D('M0 0 Q-8 16 -30 26 Q-23 28 -16 24 Q-13 27 -7 22 L0 18 Q6 25 13 23 Q20 28 30 26 Q10 16 0 0Z');
+    const shade = new Path2D('M0 0 Q10 16 30 26 Q16 24 10 19 L12 22 Q3 18 0 13Z');
+    const star = new Path2D('M0 -6 L1.5 -2 6 -2 2.5 1 3.6 5 0 2.8 -3.6 5 -2.5 1 -6 -2 -1.5 -2Z');
+    const lamps = ['#ffce55', '#ff6251', '#83fff4', '#ffac41', '#ff8fb3'].map(color => {
+      const halo = ctx.createRadialGradient(0, 0, 0, 0, 0, 1);
+      halo.addColorStop(0, '#fffde4');
+      halo.addColorStop(.15, color);
+      halo.addColorStop(.28, color + '80');
+      halo.addColorStop(1, color + '00');
+      return halo;
+    });
+
+    function bulb(ink, x, y, radius, index, time) {
+      const pulse = .5 + .5 * Math.sin(time * (1.3 + index % 4 * .32) + index * 2.4);
+      const size = radius * (.75 + .35 * pulse);
+      ink.save();
+      ink.translate(x, y);
+      ink.scale(size, size);
+      ink.globalAlpha = .6 + pulse * .4;
+      ink.fillStyle = lamps[index % lamps.length];
+      ink.fillRect(-1, -1, 2, 2);
+      ink.restore();
+    }
+
+    // The strand is clipped to its own shallow strip astride the sticky
+    // header border. The existing search highlight remains visible underneath.
+    function divider(time) {
+      const spans = Math.max(2, Math.round(width / 260));
+      const length = width / spans;
+      const count = Math.max(4, Math.round(length / 37));
+      const sag = width <= 820 ? 7 : 10;
+      const top = strandHeight / 2;
+      strand.clearRect(0, 0, width, strandHeight);
+      for (let i = 0; i < spans; i++) {
+        const left = length * i;
+        strand.beginPath();
+        strand.moveTo(left, top);
+        strand.quadraticCurveTo(left + length / 2, top + 2 * sag, left + length, top);
+        strand.strokeStyle = '#061e27';
+        strand.lineWidth = 4.4;
+        strand.stroke();
+        strand.strokeStyle = '#57998a';
+        strand.lineWidth = 2.6;
+        strand.stroke();
+        strand.fillStyle = '#183e40';
+        for (let j = 0; j < count; j++) {
+          const t = (j + .5) / count, x = left + length * t, y = top + 4 * sag * t * (1 - t);
+          strand.fillRect(x - 2, y, 4, 4);
+          bulb(strand, x, y + 4.5, width <= 820 ? 10 : 11, i * count + j, time);
+        }
+      }
+      // Brass clips sit directly on the divider, including at both viewport edges.
+      for (let i = 0; i <= spans; i++) {
+        const x = Math.max(3, Math.min(width - 3, length * i));
+        strand.fillStyle = '#795332';
+        strand.fillRect(x - 3, top - 2, 6, 5);
+        strand.fillStyle = '#f3ce88';
+        strand.fillRect(x - 2, top - 1, 4, 3);
+      }
+    }
+
+    // The three strings sag between branch tips. Offset each lamp's pulse so
+    // the lights never flash in unison or go completely dark.
+    const bulbs = [];
+    const strings = new Path2D();
+    for (let row = 0; row < 3; row++) {
+      const half = 10 + row * 7, y = 29 + row * 20, count = 5 + 2 * row;
+      strings.moveTo(-half, y);
+      strings.quadraticCurveTo(0, y + 11, half, y - 2);
+      for (let i = 0; i < count; i++) {
+        const t = (i + .5) / count;
+        bulbs.push({x: half * (2 * t - 1), y: y + 22 * t * (1 - t) - 2 * t * t});
+      }
+    }
+
+    function spruce(x, base, size, lit, time) {
+      ctx.save();
+      ctx.translate(x, base - size);
+      ctx.scale(size / 100, size / 100);
+      ctx.fillStyle = '#183647';
+      ctx.fillRect(-3, 81, 6, 19);
+      for (let i = 4; i >= 0; i--) {
+        ctx.save();
+        ctx.translate(0, i * 15);
+        ctx.scale(.31 + i * .17, .77 + i * .06);
+        ctx.fillStyle = i % 2 ? '#134657' : '#0c3846';
+        ctx.fill(branch);
+        ctx.fillStyle = '#b4dcf5';
+        ctx.fill(dust);
+        ctx.fillStyle = '#6695be';
+        ctx.fill(shade);
+        ctx.restore();
+      }
+      if (lit) {
+        ctx.strokeStyle = '#80603e';
+        ctx.lineWidth = .85;
+        ctx.stroke(strings);
+        const start = Math.round(x);
+        bulbs.forEach(({x, y}, i) => bulb(ctx, x, y, 8, start + i, time));
+        ctx.fillStyle = '#ffdf83';
+        ctx.fill(star);
+      }
+      ctx.restore();
+    }
+
+    // Build contours once per viewport. The overlapping banks rise independently
+    // around fixed tree trunks as the snow settles.
+    const span = Math.min(1550, Math.max(540, width));
+    const hills = [
+      [.81, .16, 2.1, .5, '#7499c0', '#314d78'],
+      [.59, .14, 1.7, 3.8, '#a8c9e6', '#527baa'],
+      [.36, .12, 2.4, 1.3, '#cdeaff', '#7396c8'],
+      [.15, .08, 1.8, 4.5, '#f2fcff', '#a2c9e7']
+    ].map(([level, wave, rolls, phase, light, shadow], layer) => {
+      const ridge = x => {
+        const u = x / span * circle;
+        return -depth * (level + wave * Math.cos(u * rolls + phase) + .035 * Math.sin(u * 3.7 + phase));
+      };
+      const path = new Path2D();
+      path.moveTo(-2, 0);
+      for (let x = -2; x < width + 6; x += 6) path.lineTo(x, ridge(x));
+      path.lineTo(width + 6, 0);
+      const wash = ctx.createLinearGradient(0, -depth * (level + wave), 0, -depth * (level - .32));
+      wash.addColorStop(0, light);
+      wash.addColorStop(1, shadow);
+      return {ridge, path, wash, rise: depth * [.25, .19, .12, .06][layer]};
+    });
+
+    // Keep the valley open and frame it with small groups of decorated firs.
+    const trees = width < 600
+      ? [[.07,.55], [.23,.33], [.71,.49], [.88,1]]
+      : [[.055,.95], [.145,.56], [.31,.4], [.57,.68], [.65,.38], [.81,.53], [.93,1]];
+    return (time, fullness) => {
+      if (strand) divider(time);
+      ctx.save();
+      ctx.translate(0, height);
+      hills.forEach(({ridge, path, wash, rise}, layer) => {
+        const offset = rise * (1 - fullness);
+        if (layer === 1) {
+          ctx.globalAlpha = .68;
+          const count = Math.min(26, Math.max(7, Math.round(width / 84)));
+          for (let i = 0; i < count; i++) {
+            const x = width * (i + .45 + .28 * Math.sin(i * 2)) / count;
+            const size = tallest * (.22 + .23 * Math.sin(i * 3.9) ** 2);
+            spruce(x, ridge(x) + offset + size * .08, size, false, time);
+          }
+          ctx.globalAlpha = 1;
+        }
+        if (layer === 2) {
+          for (const [at, scale] of trees) {
+            const x = width * at, size = tallest * scale;
+            spruce(x, ridge(x) + rise + size * .02, size, scale >= .5, time);
+          }
+        }
+        ctx.save();
+        ctx.translate(0, offset);
+        ctx.fillStyle = wash;
+        ctx.fill(path);
+        ctx.lineWidth = layer < 2 ? 1 : 1.6;
+        ctx.strokeStyle = layer < 2 ? '#d2eeff80' : '#f6ffffba';
+        ctx.stroke(path);
+        ctx.restore();
+      });
+      ctx.restore();
+    };
+  }
+
+  function start(theme, speed) {
+    const host = document.body;
+    const canvas = document.createElement('canvas');
+    canvas.className = 'gs-season-canvas';
+    canvas.setAttribute('aria-hidden', 'true');
+    const ctx = canvas.getContext('2d');
+    if (!ctx) return;
+
+    const winter = theme === 'winter', summer = theme === 'summer';
+    const crystals = winter && [crystal(false), crystal(true)];
+    const petal = theme === 'spring' && new Path2D('M0 1C-1 .38 -1 -1.45 0 -.73C1 -1.45 1 .38 0 1Z');
+    const glow = summer && ctx.createRadialGradient(0, 0, 0, 0, 0, 1);
+    if (glow) {
+      glow.addColorStop(0, '#fffbd5');
+      glow.addColorStop(.14, '#ffed87');
+      glow.addColorStop(.25, '#ffbe493d');
+      glow.addColorStop(1, '#ffb43100');
+    }
+    const header = winter && host.querySelector('.gs-header');
+    const lights = header ? document.createElement('canvas') : null;
+    const strand = lights?.getContext('2d');
+    if (strand) {
+      lights.className = 'gs-winter-strand';
+      lights.setAttribute('aria-hidden', 'true');
+      header.appendChild(lights);
+    }
+    const motion = matchMedia('(prefers-reduced-motion: reduce)');
+    const particles = [];
+    let width, height, landscape, frame = null, last = null, elapsed = 0;
+    const rate = () => motion.matches || host.classList.contains('gs-no-animations') ? 0 : speed();
+
+    function resize() {
+      width = innerWidth;
+      height = innerHeight;
+      // Limit the backing store to about four megapixels, including on 4K displays.
+      const ratio = Math.min(window.devicePixelRatio || 1, 1.25, Math.sqrt(4000000 / (width * (height + (strand ? strandHeight : 0)))));
+      canvas.width = width * ratio;
+      canvas.height = height * ratio;
+      ctx.scale(ratio, ratio);
+      if (strand) {
+        lights.width = canvas.width;
+        lights.height = strandHeight * ratio;
+        strand.scale(ratio, ratio);
+      }
+      if (winter) landscape = winterScene(ctx, width, height, strand);
+      const count = Math.round(winter ? Math.min(260, Math.max(48, width * height / 6800))
+                                     : Math.min(68, Math.max(16, width * height / 27000)));
+      while (particles.length < count) {
+        particles.push({x: Math.random(), y: Math.random(), depth: Math.random(), phase: Math.random() * circle});
+      }
+      particles.length = count;
+      refresh();
+    }
+
+    function paint(moving) {
+      ctx.clearRect(0, 0, width, height);
+      if (winter) landscape(elapsed, moving ? Math.min(1, elapsed / 45) : 1);
+      for (const p of particles) {
+        const phase = p.phase + elapsed * (.45 + p.depth * .55);
+        const drift = (summer ? 4 : 8 + p.depth * 12) * elapsed + Math.sin(phase) * 18;
+        const fall = summer ? 7 : winter ? 21 + p.depth * 42 : 15 + p.depth * 18;
+        const x = (p.x * (width + 32) + drift + 32) % (width + 32) - 16;
+        const y = (p.y * (height + 32) + elapsed * fall) % (height + 32) - 16;
+        ctx.save();
+        ctx.translate(x, summer ? height - y + 6 * Math.sin(phase) : y);
+        ctx.globalAlpha = .2 + p.depth * .48;
+        if (summer) {
+          const pulse = .5 + .5 * Math.sin(phase * 2);
+          const radius = 6 + 8 * p.depth;
+          ctx.scale(radius, radius);
+          ctx.globalAlpha = .16 + .7 * pulse;
+          ctx.fillStyle = glow;
+          ctx.fillRect(-1, -1, 2, 2);
+        } else if (petal) {
+          const radius = 3 + p.depth * 4;
+          ctx.rotate(phase);
+          ctx.scale(radius * (.65 + .35 * Math.cos(phase * 1.7)), radius);
+          ctx.fillStyle = p.phase < Math.PI ? '#ffb2cd' : '#ffebdc';
+          ctx.fill(petal);
+        } else if (p.depth > .8) {
+          const radius = 3.5 + (p.depth - .8) * 24;
+          ctx.rotate(phase * .45);
+          ctx.scale(radius, radius);
+          ctx.lineWidth = 1 / radius;
+          ctx.strokeStyle = '#e7fbff';
+          ctx.stroke(p.depth > .9 ? crystals[1] : crystals[0]);
+        } else {
+          ctx.fillStyle = '#d4f3ff';
+          ctx.beginPath();
+          ctx.arc(0, 0, .6 + p.depth * 1.8, 0, circle);
+          ctx.fill();
+        }
+        ctx.restore();
+      }
+    }
+
+    function tick(now) {
+      frame = null;
+      const multiplier = rate();
+      // Bound both redraw cost on high-refresh displays and jumps after backgrounding.
+      if (!multiplier || last === null || now - last >= 32) {
+        if (last !== null) elapsed += Math.min(80, now - last) * multiplier / 1000;
+        last = now;
+        paint(multiplier > 0);
+      }
+      if (multiplier > 0) frame = requestAnimationFrame(tick);
+    }
+    function refresh() {
+      if (frame !== null) cancelAnimationFrame(frame);
+      last = null;
+      tick(performance.now());
+    }
+    function stop() {
+      observer.disconnect();
+      lights?.remove();
+      window.removeEventListener('resize', resize);
+      motion.removeEventListener('change', refresh);
+      if (frame !== null) cancelAnimationFrame(frame);
+      canvas.remove();
+      active = null;
+    }
+
+    host.appendChild(canvas);
+    // A paused canvas has no next frame on which to notice a removed host.
+    const observer = new MutationObserver(() => {
+      if (!host.isConnected || canvas.parentNode !== host || (strand && !lights.isConnected)) stop();
+      else if ((rate() > 0) !== (frame !== null)) refresh();
+    });
+    if (strand) observer.observe(header, {childList: true});
+    observer.observe(document.documentElement, {childList: true});
+    observer.observe(host, {childList: true, attributeFilter: ['class']});
+    motion.addEventListener('change', refresh);
+    window.addEventListener('resize', resize);
+    resize();
+    return {stop, refresh, rate};
+  }
+
+  window.GameShelfSeasons = {
+    supports: theme => seasons.has(theme),
+    // Stable pseudo-random selection survives sorting, filtering and rebuilding the grid.
+    hasGarland(id) {
+      let hash = 0;
+      for (const char of String(id)) hash = (hash * 31 + char.charCodeAt(0)) | 0;
+      return hash % 4 === 0;
+    },
+    get moving() { return active?.rate() > 0; },
+    refresh() { active?.refresh(); },
+    setTheme(theme, speed) {
+      active?.stop();
+      if (seasons.has(theme)) active = start(theme, speed);
+    }
+  };
+})();

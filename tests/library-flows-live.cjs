@@ -34,7 +34,7 @@ const assert=require('node:assert/strict'),{spawn}=require('node:child_process')
   const key=async(key,code=key,vk=key==='Escape'?27:9,modifiers=0)=>{for(const type of ['keyDown','keyUp'])await command('Input.dispatchKeyEvent',{type,key,code,windowsVirtualKeyCode:vk,modifiers,...(key==='Enter'&&type==='keyDown'?{text:'\r',unmodifiedText:'\r'}:{})});await pause(400);};
   const shot=async name=>{if(!process.env.GAMESHELF_UI_SCREENSHOTS)return;const {data}=await command('Page.captureScreenshot',{format:'png'});fs.mkdirSync(process.env.GAMESHELF_UI_SCREENSHOTS,{recursive:true});fs.writeFileSync(path.join(process.env.GAMESHELF_UI_SCREENSHOTS,name+'.png'),Buffer.from(data,'base64'));};
   const close=async selector=>{await click(selector);await waitFor("!document.querySelectorAll('dialog[data-closing]').length");};
-  const palettes=['classic','light','dark','retro','neon','cartridge','cosmos','ion','rose','midnight','lattice','rain','storm','autumn'];
+  const palettes=['classic','light','dark','retro','neon','cartridge','cosmos','ion','rose','midnight','lattice','rain','storm','autumn','spring','summer','winter'];
   async function matrix(dialogID,surface){
    assert.equal(await evaluate(`document.getElementById('${dialogID}').open`),true,surface+' must be open');
    for(const width of [320,390,768,1280]){
@@ -92,6 +92,6 @@ const assert=require('node:assert/strict'),{spawn}=require('node:child_process')
   // Headless synthesized touch gestures are not a physical-device check.
   await evaluate('window.scrollTo(0,350)');await pause(300);
   assert.ok(await evaluate('window.scrollY>0'),'Mobile remains vertically scrollable');await shot('mobile-shelf-no-scrollbar');
-  console.log('PASS: real-server details/files, nested focus, 14 palettes x 4 widths x 5 surfaces, upload focus, cover selection/cancel/upload/transforms/save, empty files, Playlist cancel/remove/clear/ZIP, mobile no gutter and vertical scrolling');
+  console.log('PASS: real-server details/files, nested focus, 17 palettes x 4 widths x 5 surfaces, upload focus, cover selection/cancel/upload/transforms/save, empty files, Playlist cancel/remove/clear/ZIP, mobile no gutter and vertical scrolling');
  }finally{clearTimeout(deadline);command('Browser.close').catch(()=>{});await pause(100);browser.kill();await pause(150);const resolved=path.resolve(profile);if(resolved.startsWith(path.resolve(os.tmpdir())+path.sep)&&path.basename(resolved).startsWith('gs-library-flows-')){try{fs.rmSync(resolved,{recursive:true,force:true});}catch{}}}
 })().catch(error=>{process.stderr.write(error.stack);process.exitCode=1;});

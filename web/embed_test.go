@@ -75,7 +75,7 @@ func TestAssetsEmbedAllStaticFilesAndNeverExposeGoSources(t *testing.T) {
 			avatarCount++
 		}
 	}
-	for _, required := range []string{"index.html", "app.js", "styles.css", "placeholder.png"} {
+	for _, required := range []string{"index.html", "app.js", "seasons.js", "styles.css", "placeholder.png"} {
 		if _, ok := embedded[required]; !ok {
 			t.Errorf("missing required embedded asset: %s", required)
 		}
