@@ -12,6 +12,7 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
+	"time"
 )
 
 func TestNetworkOperationsWorkWithoutBoundaryConfirmation(t *testing.T) {
@@ -99,6 +100,8 @@ func TestHealthCheckRunsWithoutBoundaryConfirmation(t *testing.T) {
 func TestRestoreAcceptsLegacyBoundaryConfirmationFieldWithoutGating(t *testing.T) {
 	_, data := setupFreshServer(t)
 	operationFixture(t)
+	oldSources := snapshotSources()
+	t.Cleanup(func() { setActiveSources(oldSources) })
 	source := operationSource("smb")
 	source.ID = newSourceID()
 	source.Password = ""
@@ -114,6 +117,21 @@ func TestRestoreAcceptsLegacyBoundaryConfirmationFieldWithoutGating(t *testing.T
 	request.Header.Set("X-Preview-SHA256", hex.EncodeToString(sum[:]))
 	response := httptest.NewRecorder()
 	handleLibraryRestore(response, request)
+	deadline := time.Now().Add(5 * time.Second)
+	for {
+		scanProgressMu.Lock()
+		busy := scanBusy
+		scanProgressMu.Unlock()
+		if !busy {
+			break
+		}
+		if time.Now().After(deadline) {
+			t.Fatal("restore scan did not finish")
+		}
+		time.Sleep(time.Millisecond)
+	}
+	libraryRuntimeMu.Lock()
+	libraryRuntimeMu.Unlock()
 	if response.Code != 200 {
 		t.Fatalf("restore: %d %s", response.Code, response.Body.String())
 	}
