@@ -219,8 +219,9 @@ test('Winter hangs lights across the highlighted divider and keeps garland on a 
    host.replaceChildren(...cards);
    return cards;
   };
+  const evergreen=cards=>cards.filter(card=>card.classList.contains('gs-evergreen'));
   const decorated=cards=>cards.filter(card=>getComputedStyle(card,'::before').backgroundImage!=='none');
-  const ids=cards=>decorated(cards).map(card=>card.dataset.id).sort();
+  const ids=cards=>cards.map(card=>card.dataset.id).sort();
   await GameShelfTheme.commit('winter');
   const strand=document.querySelector('.gs-winter-strand');
   const bounds=strand.getBoundingClientRect(),line=header.getBoundingClientRect().bottom;
@@ -233,9 +234,15 @@ test('Winter hangs lights across the highlighted divider and keeps garland on a 
   $('search-input').focus();
   result.focusLine=divider();result.search=getComputedStyle($('search-input')).borderBottomColor;
   $('search-input').blur();
-  result.first=ids(build());games.reverse();
-  const cards=build(),card=decorated(cards)[0];
-  result.sorted=ids(cards);result.events=getComputedStyle(card,'::before').pointerEvents;
+  result.canHover=matchMedia('(hover: hover)').matches;
+  const firstCards=build();
+  result.first=ids(evergreen(firstCards));
+  result.firstVisible=ids(decorated(firstCards));
+  games.reverse();
+  const cards=build(),card=evergreen(cards)[0];
+  result.sorted=ids(evergreen(cards));
+  result.sortedVisible=ids(decorated(cards));
+  result.events=getComputedStyle(card,'::before').pointerEvents;
   card.querySelector('.gs-card-info').focus();
   result.focus=decorated([card]).length;
   host.classList.add('list-view');result.list=decorated(cards).length;
@@ -250,7 +257,9 @@ test('Winter hangs lights across the highlighted divider and keeps garland on a 
  assert.notEqual(r.divider,'rgba(0, 0, 0, 0)');assert.notEqual(r.focusLine,r.divider);assert.equal(r.focusLine,r.search);
  assert.deepEqual(r.opacity,[.2,1]);
  assert.ok(r.first.length>0&&r.first.length<12);assert.deepEqual(r.sorted,r.first);
- assert.equal(r.events,'none');assert.equal(r.focus,0);assert.equal(r.list,0);assert.equal(r.spring,0);
+ if(r.canHover){assert.deepEqual(r.firstVisible,r.first);assert.deepEqual(r.sortedVisible,r.first);assert.equal(r.events,'none');}
+ else{assert.deepEqual(r.firstVisible,[]);assert.deepEqual(r.sortedVisible,[]);}
+ assert.equal(r.focus,0);assert.equal(r.list,0);assert.equal(r.spring,0);
 });
 
 test('permission changes preserve offline downloads and completed native loading states',()=>{
