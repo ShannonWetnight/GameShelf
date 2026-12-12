@@ -362,6 +362,7 @@ test('Settings nested validation and Add Profile nested photo/validation preserv
    $('wizard-new-pin').value='1234';$('wizard-confirm-pin').value='9999';
    $('wizard-confirm-pin').dispatchEvent(new KeyboardEvent('keydown',{key:'Enter',bubbles:true,cancelable:true}));
    await waitForUI(()=>$('wizard-status').textContent.includes('4-digit PIN'),'step 3 validation');
+   await waitForUI(()=>document.activeElement?.id==='wizard-new-pin','PIN focus after nested dialog close');
    result.step3Val={focus:document.activeElement?.id,step2Visible:!$('wizard-step-2').hidden};
    document.querySelector('[data-wizard-step="0"] .gs-wizard-step-btn').click();
    await waitForUI(()=>!$('wizard-step-0').hidden,'back to step 1');
@@ -486,6 +487,9 @@ test('Add Profile wizard keeps actions and inline validation unclipped across zo
    $('wizard-create').click();
    await waitForUI(()=>$('wizard-status').textContent.includes('4-digit PIN'),'step 3 validation');
    result.step3Focus=document.activeElement?.id;
+   const pinRect=$('wizard-new-pin').getBoundingClientRect(),bodyRect=dlg.querySelector('.gs-wizard-body').getBoundingClientRect();
+   const pinHit=document.elementFromPoint(pinRect.left+pinRect.width/2,pinRect.top+pinRect.height/2);
+   result.step3FieldVisible=pinRect.top>=bodyRect.top-1&&pinRect.bottom<=bodyRect.bottom+1&&pinHit===$('wizard-new-pin');
    result.step3=[];
    for(const theme of ${JSON.stringify(themes)}){
     document.documentElement.dataset.theme=theme;await pause(5);
@@ -495,6 +499,7 @@ test('Add Profile wizard keeps actions and inline validation unclipped across zo
   `,{width,height,withProfiles:true,configured:false,live:true,motion});
   assert.equal(r.step1Focus,'wizard-nickname',JSON.stringify({width,height,scale}));
   assert.equal(r.step3Focus,'wizard-new-pin',JSON.stringify({width,height,scale}));
+  assert.equal(r.step3FieldVisible,true,JSON.stringify({width,height,scale,field:'wizard-new-pin'}));
   for(const s of r.step1){
    assert.equal(s.dlg.inViewport,true,JSON.stringify({width,height,scale,s}));
    assert.ok(s.dlg.overflowX<=1,JSON.stringify({width,height,scale,s}));

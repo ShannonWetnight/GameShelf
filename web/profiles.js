@@ -527,7 +527,7 @@
    const target=wizard.step===0?$('wizard-nickname')
     :wizard.step===1?($('wizard-role-choices').querySelector('input:checked')||$('wizard-role-choices').querySelector('input:not(:disabled)'))
     :(!$('wizard-pin-fields').hidden?$('wizard-new-pin'):!$('wizard-require-pin-option').hidden?$('wizard-require-pin'):$('wizard-create'));
-   target?.focus?.({preventScroll:true});
+   focusWhenDialogTop($('profile-wizard-dialog'),target);
   }
  }
  function goToWizardStep(targetStep){
@@ -682,7 +682,7 @@
    if(!/^\d{4}$/.test(wizard.pin)||wizard.pin!==wizard.confirmPIN){
     setWizardError('Enter the same 4-digit PIN twice.');
     showNotification('Enter the same 4-digit PIN twice.','error');
-    $('wizard-new-pin').focus();
+    focusWhenDialogTop($('profile-wizard-dialog'),$('wizard-new-pin'));
     return;
    }
   }
