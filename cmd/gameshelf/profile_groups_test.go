@@ -65,16 +65,19 @@ func TestPersonalApprovalCannotBecomeGuardianApproval(t *testing.T) {
 	}
 }
 
-func TestMultiRoleAssignmentsBackupRoundTripAndStarterRoles(t *testing.T) {
+func TestSingleRoleAssignmentsBackupRoundTripAndStarterRoles(t *testing.T) {
 	setupFreshServer(t)
-	p := createProfileForTest(t, "MultiRole", []string{"adult", "child"})
+	if w := familyCall(t, handleProfiles, "POST", "/api/profiles", map[string]any{"operation": "profile", "profile": familyProfile{Nickname: "Multi", Roles: []string{"adult", "child"}, AllLibraries: true, AllGames: true}, "pin": "2468", "confirmPIN": "2468"}, nil); w.Code != 400 || !strings.Contains(w.Body.String(), "exactly one role") {
+		t.Fatal("expected single-role validation", w.Code, w.Body.String())
+	}
+	p := createProfileForTest(t, "SingleRole", []string{"adult"})
 	profileMu.Lock()
 	db, _ := readProfileDBLocked()
 	p = db.Profiles[p.ID]
 	rules := mergedProfileRules(db, p)
 	profileMu.Unlock()
-	if !p.AllowMultipleRoles || !reflect.DeepEqual(p.Roles, []string{"adult", "child"}) || len(p.Groups) != 0 || rules["settings"].Mode != "allow" || rules["wipe"].Mode != "guardian" {
-		t.Fatal("multi-role grants missing", p, rules)
+	if !reflect.DeepEqual(p.Roles, []string{"adult"}) || len(p.Groups) != 0 || rules["settings"].Mode != "allow" || rules["wipe"].Mode != "guardian" {
+		t.Fatal("role grants missing", p, rules)
 	}
 	backupKey := base64.StdEncoding.EncodeToString([]byte("TestBackup7!"))
 	data, err := encodeProfilesBackup(backupKey)
@@ -82,8 +85,8 @@ func TestMultiRoleAssignmentsBackupRoundTripAndStarterRoles(t *testing.T) {
 		t.Fatal(err)
 	}
 	restored, err := decodeProfilesBackup(data, backupKey)
-	if err != nil || !reflect.DeepEqual(restored.Profiles[p.ID].Roles, []string{"adult", "child"}) || !restored.Profiles[p.ID].AllowMultipleRoles {
-		t.Fatal("multi-role profile lost in backup", err)
+	if err != nil || !reflect.DeepEqual(restored.Profiles[p.ID].Roles, []string{"adult"}) {
+		t.Fatal("profile lost in backup", err)
 	}
 	decoded, err := json.Marshal(restored)
 	if err != nil || strings.Contains(string(decoded), `"groups"`) || strings.Contains(string(decoded), `"inheritLibraries"`) {
@@ -307,20 +310,20 @@ func TestLegacyGroupMigrationEquivalence(t *testing.T) {
 		// 1. Direct + custom group + non-custom group + multi-role + selected library cap.
 		db.Profiles["p-combo"] = familyProfile{
 			ID: "p-combo", Nickname: "Combo", PINRequired: &noPIN, UnprotectedAdmin: true,
-			Roles: []string{"r-first"}, Groups: []string{"club", "g-multi"}, AllowMultipleRoles: true,
+			Roles: []string{"r-first", "adult"}, Groups: []string{"club", "g-multi"},
 			InheritLibraries: true, AllLibraries: false, Libraries: []string{"lib-b", "lib-c", "lib-z"},
 			AllGames: false, Games: []string{"game-1"},
 		}
-		// 2. Single non-custom multi-role group (AllowMultipleRoles initially false, must expand & stay valid).
+		// 2. Single non-custom multi-role group.
 		db.Profiles["p-expand"] = familyProfile{
 			ID: "p-expand", Nickname: "Expand", PINRequired: &noPIN, UnprotectedAdmin: true,
-			Groups: []string{"g-multi"}, AllowMultipleRoles: false,
+			Groups:           []string{"g-multi"},
 			InheritLibraries: true, AllLibraries: true, AllGames: true,
 		}
-		// 3. Direct elevated + AllowMultipleRoles=true preserved even if only one role remains.
+		// 3. Direct elevated normalizes to adult.
 		db.Profiles["p-elevated"] = familyProfile{
 			ID: "p-elevated", Nickname: "Elevated", PINRequired: &noPIN, UnprotectedAdmin: true,
-			Roles: []string{"elevated"}, AllowMultipleRoles: true,
+			Roles:            []string{"elevated"},
 			InheritLibraries: false, AllLibraries: false, Libraries: []string{"lib-z"}, AllGames: true,
 		}
 		// 4. InheritLibraries=true with no-grant group must remain NO libraries.
@@ -332,7 +335,7 @@ func TestLegacyGroupMigrationEquivalence(t *testing.T) {
 		// 5. InheritLibraries=true with "all" + "selected" retains future libraries when AllLibraries=true.
 		db.Profiles["p-all"] = familyProfile{
 			ID: "p-all", Nickname: "AllLibs", PINRequired: &noPIN, UnprotectedAdmin: true,
-			Groups: []string{"g-adults", "g-children"}, AllowMultipleRoles: true,
+			Groups:           []string{"g-adults", "g-children"},
 			InheritLibraries: true, AllLibraries: true, AllGames: true,
 		}
 		// 6. Guardian-linked profile with legitimate library/game restrictions MUST NOT be forced to AllLibraries/AllGames.
@@ -354,7 +357,18 @@ func TestLegacyGroupMigrationEquivalence(t *testing.T) {
 	allLibs := []string{"lib-a", "lib-b", "lib-c", "lib-z", "future"}
 	preLibs := map[string]map[string]bool{}
 	for id, p := range pre.Profiles {
-		preRules[id] = legacyEffectiveRulesOracle(pre, p)
+		first := p
+		switch id {
+		case "p-combo":
+			first.Roles = first.Roles[:1]
+			first.Groups = nil
+		case "p-expand":
+			first.Roles = []string{"r-second"}
+			first.Groups = nil
+		case "p-all":
+			first.Groups = first.Groups[:1]
+		}
+		preRules[id] = legacyEffectiveRulesOracle(pre, first)
 		preLibs[id] = map[string]bool{}
 		for _, lib := range allLibs {
 			preLibs[id][lib] = legacyAllowsLibraryOracle(pre, p, lib)
@@ -385,10 +399,10 @@ func TestLegacyGroupMigrationEquivalence(t *testing.T) {
 		if !ok || unused.Name != "Night Owls" || unused.Color != "#7755cc" || unused.Rules["playlistAdd"] != (accessRule{Mode: "pin", Hidden: false, Level: "advanced"}) || unused.Rules["settings"].Mode != "disable" {
 			t.Fatalf("%s: unused custom group role not preserved: %+v", label, unused)
 		}
-		// Exact pre/post effective permission & library equivalence for EVERY profile.
+		// First-role permissions and unchanged library access for EVERY profile.
 		for id, wantRules := range preRules {
 			p := migrated.Profiles[id]
-			if len(p.Groups) != 0 || p.InheritLibraries {
+			if len(p.Roles) != 1 || len(p.Groups) != 0 || p.InheritLibraries {
 				t.Fatalf("%s: profile %s retained legacy group fields: %+v", label, id, p)
 			}
 			gotRules := mergedProfileRules(migrated, p)
@@ -405,11 +419,11 @@ func TestLegacyGroupMigrationEquivalence(t *testing.T) {
 			}
 		}
 		// Verify specific structural invariants.
-		if !reflect.DeepEqual(migrated.Profiles["p-expand"].Roles, []string{"r-second", "adult", "r-first"}) || !migrated.Profiles["p-expand"].AllowMultipleRoles {
-			t.Fatalf("%s: non-custom group expansion lost order or multi-role flag: %+v", label, migrated.Profiles["p-expand"])
+		if !reflect.DeepEqual(migrated.Profiles["p-expand"].Roles, []string{"r-second"}) {
+			t.Fatalf("%s: non-custom group expansion lost first role: %+v", label, migrated.Profiles["p-expand"])
 		}
-		if !reflect.DeepEqual(migrated.Profiles["p-elevated"].Roles, []string{"adult"}) || !migrated.Profiles["p-elevated"].AllowMultipleRoles {
-			t.Fatalf("%s: direct elevated or AllowMultipleRoles flag lost: %+v", label, migrated.Profiles["p-elevated"])
+		if !reflect.DeepEqual(migrated.Profiles["p-elevated"].Roles, []string{"adult"}) {
+			t.Fatalf("%s: direct elevated normalization failed: %+v", label, migrated.Profiles["p-elevated"])
 		}
 		if migrated.Profiles["p-nogrant"].AllLibraries || len(migrated.Profiles["p-nogrant"].Libraries) != 0 {
 			t.Fatalf("%s: no-grant inheritance gained libraries: %+v", label, migrated.Profiles["p-nogrant"])
@@ -433,6 +447,7 @@ func TestLegacyGroupMigrationEquivalence(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
+	rawLegacy = []byte(strings.Replace(string(rawLegacy), `"nickname":"Combo"`, `"nickname":"Combo","allowMultipleRoles":true`, 1))
 	if err := os.WriteFile(profilePath(), rawLegacy, 0600); err != nil {
 		t.Fatal(err)
 	}
@@ -566,11 +581,10 @@ func TestLegacyGroupMigrationRejectsInvalidSchema(t *testing.T) {
 			g.Color = "red"
 			db.Groups["g-ok"] = g
 		}},
-		{"multi-selection without allowMultipleRoles", func(db *profileDatabase) {
+		{"unknown additional group", func(db *profileDatabase) {
 			p := db.Profiles["p-1"]
 			p.Roles = []string{"child"}
-			p.Groups = []string{"g-ok"}
-			p.AllowMultipleRoles = false
+			p.Groups = []string{"g-ok", "missing"}
 			db.Profiles["p-1"] = p
 		}},
 	}

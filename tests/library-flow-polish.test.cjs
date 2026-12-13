@@ -126,7 +126,7 @@ test('spotlight playlist state and card replacements preserve playlist, spotligh
   $('game-title-input').value='Renamed Aurora';$('save-game-title').click();await pause(60);
   result.afterTitle={inCart:cardMap.get('g1').querySelector('.gs-card-cart').classList.contains('is-added'),spotlightSelected:cardMap.get('g1').classList.contains('gs-random-selected'),spotlightAria:$('spotlight-cart').getAttribute('aria-label')};
   $('reset-game-metadata').click();await pause(30);
-  document.querySelector('#reset-metadata-options input[value="favorite"]').checked=true;
+  document.querySelector('#reset-metadata-options input[value="favorite"]').click();
   $('reset-metadata-next').click();await pause(30);$('reset-confirm-save').click();await pause(60);
   result.afterReset={inCart:cardMap.get('g1').querySelector('.gs-card-cart').classList.contains('is-added'),spotlightSelected:cardMap.get('g1').classList.contains('gs-random-selected'),favAria:fav.getAttribute('aria-label'),favTip:fav.dataset.tooltip,favAction:fav.dataset.accessAction};
  `,{live:true});
@@ -461,4 +461,23 @@ test('cover source menu enables From game folder when folder covers are detected
  assert.equal(r.triggerUpdated,'Change cover image');
  assert.equal(r.wheelZoom,'110%');
  assert.equal(r.stretch,'true');
+});
+
+for(const width of [320,390,1280])test('metadata reset spacing and disabled help at '+width+'px',()=>{
+ const r=fullUI(`
+  document.querySelector('.gs-card-info').click();await pause();$('reset-game-metadata').click();await pause();
+  const next=$('reset-metadata-next'),options=$('reset-metadata-options'),dialog=$('reset-metadata-dialog');
+  next.dispatchEvent(new PointerEvent('pointerover',{bubbles:true}));await pause(240);
+  result.disabled=next.disabled&&$('app-tooltip').textContent==='Select at least one item.'&&$(next.getAttribute('aria-describedby')).textContent===next.dataset.tooltip;
+  result.failures=[];
+  for(const scale of [1,1.25,1.5]){
+   uiScale=scale;applyUIScale();
+   const [a,b,c]=[...options.children].map(n=>n.getBoundingClientRect()),box=dialog.getBoundingClientRect();
+   if(b.top<=a.bottom||Math.abs((b.top-a.bottom)-(c.top-b.bottom))>1||c.bottom>next.getBoundingClientRect().top||c.right>box.right||dialog.scrollWidth>dialog.clientWidth+1||c.bottom>box.bottom+1)result.failures.push({scale,c,box});
+  }
+  const input=options.querySelector('input');input.click();await pause();
+  result.enabled=!next.disabled&&!next.hasAttribute('data-tooltip')&&!next.getAttribute('aria-describedby');
+  input.click();result.again=next.disabled&&!!next.dataset.tooltip;
+ `,{width,height:width===320?568:844,live:true});
+ assert.deepEqual(r.failures,[]);assert.equal(r.disabled,true);assert.equal(r.enabled,true);assert.equal(r.again,true);
 });

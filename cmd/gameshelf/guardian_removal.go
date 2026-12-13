@@ -61,7 +61,7 @@ func removeGuardianCredential(w http.ResponseWriter, r *http.Request, record *pi
 			p.Roles = []string{roleID}
 			p.Groups = nil
 			p.InheritLibraries = false
-			p.AllowMultipleRoles = false
+
 			p.Salt = ""
 			p.Hash = ""
 			required := false

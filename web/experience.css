@@ -55,7 +55,7 @@
 :root #profile-photo{position:relative;width:120px;height:120px;}
 #profile-photo>img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;}
 #profile-photo .gs-profile-photo-empty{display:grid;place-items:center;width:100%;height:100%;color:var(--text-muted);}
-.gs-profile-photo-empty svg{width:60%;height:60%;fill:none;stroke:currentColor;stroke-width:1.4;}
+.gs-profile-photo-empty svg{width:60%;height:60%;fill:currentColor;stroke:none;}
 #profile-photo.has-photo .gs-profile-photo-empty{display:none;}
 .gs-profile-identity .gs-server-field{margin:0;}
 .gs-profile-identity select{max-width:none;}
@@ -75,7 +75,7 @@
 .gs-avatar-side{display:flex;flex-direction:column;align-items:center;gap:8px;font-size:var(--type-help);}
 .gs-avatar-side input[type="range"]{writing-mode:vertical-lr;direction:rtl;width:26px!important;height:160px;accent-color:var(--accent);cursor:pointer;}
 #avatar-empty{display:grid;place-items:center;width:100%;height:100%;color:var(--text-muted);}
-#avatar-empty svg{width:58%;height:58%;fill:none;stroke:currentColor;stroke-width:1.4;}
+#avatar-empty svg{width:58%;height:58%;fill:currentColor;stroke:none;}
 .gs-avatar-dialog .gs-avatar-upload-row{display:flex;justify-content:center;margin-bottom:14px;}
 :root .gs-avatar-dialog #avatar-zoom-field{display:flex;margin:0;max-width:none;}
 .gs-family-feature{display:flex;align-items:center;gap:10px;}
@@ -139,7 +139,6 @@ body.gs-no-animations #profiles-list .gs-profile-row-actions button{transition:n
 
 /* Consistent assignment cards and Guardian identity. */
 #profile-role-choices .gs-role-badge{cursor:inherit;user-select:none;}
-#profile-multiple-option{margin-top:14px;}
 :root #profiles-pin{display:inline-flex;align-items:center;gap:9px;color:#ffc34f;text-shadow:0 0 9px #ffc34f55;}
 #profiles-pin svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:1.7;filter:drop-shadow(0 0 4px #ffc34f55);}
 :root #profiles-pin:is(:hover,:focus-visible){color:#ffd580!important;border-color:#ffc34f!important;}
@@ -189,7 +188,7 @@ body:not(.gs-needs-setup)>.gs-header{position:sticky;top:0;z-index:30;background
 :root #role-rules .gs-role-field>select{width:100%;min-width:0;}
 .gs-role-field>span:first-child,.gs-role-visibility>span{display:none;}
 .gs-role-visibility{display:flex;align-items:center;justify-content:center;gap:8px;}
-.gs-role-category-note,.gs-role-visible{justify-self:center;}
+.gs-role-field-unavailable,.gs-role-category-note,.gs-role-visible{justify-self:center;text-align:center;}
 @media(max-width:900px) and (orientation:portrait),(max-width:680px){:root #settings-dialog #settings-management{grid-template-columns:minmax(0,1fr);}}
 @media(max-width:600px){
  :root #role-rules>.gs-role-columns{display:none;}
