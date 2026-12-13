@@ -2090,6 +2090,16 @@ dialog.gs-settings-dialog, dialog.gs-list-image-dialog { animation: none; }
   --pick-width: min(74%, clamp(112px, calc(35dvh / var(--ui-scale, 1)), 320px));
   background: radial-gradient(ellipse closest-side, var(--accent-soft), transparent);
 }
+@media (max-height: 460px) {
+  .gs-main:has(> .gs-spotlight-stage) { padding-block: 0.5rem; }
+  .gs-library-stage.gs-spotlight-stage { gap: 0.5rem; min-height: 0; }
+  .gs-spotlight-actions { gap: 0.45rem; }
+  .gs-grid.gs-spotlight { --pick-width: min(74%, clamp(64px, calc(22dvh / var(--ui-scale, 1)), 220px)); }
+}
+@media (hover: none) and (max-height: 460px) {
+  .gs-spotlight-actions { flex-direction: row; flex-wrap: wrap; justify-content: center; gap: 0.5rem 0.75rem; }
+  .gs-grid.gs-spotlight { --pick-width: min(74%, clamp(56px, calc(20dvh / var(--ui-scale, 1)), 180px)); }
+}
 .gs-grid.gs-spotlight .gs-card { width: var(--pick-width); }
 .gs-grid.gs-spotlight .gs-card-body { padding: 10px 12px; height: auto; max-height: none; flex: none; text-align: center; }
 .gs-grid.gs-spotlight .gs-card-title { font-size: var(--type-title); }
