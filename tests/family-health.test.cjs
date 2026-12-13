@@ -50,12 +50,12 @@ test('one themed tooltip replaces native titles, follows changes, and closes on 
  button.title='Updated hint';await pause();result.updated=$('app-tooltip').textContent;button.dispatchEvent(new PointerEvent('pointerout',{bubbles:true,relatedTarget:document.body}));result.closed=$('app-tooltip').hidden;result.single=document.querySelectorAll('#app-tooltip').length;
  `);assert.equal(r.native,0);assert.equal(r.visible,true);assert.equal(r.text,'One shared tooltip');assert.equal(r.legacy,'none');assert.equal(r.updated,'Updated hint');assert.equal(r.closed,true);assert.equal(r.single,1);
 });
-test('all themes use the same rounded card clip, folder action widths, and readable return button',()=>{
+test('all themes use the same rounded card clip, folder action widths, and borderless return icon',()=>{
  const r=fullUI(`
  result.radii=[];for(const theme of ['classic','light','dark','retro','neon','cartridge','cosmos','ion','rose','midnight','lattice','rain','storm','autumn','spring','summer','winter']){document.documentElement.dataset.theme=theme;const card=document.querySelector('.gs-card');result.radii.push([theme,getComputedStyle(card).borderRadius,getComputedStyle(card.querySelector('img')).borderRadius]);}
  document.documentElement.dataset.theme='cartridge';result.returnBackground=getComputedStyle($('show-all-games')).backgroundColor;result.returnColor=getComputedStyle($('show-all-games')).color;
  openModal($('source-folder-dialog'));result.folder=[$('source-folder-use').offsetWidth,$('source-folder-cancel').offsetWidth];$('source-folder-dialog').close();await pause();openModal($('export-dialog'));result.metadataBorder=getComputedStyle($('reset-game-metadata')).borderColor;result.exportFont=getComputedStyle($('export-confirm')).font;result.cancelFont=getComputedStyle($('export-cancel')).font;result.exportBase=getComputedStyle($('export-confirm')).color;result.cancelBase=getComputedStyle($('export-cancel')).color;
- `);for(const [theme,radius,image]of r.radii){assert.equal(radius,'18px',theme);assert.equal(image,'0px',theme);}assert.equal(r.returnBackground,'rgb(245, 244, 239)');assert.equal(r.returnColor,'rgb(36, 34, 37)');assert.equal(r.folder[0],r.folder[1]);assert.equal(r.exportFont,r.cancelFont);assert.equal(r.exportBase,r.cancelBase);assert.equal(r.metadataBorder,'rgb(202, 89, 100)');
+ `);for(const [theme,radius,image]of r.radii){assert.equal(radius,'18px',theme);assert.equal(image,'0px',theme);}assert.equal(r.returnBackground,'rgba(0, 0, 0, 0)');assert.equal(r.returnColor,'rgb(102, 97, 100)');assert.equal(r.folder[0],r.folder[1]);assert.equal(r.exportFont,r.cancelFont);assert.equal(r.exportBase,r.cancelBase);assert.equal(r.metadataBorder,'rgb(202, 89, 100)');
 });
 test('skipped setup resumes in Basic and ten tilted setup cases stay below the header',()=>{
  const r=fullUI(`

@@ -18,6 +18,10 @@
 
 ## Changes
 
+- Whose shelf? puts GameShelf Controls beside the heading and gives profile photos the same subtle hover response as the photo chooser. The chooser now keeps its Save icon in place as you browse.
+- Profile name suggestions include more choices for each theme, including Winter Frost, Spring Bloom and Summer Solstice. Custom role names use their chosen color.
+- Library Health puts refresh beside the heading and opens Recent checks at the latest entry. Individual game files have consistently aligned download icons.
+- Dice rolls keep rounded corners through the shuffle and use a dice icon to roll again. The close button returns to the library.
 - Adult defaults allow Advanced display preferences without weakening protected actions; existing households can adopt them by explicitly resetting the Adult role.
 
 - Standard browser zoom works alongside UI Scale without increasing automatic scaling a second time.
@@ -51,6 +55,8 @@
 
 ## Fixed
 
+- Revert Settings no longer prompts for a profile PIN while Family Profiles are off. Turning profiles back on waits until you leave settings to show Whose shelf?
+- Dice results respect Show game titles. Profile edit, delete and role choices now indicate when they are clickable.
 - Dice roll replaces the static card backdrop with a smooth, alternating card-shuffle animation centered cleanly across desktop and mobile viewports.
 - Header controls, profile selection, and Add Profile navigation stay reachable when browser zoom and manual UI Scale are combined, including short windows and inline validation.
 

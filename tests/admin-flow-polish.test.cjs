@@ -1,6 +1,24 @@
 const {test}=require('node:test'),assert=require('node:assert/strict');
 const {fullUI}=require('./browser-fixture.cjs');
 const wait=`const until=async check=>{for(let i=0;i<80;i++){if(check())return;await pause(25);}throw Error('Timed out');};`;
+test('health history opens at the latest check on every visit and allows scrolling back',()=>{
+ const r=fullUI(`${wait}
+ $('open-library-health').click();await until(()=>$('health-sources').children.length);
+ const original=window.fetch,history=$('health-history');
+ const events=Array.from({length:100},(_,i)=>({name:'Library',state:'healthy',message:'Check '+i}));
+ window.fetch=(url,options)=>url==='/api/health'?Promise.resolve(new Response(JSON.stringify({events}))):original(url,options);
+ result.visits=[];
+ for(let i=0;i<2;i++){
+  $('health-view-logs').click();await until(()=>history.textContent.endsWith('Check 99'));await pause();
+  const bottom=history.scrollHeight-history.clientHeight-history.scrollTop;
+  const scrolled=history.scrollTop>0;
+  history.scrollTop=0;await pause();
+  result.visits.push(scrolled&&bottom<=1&&history.scrollTop===0);
+  await new Promise(resolve=>{$('health-logs-dialog').addEventListener('close',resolve,{once:true});$('health-logs-close').click();});
+ }
+ `,{configured:false,live:true});
+ assert.deepEqual(r.visits,[true,true]);
+});
 test('health history clears old exports while loading and ignores dismissed failures',()=>{
  const r=fullUI(`${wait}
  $('open-library-health').click();await until(()=>$('health-sources').children.length);
@@ -19,7 +37,7 @@ test('health history clears old exports while loading and ignores dismissed fail
 test('health retry clears error after recovery and retains last-known sources',()=>{
  const r=fullUI(`${wait}const original=window.fetch;let failing=true;window.fetch=(url,options)=>url==='/api/health'&&failing?Promise.reject(Error('Offline')):original(url,options);
  $('open-library-health').click();await until(()=>$('health-status').textContent);result.failure=$('health-status').textContent;
- failing=false;$('health-check').click();await until(()=>$('health-sources').children.length);result.recovered=$('health-status').textContent;$('health-close').click();await pause(60);failing=true;$('open-library-health').click();await until(()=>$('health-status').textContent);result.cached=$('health-sources').children.length;result.stale=$('health-summary').textContent;
+ failing=false;$('health-check').click();await until(()=>$('health-sources').children.length);result.recovered=$('health-status').textContent;$('health-close').click();await pause(60);failing=true;$('open-library-health').click();await until(()=>$('health-status').textContent);result.cached=$('health-sources').children.length;result.stale=$('health-status').textContent;
  `,{configured:false,live:true});
  assert.match(r.failure,/health|Offline/);assert.equal(r.recovered,'');assert.equal(r.cached,2);assert.match(r.stale,/out of date/);
 });

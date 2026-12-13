@@ -298,6 +298,28 @@ func TestRevertOnboardingDefaults(t *testing.T) {
 	}
 }
 
+func TestRevertOnSharedShelfWithStoredGuardianPIN(t *testing.T) {
+	_, data := setupFreshServer(t)
+	value := serverSettings{DataDir: data, SetupCompleted: true, SetupStatus: "complete", RefreshInterval: "24h"}
+	value.captureOnboarding()
+	value.RefreshInterval = "0"
+	if err := saveServerSettings(value); err != nil {
+		t.Fatal(err)
+	}
+	initializeServerSettings()
+	familyCreate(t, map[string]accessRule{"logging": {Mode: "pin"}})
+	preview := revertRequest("GET", "", nil)
+	if preview.Code != 200 || preview.Header().Get("ETag") == "" {
+		t.Fatalf("shared shelf preview: %d %s", preview.Code, preview.Body.String())
+	}
+	if w := revertRequest("POST", preview.Header().Get("ETag"), nil); w.Code != 204 || configuredSettings.RefreshInterval != "24h" {
+		t.Fatalf("shared shelf revert: %d %s", w.Code, w.Body.String())
+	}
+	if w := familyCall(t, handleAccess, "GET", "/api/access?manage=1", nil, nil); w.Code != 423 {
+		t.Fatalf("family administration lost its PIN requirement: %d", w.Code)
+	}
+}
+
 func TestRevertRequiresGuardianAndPreservesPrivateState(t *testing.T) {
 	_, data := setupFreshServer(t)
 	value := serverSettings{DataDir: data, SetupCompleted: true, SetupStatus: "complete", RefreshInterval: "24h"}
@@ -308,6 +330,7 @@ func TestRevertRequiresGuardianAndPreservesPrivateState(t *testing.T) {
 	}
 	initializeServerSettings()
 	cookie := familyCreate(t, map[string]accessRule{"wipe": {Mode: "disable"}})
+	enableProfilesForTest(t)
 	if w := revertRequest("GET", "", nil); w.Code != 423 {
 		t.Fatalf("unprotected preview: %d", w.Code)
 	}

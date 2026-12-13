@@ -578,7 +578,7 @@ test('Add Profile wizard keeps actions and inline validation unclipped across zo
  }
 });
 
-test('profile picker stays within viewport vertically and keeps tiles/footer reachable at 200%+150% and short viewports across all 17 palettes',()=>{
+test('profile picker stays within viewport vertically and keeps tiles/header actions reachable at 200%+150% and short viewports across all 17 palettes',()=>{
  const palettes=['classic','light','dark','retro','neon','cartridge','cosmos','ion','rose','midnight','lattice','rain','storm','autumn','spring','summer','winter'];
  const cases=[
   [632,452,1.5,3,palettes],
