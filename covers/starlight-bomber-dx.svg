@@ -1,0 +1,82 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="600" height="900" viewBox="0 0 600 900">
+  <defs>
+    <linearGradient id="bgGrad" x1="0" y1="0" x2="0.35" y2="1">
+      <stop offset="0%" stop-color="#16082f"/>
+      <stop offset="65%" stop-color="#2f1160"/>
+      <stop offset="100%" stop-color="#16082f"/>
+    </linearGradient>
+    <linearGradient id="accentGrad" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#ffe600"/>
+      <stop offset="100%" stop-color="#ff4d94"/>
+    </linearGradient>
+    <linearGradient id="scrim" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#16082f" stop-opacity="0"/>
+      <stop offset="52%" stop-color="#16082f" stop-opacity="0.72"/>
+      <stop offset="100%" stop-color="#16082f" stop-opacity="0.96"/>
+    </linearGradient>
+  </defs>
+  <rect width="600" height="900" fill="url(#bgGrad)"/>
+  <g>
+    
+    <circle cx="427" cy="162" r="2.6" fill="#ffffff" opacity="0.62"/>
+    <circle cx="352" cy="115" r="2.3" fill="#ffffff" opacity="0.71"/>
+    <circle cx="249" cy="152" r="1.6" fill="#ffffff" opacity="0.41"/>
+    <circle cx="22" cy="529" r="2.1" fill="#ffffff" opacity="0.69"/>
+    <circle cx="551" cy="462" r="2.2" fill="#ffffff" opacity="0.63"/>
+    <circle cx="348" cy="543" r="1.9" fill="#ffffff" opacity="0.83"/>
+    <circle cx="69" cy="388" r="2.8" fill="#ffffff" opacity="0.33"/>
+    <circle cx="178" cy="45" r="0.9" fill="#ffffff" opacity="0.57"/>
+    <circle cx="435" cy="362" r="1.0" fill="#ffffff" opacity="0.73"/>
+    <circle cx="136" cy="299" r="1.5" fill="#ffffff" opacity="0.83"/>
+    <circle cx="353" cy="384" r="3.2" fill="#ffffff" opacity="0.64"/>
+    <circle cx="446" cy="25" r="1.3" fill="#ffffff" opacity="0.25"/>
+    <circle cx="79" cy="310" r="2.2" fill="#ffffff" opacity="0.27"/>
+    <circle cx="68" cy="343" r="1.1" fill="#ffffff" opacity="0.53"/>
+    <circle cx="557" cy="140" r="1.2" fill="#ffffff" opacity="0.77"/>
+    <circle cx="506" cy="229" r="0.9" fill="#ffffff" opacity="0.51"/>
+    <circle cx="59" cy="498" r="1.8" fill="#ffffff" opacity="0.81"/>
+    <circle cx="544" cy="515" r="2.3" fill="#ffffff" opacity="0.87"/>
+    <circle cx="409" cy="232" r="3.2" fill="#ffffff" opacity="0.77"/>
+    <circle cx="550" cy="81" r="2.9" fill="#ffffff" opacity="0.30"/>
+    <circle cx="167" cy="206" r="3.0" fill="#ffffff" opacity="0.62"/>
+    <circle cx="396" cy="335" r="2.7" fill="#ffffff" opacity="0.43"/>
+    <circle cx="437" cy="68" r="2.8" fill="#ffffff" opacity="0.66"/>
+    <circle cx="402" cy="317" r="2.5" fill="#ffffff" opacity="0.54"/>
+    <circle cx="387" cy="474" r="2.6" fill="#ffffff" opacity="0.76"/>
+    <circle cx="392" cy="107" r="2.3" fill="#ffffff" opacity="0.71"/>
+    <circle cx="193" cy="64" r="1.6" fill="#ffffff" opacity="0.55"/>
+    <circle cx="190" cy="169" r="2.9" fill="#ffffff" opacity="0.72"/>
+    <circle cx="383" cy="358" r="2.2" fill="#ffffff" opacity="0.27"/>
+    <circle cx="52" cy="519" r="1.1" fill="#ffffff" opacity="0.33"/>
+    <circle cx="205" cy="524" r="2.8" fill="#ffffff" opacity="0.74"/>
+    <circle cx="554" cy="197" r="1.7" fill="#ffffff" opacity="0.50"/>
+    <circle cx="507" cy="82" r="1.0" fill="#ffffff" opacity="0.30"/>
+    <circle cx="480" cy="291" r="3.1" fill="#ffffff" opacity="0.45"/>
+    <circle cx="473" cy="168" r="1.6" fill="#ffffff" opacity="0.31"/>
+    <circle cx="534" cy="529" r="2.1" fill="#ffffff" opacity="0.57"/>
+    <circle cx="247" cy="430" r="2.2" fill="#ffffff" opacity="0.85"/>
+    <circle cx="524" cy="175" r="1.9" fill="#ffffff" opacity="0.31"/>
+    <circle cx="341" cy="260" r="1.2" fill="#ffffff" opacity="0.51"/>
+    <circle cx="258" cy="173" r="1.7" fill="#ffffff" opacity="0.82"/>
+    <circle cx="35" cy="266" r="1.0" fill="#ffffff" opacity="0.54"/>
+    <circle cx="88" cy="267" r="1.5" fill="#ffffff" opacity="0.63"/>
+    <circle cx="97" cy="384" r="3.2" fill="#ffffff" opacity="0.41"/>
+    <circle cx="238" cy="345" r="1.3" fill="#ffffff" opacity="0.82"/>
+    <polygon points="300,145 352,310 465,390 338,370 300,455 262,370 135,390 248,310" fill="url(#accentGrad)" stroke="#ffffff" stroke-width="4"/>
+    <polygon points="300,190 322,300 300,335 278,300" fill="#16082f"/>
+    <line x1="210" y1="150" x2="210" y2="270" stroke="#ff4d94" stroke-width="6" stroke-linecap="round"/>
+    <line x1="390" y1="150" x2="390" y2="270" stroke="#ff4d94" stroke-width="6" stroke-linecap="round"/>
+    <circle cx="300" cy="490" r="26" fill="#ff4d94" opacity="0.7"/>
+    <circle cx="300" cy="490" r="14" fill="#ffffff" opacity="0.9"/>
+
+  </g>
+  <rect x="0" y="510" width="600" height="390" fill="url(#scrim)"/>
+  <rect x="26" y="26" width="548" height="848" rx="22" fill="none" stroke="#ffffff" stroke-opacity="0.14" stroke-width="2"/>
+  <rect x="44" y="44" width="184" height="34" rx="17" fill="#16082f" fill-opacity="0.72" stroke="#ffe600" stroke-opacity="0.65" stroke-width="1.5"/>
+  <text x="136" y="66" text-anchor="middle" fill="#ffe600" font-family="system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="13" font-weight="700" letter-spacing="1.6">16-BIT SHMUP</text>
+  <text x="552" y="66" text-anchor="end" fill="#ffffff" fill-opacity="0.6" font-family="system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="11" font-weight="700" letter-spacing="1.8">RETRO ARCHIVE</text>
+  <line x1="180" y1="632" x2="420" y2="632" stroke="url(#accentGrad)" stroke-width="4" stroke-linecap="round"/>
+  <text x="300" y="686" text-anchor="middle" fill="#ffffff" font-family="system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="48" font-weight="800" letter-spacing="1.2">Starlight</text><text x="300" y="739" text-anchor="middle" fill="#ffffff" font-family="system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="48" font-weight="800" letter-spacing="1.2">Bomber DX</text>
+  <text x="300" y="800" text-anchor="middle" fill="#ff4d94" font-family="system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="16" font-weight="700" letter-spacing="3.2">HYPER GALAXY EDITION</text>
+  <text x="300" y="852" text-anchor="middle" fill="#ffffff" fill-opacity="0.42" font-family="system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="12" font-weight="600" letter-spacing="2.4">GAMESHELF DEMO EDITION</text>
+</svg>

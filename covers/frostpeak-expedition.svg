@@ -1,0 +1,82 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="600" height="900" viewBox="0 0 600 900">
+  <defs>
+    <linearGradient id="bgGrad" x1="0" y1="0" x2="0.35" y2="1">
+      <stop offset="0%" stop-color="#071a2b"/>
+      <stop offset="65%" stop-color="#133b5c"/>
+      <stop offset="100%" stop-color="#071a2b"/>
+    </linearGradient>
+    <linearGradient id="accentGrad" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#64ffda"/>
+      <stop offset="100%" stop-color="#a8dadc"/>
+    </linearGradient>
+    <linearGradient id="scrim" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#071a2b" stop-opacity="0"/>
+      <stop offset="52%" stop-color="#071a2b" stop-opacity="0.72"/>
+      <stop offset="100%" stop-color="#071a2b" stop-opacity="0.96"/>
+    </linearGradient>
+  </defs>
+  <rect width="600" height="900" fill="url(#bgGrad)"/>
+  <g>
+    
+    <circle cx="245" cy="52" r="2.0" fill="#ffffff" opacity="0.50"/>
+    <circle cx="66" cy="85" r="2.5" fill="#ffffff" opacity="0.68"/>
+    <circle cx="51" cy="158" r="1.0" fill="#ffffff" opacity="0.56"/>
+    <circle cx="120" cy="55" r="1.5" fill="#ffffff" opacity="0.64"/>
+    <circle cx="545" cy="336" r="1.6" fill="#ffffff" opacity="0.31"/>
+    <circle cx="366" cy="305" r="2.1" fill="#ffffff" opacity="0.84"/>
+    <circle cx="47" cy="258" r="2.2" fill="#ffffff" opacity="0.52"/>
+    <circle cx="196" cy="223" r="1.1" fill="#ffffff" opacity="0.80"/>
+    <circle cx="221" cy="64" r="2.8" fill="#ffffff" opacity="0.76"/>
+    <circle cx="346" cy="297" r="2.5" fill="#ffffff" opacity="0.57"/>
+    <circle cx="43" cy="58" r="2.6" fill="#ffffff" opacity="0.40"/>
+    <circle cx="560" cy="171" r="2.3" fill="#ffffff" opacity="0.61"/>
+    <circle cx="105" cy="188" r="3.2" fill="#ffffff" opacity="0.41"/>
+    <circle cx="326" cy="109" r="2.1" fill="#ffffff" opacity="0.71"/>
+    <circle cx="359" cy="298" r="2.2" fill="#ffffff" opacity="0.43"/>
+    <circle cx="60" cy="127" r="1.9" fill="#ffffff" opacity="0.44"/>
+    <circle cx="485" cy="184" r="1.2" fill="#ffffff" opacity="0.48"/>
+    <circle cx="322" cy="305" r="1.7" fill="#ffffff" opacity="0.32"/>
+    <circle cx="499" cy="226" r="2.6" fill="#ffffff" opacity="0.25"/>
+    <circle cx="152" cy="107" r="1.5" fill="#ffffff" opacity="0.82"/>
+    <circle cx="273" cy="296" r="1.6" fill="#ffffff" opacity="0.75"/>
+    <circle cx="510" cy="333" r="2.1" fill="#ffffff" opacity="0.25"/>
+    <circle cx="127" cy="70" r="2.2" fill="#ffffff" opacity="0.38"/>
+    <circle cx="516" cy="259" r="1.1" fill="#ffffff" opacity="0.88"/>
+    <circle cx="349" cy="140" r="2.0" fill="#ffffff" opacity="0.28"/>
+    <circle cx="474" cy="181" r="0.9" fill="#ffffff" opacity="0.30"/>
+    <circle cx="155" cy="182" r="1.8" fill="#ffffff" opacity="0.50"/>
+    <circle cx="128" cy="215" r="1.5" fill="#ffffff" opacity="0.29"/>
+    <circle cx="425" cy="256" r="2.4" fill="#ffffff" opacity="0.63"/>
+    <circle cx="374" cy="193" r="2.9" fill="#ffffff" opacity="0.81"/>
+    <circle cx="199" cy="210" r="1.4" fill="#ffffff" opacity="0.26"/>
+    <circle cx="172" cy="47" r="1.1" fill="#ffffff" opacity="0.55"/>
+    <circle cx="453" cy="152" r="2.8" fill="#ffffff" opacity="0.29"/>
+    <circle cx="50" cy="257" r="0.9" fill="#ffffff" opacity="0.60"/>
+    <circle cx="243" cy="154" r="2.6" fill="#ffffff" opacity="0.61"/>
+    <circle cx="392" cy="291" r="1.5" fill="#ffffff" opacity="0.76"/>
+    <circle cx="145" cy="160" r="3.2" fill="#ffffff" opacity="0.58"/>
+    <circle cx="94" cy="57" r="1.3" fill="#ffffff" opacity="0.60"/>
+    <circle cx="335" cy="354" r="2.2" fill="#ffffff" opacity="0.27"/>
+    <circle cx="20" cy="91" r="1.9" fill="#ffffff" opacity="0.85"/>
+    <circle cx="237" cy="272" r="1.2" fill="#ffffff" opacity="0.88"/>
+    <circle cx="154" cy="301" r="2.5" fill="#ffffff" opacity="0.64"/>
+    <path d="M-20 265 Q140 120 300 215 T620 150 L620 260 Q440 315 290 265 T-20 335 Z" fill="#64ffda" opacity="0.28"/>
+    <path d="M-20 230 Q180 155 340 235 T620 190" fill="none" stroke="#64ffda" stroke-width="8" opacity="0.65"/>
+    <path d="M-20 250 Q160 195 330 255 T620 220" fill="none" stroke="#a8dadc" stroke-width="4" opacity="0.7"/>
+    <polygon points="0,560 145,325 275,560" fill="#102a43"/>
+    <polygon points="145,325 185,400 152,392 135,418 110,388" fill="#e0fbfc" opacity="0.85"/>
+    <polygon points="195,560 365,250 545,560" fill="#0b1f33"/>
+    <polygon points="365,250 422,355 385,340 362,375 336,338 310,350" fill="#f0f9ff" opacity="0.92"/>
+    <polygon points="415,560 520,375 620,560" fill="#163a59"/>
+
+  </g>
+  <rect x="0" y="510" width="600" height="390" fill="url(#scrim)"/>
+  <rect x="26" y="26" width="548" height="848" rx="22" fill="none" stroke="#ffffff" stroke-opacity="0.14" stroke-width="2"/>
+  <rect x="44" y="44" width="184" height="34" rx="17" fill="#071a2b" fill-opacity="0.72" stroke="#64ffda" stroke-opacity="0.65" stroke-width="1.5"/>
+  <text x="136" y="66" text-anchor="middle" fill="#64ffda" font-family="system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="13" font-weight="700" letter-spacing="1.6">SURVIVAL ADVENTURE</text>
+  <text x="552" y="66" text-anchor="end" fill="#ffffff" fill-opacity="0.6" font-family="system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="11" font-weight="700" letter-spacing="1.8">LOCAL LIBRARY</text>
+  <line x1="180" y1="632" x2="420" y2="632" stroke="url(#accentGrad)" stroke-width="4" stroke-linecap="round"/>
+  <text x="300" y="686" text-anchor="middle" fill="#ffffff" font-family="system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="48" font-weight="800" letter-spacing="1.2">Frostpeak</text><text x="300" y="739" text-anchor="middle" fill="#ffffff" font-family="system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="48" font-weight="800" letter-spacing="1.2">Expedition</text>
+  <text x="300" y="800" text-anchor="middle" fill="#a8dadc" font-family="system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="16" font-weight="700" letter-spacing="3.2">NORTH OF THE AURORA</text>
+  <text x="300" y="852" text-anchor="middle" fill="#ffffff" fill-opacity="0.42" font-family="system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="12" font-weight="600" letter-spacing="2.4">GAMESHELF DEMO EDITION</text>
+</svg>

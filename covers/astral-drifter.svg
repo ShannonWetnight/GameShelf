@@ -1,0 +1,88 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="600" height="900" viewBox="0 0 600 900">
+  <defs>
+    <linearGradient id="bgGrad" x1="0" y1="0" x2="0.35" y2="1">
+      <stop offset="0%" stop-color="#09112b"/>
+      <stop offset="65%" stop-color="#1b285c"/>
+      <stop offset="100%" stop-color="#09112b"/>
+    </linearGradient>
+    <linearGradient id="accentGrad" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#f9b234"/>
+      <stop offset="100%" stop-color="#5ce1e6"/>
+    </linearGradient>
+    <linearGradient id="scrim" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#09112b" stop-opacity="0"/>
+      <stop offset="52%" stop-color="#09112b" stop-opacity="0.72"/>
+      <stop offset="100%" stop-color="#09112b" stop-opacity="0.96"/>
+    </linearGradient>
+  </defs>
+  <rect width="600" height="900" fill="url(#bgGrad)"/>
+  <g>
+    
+    <circle cx="142" cy="41" r="1.3" fill="#ffffff" opacity="0.72"/>
+    <circle cx="271" cy="118" r="1.4" fill="#ffffff" opacity="0.35"/>
+    <circle cx="356" cy="183" r="1.1" fill="#ffffff" opacity="0.61"/>
+    <circle cx="77" cy="108" r="2.8" fill="#ffffff" opacity="0.53"/>
+    <circle cx="362" cy="37" r="1.7" fill="#ffffff" opacity="0.80"/>
+    <circle cx="299" cy="578" r="1.8" fill="#ffffff" opacity="0.31"/>
+    <circle cx="256" cy="179" r="2.3" fill="#ffffff" opacity="0.45"/>
+    <circle cx="153" cy="360" r="2.4" fill="#ffffff" opacity="0.51"/>
+    <circle cx="38" cy="177" r="1.3" fill="#ffffff" opacity="0.50"/>
+    <circle cx="551" cy="574" r="1.4" fill="#ffffff" opacity="0.48"/>
+    <circle cx="476" cy="479" r="2.7" fill="#ffffff" opacity="0.47"/>
+    <circle cx="437" cy="324" r="2.0" fill="#ffffff" opacity="0.89"/>
+    <circle cx="242" cy="109" r="2.5" fill="#ffffff" opacity="0.43"/>
+    <circle cx="323" cy="346" r="1.0" fill="#ffffff" opacity="0.42"/>
+    <circle cx="536" cy="539" r="3.1" fill="#ffffff" opacity="0.42"/>
+    <circle cx="129" cy="240" r="1.6" fill="#ffffff" opacity="0.62"/>
+    <circle cx="398" cy="473" r="1.3" fill="#ffffff" opacity="0.36"/>
+    <circle cx="95" cy="230" r="3.0" fill="#ffffff" opacity="0.82"/>
+    <circle cx="324" cy="295" r="1.9" fill="#ffffff" opacity="0.77"/>
+    <circle cx="29" cy="396" r="2.8" fill="#ffffff" opacity="0.36"/>
+    <circle cx="26" cy="245" r="2.5" fill="#ffffff" opacity="0.38"/>
+    <circle cx="107" cy="34" r="1.0" fill="#ffffff" opacity="0.65"/>
+    <circle cx="256" cy="275" r="2.3" fill="#ffffff" opacity="0.64"/>
+    <circle cx="457" cy="264" r="2.4" fill="#ffffff" opacity="0.70"/>
+    <circle cx="134" cy="401" r="2.9" fill="#ffffff" opacity="0.45"/>
+    <circle cx="215" cy="366" r="1.4" fill="#ffffff" opacity="0.30"/>
+    <circle cx="188" cy="303" r="1.9" fill="#ffffff" opacity="0.49"/>
+    <circle cx="469" cy="260" r="1.2" fill="#ffffff" opacity="0.69"/>
+    <circle cx="450" cy="301" r="0.9" fill="#ffffff" opacity="0.62"/>
+    <circle cx="499" cy="26" r="1.8" fill="#ffffff" opacity="0.40"/>
+    <circle cx="88" cy="123" r="2.3" fill="#ffffff" opacity="0.56"/>
+    <circle cx="353" cy="304" r="3.2" fill="#ffffff" opacity="0.55"/>
+    <circle cx="110" cy="137" r="2.9" fill="#ffffff" opacity="0.81"/>
+    <circle cx="271" cy="262" r="2.2" fill="#ffffff" opacity="0.52"/>
+    <circle cx="132" cy="423" r="1.1" fill="#ffffff" opacity="0.47"/>
+    <circle cx="173" cy="60" r="1.2" fill="#ffffff" opacity="0.88"/>
+    <circle cx="154" cy="245" r="0.9" fill="#ffffff" opacity="0.87"/>
+    <circle cx="459" cy="498" r="1.8" fill="#ffffff" opacity="0.53"/>
+    <circle cx="400" cy="115" r="3.1" fill="#ffffff" opacity="0.60"/>
+    <circle cx="505" cy="376" r="3.2" fill="#ffffff" opacity="0.71"/>
+    <circle cx="422" cy="465" r="2.1" fill="#ffffff" opacity="0.63"/>
+    <circle cx="103" cy="174" r="3.0" fill="#ffffff" opacity="0.26"/>
+    <circle cx="364" cy="575" r="1.9" fill="#ffffff" opacity="0.30"/>
+    <circle cx="533" cy="164" r="2.8" fill="#ffffff" opacity="0.53"/>
+    <circle cx="194" cy="429" r="0.9" fill="#ffffff" opacity="0.42"/>
+    <circle cx="243" cy="250" r="1.0" fill="#ffffff" opacity="0.36"/>
+    <circle cx="320" cy="315" r="195" fill="#f9b234" opacity="0.14"/>
+    <ellipse cx="305" cy="330" rx="235" ry="52" transform="rotate(-18 305 330)" fill="none" stroke="#5ce1e6" stroke-width="14" opacity="0.28"/>
+    <circle cx="305" cy="330" r="130" fill="url(#accentGrad)"/>
+    <path d="M182 355 Q305 390 428 310 A130 130 0 0 1 182 355 Z" fill="#09112b" opacity="0.45"/>
+    <ellipse cx="305" cy="330" rx="235" ry="52" transform="rotate(-18 305 330)" fill="none" stroke="#f9b234" stroke-width="5" stroke-dasharray="180 420" opacity="0.88"/>
+    <g transform="translate(155 445) rotate(-26)">
+      <polygon points="0,-24 14,18 0,10 -14,18" fill="#ffffff"/>
+      <polygon points="0,10 6,34 0,24 -6,34" fill="#5ce1e6" opacity="0.9"/>
+    </g>
+    <path d="M40 530 Q180 465 340 515 T560 470" fill="none" stroke="#5ce1e6" stroke-width="2" stroke-dasharray="6 9" opacity="0.55"/>
+
+  </g>
+  <rect x="0" y="510" width="600" height="390" fill="url(#scrim)"/>
+  <rect x="26" y="26" width="548" height="848" rx="22" fill="none" stroke="#ffffff" stroke-opacity="0.14" stroke-width="2"/>
+  <rect x="44" y="44" width="184" height="34" rx="17" fill="#09112b" fill-opacity="0.72" stroke="#f9b234" stroke-opacity="0.65" stroke-width="1.5"/>
+  <text x="136" y="66" text-anchor="middle" fill="#f9b234" font-family="system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="13" font-weight="700" letter-spacing="1.6">SCI-FI ODYSSEY</text>
+  <text x="552" y="66" text-anchor="end" fill="#ffffff" fill-opacity="0.6" font-family="system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="11" font-weight="700" letter-spacing="1.8">LOCAL LIBRARY</text>
+  <line x1="180" y1="656" x2="420" y2="656" stroke="url(#accentGrad)" stroke-width="4" stroke-linecap="round"/>
+  <text x="300" y="710" text-anchor="middle" fill="#ffffff" font-family="system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="54" font-weight="800" letter-spacing="1.2">Astral Drifter</text>
+  <text x="300" y="778" text-anchor="middle" fill="#5ce1e6" font-family="system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="16" font-weight="700" letter-spacing="3.2">BEYOND THE KEPLER RIM</text>
+  <text x="300" y="852" text-anchor="middle" fill="#ffffff" fill-opacity="0.42" font-family="system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="12" font-weight="600" letter-spacing="2.4">GAMESHELF DEMO EDITION</text>
+</svg>
