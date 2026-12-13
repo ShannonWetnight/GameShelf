@@ -447,15 +447,16 @@ for(const width of [320,1280])test(`cover source menu shows Upload and disabled 
 test('cover source menu enables From game folder when folder covers are detected and supports wheel zoom',()=>{
  const r=fullUI(`
   window.mockGameFiles={game:{files:[{path:'cover.png',sizeBytes:1024},{path:'extras/poster.webp',sizeBytes:2048},{path:'readme.txt',sizeBytes:64}],truncated:false}};
-  document.querySelector('.gs-card-info').click();$('edit-game-cover').click();await pause(80);
+  document.querySelector('.gs-card-info').click();$('edit-game-cover').click();
+  await waitForUI(()=>$('cover-editor-dialog').open&&$('cover-editor-folder').dataset.unavailable==='false','cover folder option ready');
   $('cover-source-trigger').click();await pause();
   const folder=$('cover-editor-folder');
   result.enabled=folder.getAttribute('aria-disabled')==='false'&&folder.dataset.unavailable==='false'&&parseFloat(getComputedStyle(folder).opacity)===1&&!folder.dataset.tooltip;
-  folder.click();await pause();
+  folder.click();await waitForUI(()=>$('cover-folder-dialog').open&&document.querySelectorAll('#cover-folder-list input').length===2,'cover folder opened');
   result.menuClosed=$('cover-source-menu').hidden;
   result.folderDialogOpen=$('cover-folder-dialog').open;
   result.listed=[...document.querySelectorAll('#cover-folder-list input')].map(el=>el.value);
-  $('cover-folder-close').click();await waitForUI(()=>!$('cover-folder-dialog').open,'cover folder closed');await pause(20);
+  await waitForClose($('cover-folder-dialog'),()=>$('cover-folder-close').click(),'cover folder closed');
   result.folderReturnFocus=document.activeElement?.id;
   const art=document.createElement('canvas');art.width=600;art.height=900;
   editorImage=new Image();const loaded=new Promise(resolve=>editorImage.onload=resolve);editorImage.src=art.toDataURL();await loaded;
@@ -548,10 +549,10 @@ test('Dice Shuffle pawn popover, finish flag, Cover Editor, and Reset Metadata p
   document.querySelector('.gs-card-info').click();await waitForUI(()=>$('game-details-dialog').open,'details');
   $('reset-game-metadata').focus();$('reset-game-metadata').click();await waitForUI(()=>$('reset-metadata-dialog').open,'reset metadata');
   document.querySelector('#reset-metadata-options input').click();
-  $('reset-metadata-next').focus();$('reset-metadata-next').click();await waitForUI(()=>$('reset-confirm-dialog').open,'reset confirm');
+  await waitForClose($('reset-metadata-dialog'),()=>{$('reset-metadata-next').focus();$('reset-metadata-next').click();},'reset metadata closed');
+  await waitForUI(()=>$('reset-confirm-dialog').open,'reset confirm');
   result.resetConfirmDesc=$('reset-confirm-dialog').getAttribute('aria-describedby');
-  document.activeElement.dispatchEvent(new KeyboardEvent('keydown',{key:'Escape',bubbles:true,cancelable:true}));
-  await waitForUI(()=>!$('reset-confirm-dialog').open,'reset confirm closed');await pause(20);
+  await waitForClose($('reset-confirm-dialog'),()=>document.activeElement.dispatchEvent(new KeyboardEvent('keydown',{key:'Escape',bubbles:true,cancelable:true})),'reset confirm closed');
   result.afterResetEsc={confirmOpen:$('reset-confirm-dialog').open,detailsOpen:$('game-details-dialog').open,focus:document.activeElement?.id};
 
   showNotification('Test error','error');
@@ -571,19 +572,18 @@ test('Dice Shuffle pawn popover, finish flag, Cover Editor, and Reset Metadata p
  const animated=fullUI(`
   window.mockGameFiles={game:{files:[{path:'cover.png',sizeBytes:1024}],truncated:false}};
   document.querySelector('.gs-card-info').click();await waitForUI(()=>$('game-details-dialog').open,'details');
-  $('edit-game-cover').click();await waitForUI(()=>$('cover-editor-dialog').open,'cover editor');
-  await pause(80);
+  $('edit-game-cover').click();await waitForUI(()=>$('cover-editor-dialog').open&&$('cover-editor-folder').dataset.unavailable==='false','cover editor ready');
   $('cover-source-trigger').focus();$('cover-source-trigger').click();await pause(30);
   $('cover-editor-folder').click();await waitForUI(()=>$('cover-folder-dialog').open,'cover folder');
-  document.activeElement.dispatchEvent(new KeyboardEvent('keydown',{key:'Escape',bubbles:true,cancelable:true}));
-  await waitForUI(()=>!$('cover-folder-dialog').open,'cover folder closed');await pause(30);
+  await waitForClose($('cover-folder-dialog'),()=>document.activeElement.dispatchEvent(new KeyboardEvent('keydown',{key:'Escape',bubbles:true,cancelable:true})),'cover folder closed');
   result.folderEscFocus=document.activeElement?.id;
-  $('cover-editor-cancel').click();await waitForUI(()=>!$('cover-editor-dialog').open,'cover editor closed');
+  await waitForClose($('cover-editor-dialog'),()=>$('cover-editor-cancel').click(),'cover editor closed');
   $('reset-game-metadata').focus();$('reset-game-metadata').click();await waitForUI(()=>$('reset-metadata-dialog').open,'reset metadata');
   document.querySelector('#reset-metadata-options input').click();
+  const resetDialogClosed=waitForClose($('reset-metadata-dialog'),null,'reset metadata closed');
   $('reset-metadata-next').focus();$('reset-metadata-next').click();await waitForUI(()=>$('reset-confirm-dialog').open,'reset confirm');
-  document.activeElement.dispatchEvent(new KeyboardEvent('keydown',{key:'Escape',bubbles:true,cancelable:true}));
-  await waitForUI(()=>!$('reset-confirm-dialog').open,'reset confirm closed');await pause(30);
+  await waitForClose($('reset-confirm-dialog'),()=>document.activeElement.dispatchEvent(new KeyboardEvent('keydown',{key:'Escape',bubbles:true,cancelable:true})),'reset confirm closed');
+  await resetDialogClosed;
   result.resetConfirmEscFocus=document.activeElement?.id;
  `,{live:true,motion:1});
  assert.equal(animated.folderEscFocus,'cover-source-trigger');

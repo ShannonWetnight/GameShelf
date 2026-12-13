@@ -1623,13 +1623,12 @@ test('Add Profile, My Profile, Edit Profile, Role Editor, and confirmation dialo
   $('gs-select-menu').dispatchEvent(new KeyboardEvent('keydown',{key:'ArrowDown',bubbles:true,cancelable:true}));
   $('gs-select-menu').dispatchEvent(new KeyboardEvent('keydown',{key:'Enter',bubbles:true,cancelable:true}));
   await waitForUI(()=>$('role-template-confirm-dialog').open,'role template confirm via GameShelfSelect');
-  document.activeElement.dispatchEvent(new KeyboardEvent('keydown',{key:'Escape',bubbles:true,cancelable:true}));
-  await waitForUI(()=>!$('role-template-confirm-dialog').open,'role template confirm closed');await pause(20);
+  await waitForClose($('role-template-confirm-dialog'),()=>document.activeElement.dispatchEvent(new KeyboardEvent('keydown',{key:'Escape',bubbles:true,cancelable:true})),'role template confirm closed');
   result.templateConfirmFocus=document.activeElement?.id;
 
-  $('role-editor-cancel').click();await waitForUI(()=>!$('role-editor-dialog').open,'role editor closed');
-  $('roles-manager-close').click();await waitForUI(()=>!$('roles-manager-dialog').open,'roles closed');
-  $('profiles-close').click();await waitForUI(()=>!$('profiles-dialog').open,'profiles closed');
+  await waitForClose($('role-editor-dialog'),()=>$('role-editor-cancel').click(),'role editor closed');
+  await waitForClose($('roles-manager-dialog'),()=>$('roles-manager-close').click(),'roles closed');
+  await waitForClose($('profiles-dialog'),()=>$('profiles-close').click(),'profiles closed');
 
   $('profile-switcher').focus();$('profile-switcher').click();await pause(40);
   $('profile-menu-preferences').click();await waitForUI(()=>$('profile-self-dialog').open,'my profile');
