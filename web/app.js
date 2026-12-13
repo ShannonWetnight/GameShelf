@@ -2875,6 +2875,7 @@ document.addEventListener('DOMContentLoaded', () => {
     document.getElementById('reset-confirm-question').textContent = `The following items for “${game?.name || 'this game'}” will be reset: ${inputs.map(input => input.parentElement?.textContent?.trim() || input.value).join(', ')}. Are you sure?`;
     document.getElementById('reset-confirm-status').textContent = '';
     const origin = resetDialog._returnFocus || document.getElementById('reset-game-metadata');
+    resetDialog._returnFocus = null;
     resetDialog.close();
     openModal(resetConfirm);
     resetConfirm._returnFocus = origin;
