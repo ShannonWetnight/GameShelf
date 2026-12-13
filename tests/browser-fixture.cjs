@@ -64,6 +64,7 @@ function fullUI(probe,{rules={},configured=true,setup=false,width=1280,height=wi
  if(effectiveUrl==='/api/source-status')return response({busy:false,sources:[]});
  if(effectiveUrl==='/api/settings-events')return response({saved:true});
  if(effectiveUrl.startsWith('/api/game-files/')){const id=decodeURIComponent(effectiveUrl.slice('/api/game-files/'.length));const custom=window.mockGameFiles?.[id]??window.mockGameFiles?.['*'];return response(custom||{files:[],truncated:false});}
+ if(effectiveUrl.startsWith('/api/cover-source/')){const checked=guard(['covers']);if(checked&&checked.status!==204)return checked;const png=Uint8Array.from(atob('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+X2dIAAAAASUVORK5CYII='),c=>c.charCodeAt(0));const result=new Response(png,{status:200,headers:{'Content-Type':'image/png'}});if(checked?.status===204)result.headers.set('X-GameShelf-PIN-Consumed','true');return result;}
  if(effectiveUrl.startsWith('/api/cover-fit/')){const checked=guard(['covers']);if(checked&&checked.status!==204)return checked;const result=response({coverStretch:JSON.parse(options.body).stretch});if(checked?.status===204)result.headers.set('X-GameShelf-PIN-Consumed','true');return result;}
  return response([{id:'game',name:'Family Game',hasCover:false,favorite:false,path:'/library/Family Game',fileCount:2,sizeBytes:1024}]);};`;
  const [beforeHttp,afterHttp]=getTemplateParts(withProfiles);

@@ -329,3 +329,63 @@ func TestFamilyRejectsAmbiguousJSONBeforeAuthorization(t *testing.T) {
 		}
 	}
 }
+
+func TestCoverSourceEnforcesCoversAuthorization(t *testing.T) {
+	root, _ := setupFreshServer(t)
+	rootDir, rootDirs = root, []string{root}
+	settingsMu.Lock()
+	configuredSettings.RootDir = root
+	configuredSettings.RootDirs = []string{root}
+	configuredSettings.SetupCompleted = true
+	configuredSettings.SetupStatus = "complete"
+	settingsMu.Unlock()
+	setupRequired.Store(false)
+
+	gameDir := filepath.Join(root, "Alpha")
+	if err := os.Mkdir(gameDir, 0700); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(gameDir, "cover.png"), restorePNG(t), 0600); err != nil {
+		t.Fatal(err)
+	}
+	if err := refreshGames(); err != nil {
+		t.Fatal(err)
+	}
+
+	handler := setupGate(accessGate(http.HandlerFunc(handleCoverSource)))
+	fetchCover := func(cookie *http.Cookie) *httptest.ResponseRecorder {
+		t.Helper()
+		req := httptest.NewRequest(http.MethodGet, "/api/cover-source/alpha?path=cover.png", nil)
+		if cookie != nil {
+			req.AddCookie(cookie)
+		}
+		w := httptest.NewRecorder()
+		handler.ServeHTTP(w, req)
+		return w
+	}
+
+	cookie := familyCreate(t, map[string]accessRule{"covers": {Mode: "disable"}})
+	if w := fetchCover(cookie); w.Code != http.StatusForbidden {
+		t.Fatalf("disabled covers allowed /api/cover-source/: got %d %s", w.Code, w.Body.String())
+	}
+
+	if w := familyUnlock(t, "7392", []string{"admin"}, cookie); w.Code != http.StatusOK {
+		t.Fatalf("admin unlock: %d %s", w.Code, w.Body.String())
+	}
+	if w := familyCall(t, handleAccess, http.MethodPut, "/api/access", map[string]any{
+		"policy": accessPolicy{Rules: map[string]accessRule{"covers": {Mode: "pin"}}},
+	}, cookie); w.Code != http.StatusOK {
+		t.Fatalf("update covers policy: %d %s", w.Code, w.Body.String())
+	}
+
+	if w := fetchCover(cookie); w.Code != http.StatusLocked || !strings.Contains(w.Body.String(), `"covers"`) {
+		t.Fatalf("PIN-gated covers allowed unapproved /api/cover-source/: got %d %s", w.Code, w.Body.String())
+	}
+
+	if w := familyUnlock(t, "7392", []string{"covers"}, cookie); w.Code != http.StatusOK {
+		t.Fatalf("covers unlock: %d %s", w.Code, w.Body.String())
+	}
+	if w := fetchCover(cookie); w.Code != http.StatusOK || w.Header().Get("Content-Type") != "image/png" {
+		t.Fatalf("authorized /api/cover-source/ failed: got %d type=%q body=%s", w.Code, w.Header().Get("Content-Type"), w.Body.String())
+	}
+}

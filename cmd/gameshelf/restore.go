@@ -414,6 +414,7 @@ func handleLibraryRestore(w http.ResponseWriter, r *http.Request) {
 	if profilesSelected {
 		profileCache = nil
 		profileSessions = map[string]profileSession{}
+		profileEdits = map[string]profileEditSession{}
 	}
 	if firstSetup {
 		setupRequired.Store(false)

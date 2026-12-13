@@ -463,6 +463,38 @@ test('cover source menu enables From game folder when folder covers are detected
  assert.equal(r.stretch,'true');
 });
 
+test('cover folder selection loads /api/cover-source via fetch with PIN approval and revokes object URLs',()=>{
+ const r=fullUI(`
+  window.mockGameFiles={game:{files:[{path:'cover.png',sizeBytes:1024}],truncated:false}};
+  const created=[],revoked=[];
+  const origCreate=URL.createObjectURL.bind(URL),origRevoke=URL.revokeObjectURL.bind(URL);
+  URL.createObjectURL=blob=>{const url=origCreate(blob);created.push(url);return url;};
+  URL.revokeObjectURL=url=>{revoked.push(url);return origRevoke(url);};
+  await GameShelfAccess.refresh();
+  document.querySelector('.gs-card-info').click();await pause();
+  $('edit-game-cover').click();await waitForUI(()=>$('pin-dialog').open,'pin prompt for cover editor');
+  $('pin-entry').value='7392';$('pin-remember').checked=false;$('pin-submit').click();
+  await waitForUI(()=>$('cover-editor-dialog').open,'cover editor open after PIN');
+  $('cover-source-trigger').click();await pause();
+  $('cover-editor-folder').click();await waitForUI(()=>$('cover-folder-dialog').open&&document.querySelectorAll('#cover-folder-list input').length===1,'cover folder dialog');
+  // Simulate expired menu lease so fetch('/api/cover-source/...') hits 423 and uses GameShelfHTTP retry.
+  mockLease=null;
+  document.querySelector('#cover-folder-list input').click();
+  $('cover-folder-save').click();
+  await waitForUI(()=>$('pin-dialog').open,'423 pin retry for /api/cover-source/');
+  $('pin-entry').value='7392';$('pin-remember').checked=false;$('pin-submit').click();
+  await waitForUI(()=>!$('cover-folder-dialog').open,'cover folder closed after image load');
+  result.coverSourceCalls=requests.filter(req=>req.url.startsWith('/api/cover-source/')).length;
+  result.saveEnabled=!$('cover-editor-save').disabled;
+  result.createdCount=created.length;
+  result.allRevoked=created.length>0&&created.every(url=>revoked.includes(url));
+ `,{rules:{covers:{mode:'pin'}},live:true});
+ assert.equal(r.coverSourceCalls,2,JSON.stringify(r));
+ assert.equal(r.saveEnabled,true,JSON.stringify(r));
+ assert.equal(r.createdCount,1,JSON.stringify(r));
+ assert.equal(r.allRevoked,true,JSON.stringify(r));
+});
+
 for(const width of [320,390,1280])test('metadata reset spacing and disabled help at '+width+'px',()=>{
  const r=fullUI(`
   document.querySelector('.gs-card-info').click();await pause();$('reset-game-metadata').click();await pause();

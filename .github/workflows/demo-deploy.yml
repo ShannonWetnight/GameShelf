@@ -1,0 +1,124 @@
+name: Deploy live demo
+on:
+  workflow_dispatch:
+    inputs:
+      source_ref:
+        description: Source ref (main, edge, or vX.Y.Z tag) whose web/ frontend is built into the demo
+        type: string
+        default: main
+      dry_run:
+        description: Build and verify without pushing the static demo branch
+        type: boolean
+        default: false
+  # main is the default branch. Call directly so it needs no dispatch stub.
+  workflow_call:
+    inputs:
+      source_ref:
+        type: string
+        default: main
+      dry_run:
+        type: boolean
+        default: false
+    secrets:
+      DEMO_PAGES_TOKEN:
+        required: false
+permissions:
+  contents: read
+concurrency:
+  group: demo-deploy
+  cancel-in-progress: false
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+    outputs:
+      source_sha: ${{ steps.source.outputs.commit }}
+      artifact_id: ${{ steps.upload.outputs.artifact-id }}
+    steps:
+      - name: Validate the workflow and source refs
+        id: validate
+        env:
+          SOURCE_REF: ${{ inputs.source_ref }}
+          WORKFLOW_REF: ${{ job.workflow_ref }}
+          DRY_RUN: ${{ inputs.dry_run }}
+        run: |
+          set -euo pipefail
+          [[ "$WORKFLOW_REF" == "$GITHUB_REPOSITORY/.github/workflows/demo-deploy.yml@refs/heads/edge" ]]
+          if [[ "$GITHUB_EVENT_NAME" == push ]]; then
+            # Reusable workflows see the caller's event and ref.
+            [[ "$GITHUB_REF" == refs/heads/main && "$SOURCE_REF" == main ]]
+          elif [[ "$GITHUB_EVENT_NAME" == workflow_dispatch && "$GITHUB_REF" == refs/heads/main ]]; then
+            # The default branch can call Edge for a read-only preview.
+            [[ "$DRY_RUN" == true ]]
+          else
+            [[ "$GITHUB_EVENT_NAME" == workflow_dispatch && "$GITHUB_REF" == refs/heads/edge ]]
+          fi
+          [[ "$SOURCE_REF" =~ ^(main|edge|v(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*))$ ]]
+          namespace=heads
+          if [[ "$SOURCE_REF" == v* ]]; then namespace=tags; fi
+          echo "ref=refs/$namespace/$SOURCE_REF" >> "$GITHUB_OUTPUT"
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          ref: edge
+          path: tooling
+          persist-credentials: false
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        id: source
+        with:
+          ref: ${{ steps.validate.outputs.ref }}
+          path: source
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: '26'
+      - name: Build and verify the static site
+        run: |
+          python3 tooling/scripts/build-demo.py --web-dir source/web --output dist/demo
+          node tooling/scripts/demo/verify-demo.cjs --demo-dir dist/demo
+          rm dist/demo/.gameshelf-demo-build
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        id: upload
+        with:
+          name: gameshelf-demo-${{ github.run_attempt }}
+          path: dist/demo
+          include-hidden-files: true
+          if-no-files-found: error
+          retention-days: 7
+  publish:
+    if: ${{ !inputs.dry_run }}
+    needs: build
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      actions: read
+      contents: write
+    steps:
+      - name: Unpack this build's verified artifact
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          ARTIFACT_ID: ${{ needs.build.outputs.artifact_id }}
+        run: |
+          gh api "repos/$GITHUB_REPOSITORY/actions/artifacts/$ARTIFACT_ID/zip" > site.zip
+          unzip -q site.zip -d site
+          test -f site/index.html
+          test -f site/.nojekyll
+          test -f site/CNAME
+          test ! -e site/.gameshelf-demo-build
+      - name: Replace gh-pages with a single root commit
+        working-directory: site
+        env:
+          GH_TOKEN: ${{ secrets.DEMO_PAGES_TOKEN || secrets.GITHUB_TOKEN }}
+          SOURCE_REF: ${{ inputs.source_ref }}
+          SOURCE_SHA: ${{ needs.build.outputs.source_sha }}
+        run: |
+          set -euo pipefail
+          [[ "$SOURCE_SHA" =~ ^[0-9a-f]{40}$ ]]
+          git init --initial-branch=gh-pages
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git add --force --all
+          git commit -m "Deploy GameShelf live demo from $SOURCE_REF (${SOURCE_SHA:0:7})" -m "Source commit: $SOURCE_SHA"
+          gh auth setup-git
+          git push --force "$GITHUB_SERVER_URL/$GITHUB_REPOSITORY.git" HEAD:refs/heads/gh-pages

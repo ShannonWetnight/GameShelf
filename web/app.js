@@ -1337,39 +1337,74 @@ function bindCoverEditor() {
       if (request === folderLoad && folderDialog.open) folderStatus.textContent = 'Could not check this game folder. Try again.';
     }
   });
+  let folderObjectUrl = '';
+  const revokeFolderObjectUrl = () => {
+    if (!folderObjectUrl) return;
+    URL.revokeObjectURL(folderObjectUrl);
+    folderObjectUrl = '';
+  };
   document.getElementById('cover-folder-close').addEventListener('click', () => folderDialog.close());
   closeOnBackdropClick(folderDialog);
-  folderDialog.addEventListener('close', () => { folderLoad++; });
-  folderSave.addEventListener('click', () => {
+  folderDialog.addEventListener('close', () => { folderLoad++; editorLoadVersion++; revokeFolderObjectUrl(); });
+  folderSave.addEventListener('click', async () => {
     const selected = folderList.querySelector('input:checked');
     if (!selected || !editorGame || !dialog.open) return;
     const gameId = editorGame.id;
     const loadVersion = ++editorLoadVersion;
     folderSave.disabled = true;
     folderStatus.textContent = 'Loading image…';
-    const image = new Image();
-    image.onload = () => {
+    revokeFolderObjectUrl();
+    try {
+      const response = await fetch(`/api/cover-source/${encodeURIComponent(gameId)}?path=${encodeURIComponent(selected.value)}`, { cache: 'no-store' });
       if (!folderDialog.open || !dialog.open || editorGame?.id !== gameId || loadVersion !== editorLoadVersion) return;
-      if (image.width > 8192 || image.height > 8192) { folderStatus.textContent = 'Image dimensions must be 8192 pixels or smaller.'; folderSave.disabled = false; return; }
-      editorImage = image;
-      editorRotation = 0;editorMirrored=false;
-      editorPan = { x: 0, y: 0 };
-      document.getElementById('cover-zoom').value = '1';
-      document.getElementById('cover-tilt').value = '0';
-      updateCoverReadouts();
-      save.disabled = false;
-      drawCoverEditor();
-      folderDialog.close();
-      showNotification('Image selected. Save the cover to apply it.');
-    };
-    image.onerror = () => { if (folderDialog.open) { folderStatus.textContent = 'Could not read that image.'; folderSave.disabled = false; } };
-    image.src = `/api/cover-source/${encodeURIComponent(gameId)}?path=${encodeURIComponent(selected.value)}`;
+      if (!response.ok) {
+        const message = (await response.text().catch(() => '')).trim();
+        if (folderDialog.open && loadVersion === editorLoadVersion) {
+          folderStatus.textContent = message || 'Could not read that image.';
+          folderSave.disabled = false;
+        }
+        return;
+      }
+      const blob = await response.blob();
+      if (!folderDialog.open || !dialog.open || editorGame?.id !== gameId || loadVersion !== editorLoadVersion) return;
+      const url = URL.createObjectURL(blob);
+      folderObjectUrl = url;
+      const image = new Image();
+      image.onload = () => {
+        if (folderObjectUrl === url) folderObjectUrl = '';
+        URL.revokeObjectURL(url);
+        if (!folderDialog.open || !dialog.open || editorGame?.id !== gameId || loadVersion !== editorLoadVersion) return;
+        if (image.width > 8192 || image.height > 8192) { folderStatus.textContent = 'Image dimensions must be 8192 pixels or smaller.'; folderSave.disabled = false; return; }
+        editorImage = image;
+        editorRotation = 0;editorMirrored=false;
+        editorPan = { x: 0, y: 0 };
+        document.getElementById('cover-zoom').value = '1';
+        document.getElementById('cover-tilt').value = '0';
+        updateCoverReadouts();
+        save.disabled = false;
+        drawCoverEditor();
+        folderDialog.close();
+        showNotification('Image selected. Save the cover to apply it.');
+      };
+      image.onerror = () => {
+        if (folderObjectUrl === url) folderObjectUrl = '';
+        URL.revokeObjectURL(url);
+        if (folderDialog.open && loadVersion === editorLoadVersion) { folderStatus.textContent = 'Could not read that image.'; folderSave.disabled = false; }
+      };
+      image.src = url;
+    } catch {
+      if (folderDialog.open && loadVersion === editorLoadVersion) {
+        folderStatus.textContent = 'Could not read that image.';
+        folderSave.disabled = false;
+      }
+    }
   });
   document.getElementById('cover-editor-cancel').addEventListener('click', () => dialog.close());
   closeOnBackdropClick(dialog);
   dialog.addEventListener('close', () => {
     if (dialog.open) return;
     closeCoverSourceMenu(false);
+    revokeFolderObjectUrl();
     editorGame = null;
     editorImage = null;
     editorInitialImage = null;

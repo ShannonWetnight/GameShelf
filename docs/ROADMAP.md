@@ -4,21 +4,21 @@ GameShelf is intentionally minimalist: no required accounts, no databases, no ex
 
 ---
 
-### Recommended Next
-* [ ] Complete a dedicated UI polish phase for the next major release: audit every screen, theme, dialog, keyboard flow, narrow layout, and empty/loading/offline/restricted/error state.
-  - First shared pass: dropdown focus recovery, accessible control descriptions, contextual Configure labels, larger narrow/coarse-pointer targets, persistent long-form actions, and readable mobile permission fields. Regression checks cover all 14 explicit palettes. Remaining live-server coverage is tracked in the [UI audit](ui-polish-audit.md).
+### Recommended Next (`v2.2.0` Release Readiness)
+* [ ] Complete the UI polish phase for `v2.2.0`: audit every screen, theme, dialog, keyboard flow, narrow layout, and empty/loading/offline/restricted/error state.
+  - First shared pass: dropdown focus recovery, accessible control descriptions, contextual Configure labels, larger narrow/coarse-pointer targets, persistent long-form actions, and readable mobile permission fields. Regression checks now cover all 17 explicit palettes (19 theme choices including System and Randomize). Remaining live-server coverage is tracked in the [UI audit](ui-polish-audit.md).
   - Library-flow pass: live details/files, artwork selection/upload/transforms/save/cancel, and Playlist review/confirmations/ZIP downloads; shared dialog focus recovery, correct Playlist action names, visible upload focus, and mobile file targets. Mobile layouts remove desktop scrollbar gutters and visible scrollbars while retaining touch scrolling. See the [library-flow review](ui-library-flow-review.md).
   - Administration-flow pass: live Library Manager, Sources, Health/history, monitoring, logs, export/restore previews, source-removal and Wipe confirmations; fixes for stale history/logs, restored profile backups without a passphrase, and narrow restore input overflow. See the [administration-flow review](ui-admin-flow-review.md) for tested states and remaining release checks.
-  - Settings/Family Controls & Guardian passes: streamlined Family Controls hub, Library Health centering/intervals, top-layer log-source checklist, independent Guardian credentials, current-PIN checks, last-Guardian removal/recovery, custom group rule bundles, and themed paint alignment. See the [settings-regressions review](ui-polish-settings-regressions.md) and [Guardian security review](family-controls-review.md).
+  - Settings/Family Controls & Guardian passes: streamlined Family Controls hub, Library Health centering/intervals, top-layer log-source checklist, independent Guardian credentials, current-PIN checks, last-Guardian removal/recovery, direct single-role management, and themed paint alignment. See the [settings-regressions review](ui-polish-settings-regressions.md) and [Guardian security review](family-controls-review.md).
+  - Profile, seasonal theme, and shelf polish passes (`#169`–`#226`): live profile picker (`Whose shelf?` up to 6-wide with `GameShelf Controls` in the header), PIN flows, optional photos with a neutral silhouette placeholder (`#224`), `My Profile` (`#187`), single direct role per profile (`#219`), Guardian-only defaults on Export/Restore/Wipe (`#189`), redesigned centered Cover Image Editor (`#186`), animated dice card shuffle with Roll options & history (`#192`, `#213`, `#218`), `Revert Settings` (`#193`, `#211`), expanded theme-aware nickname dice (`#204`), and seasonal themes (**Spring Bloom**, **Summer Solstice**, **Winter Frost**, `#200`, `#225`).
   - Documentation & codebase index: Edge design specs, historical reviews, and low-risk code-walk findings are indexed in [docs/README.md](README.md).
-  - Next, in order:
-    1. Live profile picker, PIN flows, profile photos, and guided tour; preserve the same shared layout and theme contracts.
-    2. Release acceptance: 200% browser zoom, short viewports/on-screen keyboards, reduced motion, physical screen-reader checks, remaining state contrast, and large-library performance. Keep the polish phase open until these checks are recorded.
-* [ ] Target the isolated public demo alongside the next major release. Online artwork lookup and downloads from game providers are outside that release's scope.
+  - Remaining before closing the `v2.2.0` polish phase (Issue [#154](https://github.com/ShannonWetnight/GameShelf/issues/154)):
+    - [ ] Hands-on release acceptance checks: 200% browser zoom, short viewports/on-screen keyboards, reduced motion, physical screen-reader checks, remaining state contrast, and large-library performance. Keep the polish phase open until these checks are recorded.
+* [ ] Ship the isolated public live demo (`https://gameshelf.shannonwetnight.com`) alongside `v2.2.0`. Optional external cover-art syncing (**Online artwork lookup**) is explicitly scoped to **`v3.0.0`**, and downloads from game providers remain out of `v2.2.0` scope.
 * [x] Add a Library Health panel with per-source status, last successful connection check, manual retry, scheduled checks, and exportable history. Keep offline catalogs visible while diagnosing a source.
 * [x] Add **Library View**: filter by a named library instead of All Sources, with its health indicator beside the source name.
 * [x] Add optional authenticated owner/member access with operator-enrolled client certificates. Owners complete setup and manage the shelf. Members browse and download under the existing Family Controls and profile rules.
-* [ ] Complete the network safeguards review below. Direct protocols require a server-enforced library namespace and link policy; retain client checks as defense in depth and expand protocol-specific verification.
+* [ ] Post-release network-isolation research: continue the network safeguards review below. Direct protocols rely on a server-enforced library namespace and link policy; retain client checks as defense in depth and expand protocol-specific isolation and verification.
 * [x] Add a validated restore flow for exported library backups, with a preview and selection before replacing saved data; keep the mounted game library read-only.
 * [x] Add an optional download Playlist for choosing several games, reviewing their estimated size, and creating one ZIP.
 * [x] Add a first-launch setup guide for library and data mounts, including a path check and clear guidance for read-only library access.
@@ -57,7 +57,7 @@ GameShelf is intentionally minimalist: no required accounts, no databases, no ex
 ### Artwork Enhancements
 * [x] Ensure user-supplied artwork always overrides auto-detected art
 * [x] *(Planned)* Placeholder artwork fallback
-* [ ] **Planned, later release:** Add optional **Online artwork lookup**, off by default, with its own small Settings subsection. See the [implementation spec](online-artwork-lookup.md).
+* [ ] **Planned for `v3.0.0`:** Add optional external cover-art syncing (**Online artwork lookup**), off by default, with its own small Settings subsection. See the [implementation spec](online-artwork-lookup.md).
   - Prefer supported providers without account creation; providers requiring an account or API credentials have lower integration priority. No account-free candidate has been verified yet.
   - Keep provider responses and accepted images locally through the existing artwork storage design; caching is an internal API-conservation requirement, not a separate user-facing feature.
   - Enforce built-in server-side request limits, quotas, backoff, and deduplication. Settings, environment variables, API calls, and restored data cannot disable or raise these limits; changing the ceilings requires a source-code change and rebuild.
@@ -77,7 +77,7 @@ GameShelf is intentionally minimalist: no required accounts, no databases, no ex
 * [ ] Add client-side filtering (genre, developer, year)
 * [x] Add a “Recently Added” filter with a configurable date range
 * [x] Save favorites locally and filter the library to favorite games
-* [x] Offer a default-on setting that places favorites first within every sort and filter
+* [x] Offer an optional setting that places favorites first within every sort and filter; default off, with a first-favorite prompt to enable it.
 * [x] Restore selected title, cover, and favorite metadata to their detected defaults with confirmation
 * [x] Add functional search bar
 * [x] Add a dice icon and randomize logic from parsed folder names to suggest a game download
@@ -98,9 +98,9 @@ GameShelf is intentionally minimalist: no required accounts, no databases, no ex
 * [x] Confirm successful title, cover, favorite, settings, metadata-reset, and export actions with a notification banner
 * [x] *(Planned)* Folder autodiscovery
 * [x] Add an optional Playlist to download multiple game folders in one ZIP
-* [ ] **Deferred to a later major release:** Explore optional GOG library/installer downloads. Authentication, supported integration methods, download safety, and storage/write boundaries need a separate design before implementation; excluded from the next major release.
+* [ ] **Deferred to a later major release (`v3.0.0+`):** Explore optional GOG library/installer downloads. Authentication, supported integration methods, download safety, and storage/write boundaries need a separate design before implementation; excluded from `v2.2.0`.
 * [x] Add support for multiple local or host-mounted library directories
-* [x] Add direct SMB, NFS, SFTP, WebDAV, FTP, and FTPS connections with encrypted passwords, pinned SFTP host keys, validated relative paths, and read-only connector commands; require server-side library boundaries for remote containment
+* [x] Add direct SMB, NFS, SFTP, WebDAV, FTP, and FTPS connections with encrypted passwords, pinned SFTP host keys, validated relative paths, and read-only connector commands; document server-side library boundaries for remote containment
 * [x] Add a first-launch setup page for library paths, multiple directories, and clearly explained download/ZIP streaming options; define where settings persist and preserve read-only library access
 * [x] Let users save mounted library and data paths and the refresh interval from Settings, applying library and interval changes immediately; data-location changes still require restart
 * [x] Keep cover reads and ZIP contents within the selected game directory, including symlinks and files changed during a request; preserve uploaded covers under application data
@@ -111,13 +111,12 @@ GameShelf currently limits network library access to read operations, but a netw
 
 * [x] **First: add a clear disclaimer** in first-time Network setup and the Library Sources editor. Explain that GameShelf only performs read operations, but supplied credentials may still have write permissions; recommend a dedicated read-only account/share. Keep the wording consistent with the README.
 * [x] Explicitly reject unsupported network connector operations at the backend boundary rather than treating every non-list operation as a read.
-* [ ] Review remote path validation and containment across scans, artwork, individual downloads, and ZIP streams, including symlinks and paths that change during a request.
+* [ ] **Post-release research:** Review remote path validation and containment across scans, artwork, individual downloads, and ZIP streams, including symlinks and paths that change during a request.
   - Partial review: [protocol boundaries and isolated verification](remote-containment.md). Exact single-file reads reject replacement directories. NFS compares the opened file's identity with the final path check. Dedicated SMB shares enforce server-side link policy.
-* [x] Preserve all six direct protocols while requiring an operator-confirmed server-side library boundary and link policy before connection tests, discovery, health checks, or reads. Existing unconfirmed sources pause; restored settings require fresh confirmation. See the [configuration guide](network-library-boundaries.md).
-  - Operator confirmation is not technical verification of a server policy. Protocol-specific lookup/open races and opaque aliases remain outside client-only enforcement; the broader review stays open.
+* [x] Preserve all six direct protocols with clear server-side library boundary and read-only guidance in the Network editor, README, and [configuration guide](network-library-boundaries.md). The earlier in-app boundary confirmation checkbox and paused-source gate were retired in `#191` while preserving legacy config and backup compatibility, because operator checkboxes cannot technically verify remote server policies. Protocol-specific lookup/open races and opaque aliases remain tracked in the post-release research items below.
 * [x] Expand network smoke and regression tests using isolated SMB credentials that have read/write access. Independently prove write permissions, then verify connection tests, indexing, artwork, file/ZIP downloads and browser Playlist operations preserve remote names, contents and relevant metadata. HTTP and process regression tests reject unsupported mutation operations. Use only disposable fixtures, never a user's library. Verified in [Edge run 40421264038](https://github.com/ShannonWetnight/GameShelf/actions/runs/40421264038).
-* [ ] Review protocol-specific read-only file access and whether SMB can request only the minimum file and directory permissions needed. Evaluate the tradeoffs before replacing the existing limited rclone connector.
-* [ ] Evaluate tighter connector process isolation, including source-specific credentials, approved destinations, least privilege, and a narrow read-only interface.
+* [ ] **Post-release research:** Review protocol-specific read-only file access and whether SMB can request only the minimum file and directory permissions needed. Evaluate the tradeoffs before replacing the existing limited rclone connector.
+* [ ] **Post-release research:** Evaluate tighter connector process isolation, including source-specific credentials, approved destinations, least privilege, and a narrow read-only interface.
   - Partial hardening: [explicit subprocess environments](connector-environments.md) exclude unrelated application/source secrets and restrict agent, CA and proxy configuration by operation. Destination enforcement and OS process boundaries remain open.
 * [x] Document the security boundary: container read-only filesystems and unprivileged execution do not revoke remote account permissions. Server-side read-only credentials prevent writes; dedicated namespaces and link/alias restrictions confine reads.
 
@@ -129,8 +128,8 @@ GameShelf currently limits network library access to read operations, but a netw
 
 Security is an ongoing product requirement, including server-enforced access rules, safe storage, read-only boundaries, recovery, and automated vulnerability checks.
 
-* [ ] Before the next stable promotion, use Codex-assisted source review to check PIN/profile ownership, authorization, session invalidation, input validation, path/URL/command handling, and secret storage/logging. Reproduce confirmed findings, fix them, and retain focused behavior regressions with commit-specific evidence.
-* [ ] Complete the existing security verification on the release candidate: Go vet and backend checks, browser permission flows, real network-containment/SMB fixtures, restricted-container checks, and current Trivy scans of both builder and runtime images. Keep scanner failures and HIGH/CRITICAL findings blocking; inspect lower-severity findings and record disposition.
+* [ ] **Pre-promotion (`v2.2.0`):** Use Codex-assisted source review to check PIN/profile ownership, authorization, session invalidation, input validation, path/URL/command handling, and secret storage/logging. Reproduce confirmed findings, fix them, and retain focused behavior regressions with commit-specific evidence.
+* [ ] **Pre-promotion (`v2.2.0`):** Complete the existing security verification on the release candidate: Go vet and backend checks, browser permission flows, real network-containment/SMB fixtures, restricted-container checks, and current Trivy scans of both builder and runtime images. Keep scanner failures and HIGH/CRITICAL findings blocking; inspect lower-severity findings and record disposition.
 
 These checks use the local Codex workflow and existing Edge tooling. They do not require Daybreak or Codex Security Cloud access. Daybreak tooling is deferred: do not invoke it unless the maintainer explicitly requests it after gaining access. It is not a prerequisite for completing these roadmap items. Verification commands and release gates are maintained in [.github/RELEASING.md](../.github/RELEASING.md).
 
@@ -160,29 +159,30 @@ These checks use the local Codex workflow and existing Edge tooling. They do not
 * [x] Polished guided tour with a spotlight, read-only explanation, replay, and confirmed early exit.
 * [x] Original GameShelf Edition artwork in the animated setup background.
 * [x] Preview/import/export server configuration, safe display preferences, library metadata, covers, and logs; omit passwords and encryption keys with a sign-in warning.
-* [x] Confirmed Reset All Settings, source removal, Playlist removal, and Playlist clearing.
+* [x] Confirmed Revert Settings (`#193`, `#211`), source removal, Playlist removal, and Playlist clearing.
 * [x] Shared modal open/close motion and drag-safe backdrop dismissal.
-* [x] Fifteen existing theme choices including System, plus Randomize on each visit; expressive themed logos, rain, stars, glitter, and a Midnight flashlight.
-* [x] Proportional cover fitting with blurred gap filling across cards, lists, details, and shuffling; global stretch and saved per-game overrides.
+* [x] Nineteen theme choices (17 explicit palettes, plus System and Randomize): expressive themed logos, rain, stars, glitter, Midnight flashlight, and seasonal themes (**Autumn Rain**, **Spring Bloom**, **Summer Solstice**, and **Winter Frost** with snow build-up, ice effects, header garland, holiday cards, Christmas tree, and Santa sleigh flyby).
+* [x] Animated alternating dice card shuffle with **Roll options & history** (pool filter, no-repeat toggle, recent rolls), dice reroll, and finish-flag return to library (`#192`, `#213`, `#218`).
+* [x] Redesigned centered Cover Image Editor (`#186`) and proportional cover fitting with blurred gap filling across cards, lists, details, and shuffling; global stretch and saved per-game overrides.
 * [x] List thumbnail expansion with Single-click, Double-click, and Disabled choices.
 * [x] Advanced list opacity, card depth, hover names, matching animation controls, and theme transitions.
 * [x] Automated browser/layout checks, real fixtures for six network protocols, restricted-container tests, and builder/runtime vulnerability gates.
 
 ### Family profiles and sharing
 - [x] Optional Family Controls initialization during setup: local nickname/PIN profiles, without sign-in accounts.
-- [x] Starter permission roles (Child, Adult, Guardian) plus custom roles, with optional multiple direct roles per profile. Support as many profiles as available storage permits, with sensible management and abuse safeguards.
-- [x] Assign libraries and individual games per profile; combine direct role permissions and retain each profile's preferences and favorites.
-- [x] Optional per-profile PIN entry for non-administrative shelves; require an explicit waiver for administrative access without a personal PIN, while retaining Guardian-only locks.
-- [x] Square profile photo cards, 50 original game-inspired portraits and an exclusive Guardian portrait, cropped uploads, and shared minimal PIN sign-in. Include photos in protected profile backups.
-- [x] Portable profile backups: nicknames, settings, roles, permissions, library/game limits, and salted PIN verifiers (never plaintext), with lossless migration for legacy group-era backups. Require Guardian approval when protected and offer an optional separate passphrase for AES-GCM profile exports/restores; keep imported profiles disabled on a fresh server until a new Guardian PIN is created.
-- [ ] **Next major release companion:** Anonymous public live demo for the GameShelf website: isolated visitor sessions, disposable state, generic sample games, download/network limits, and abuse controls so visitors cannot collide or persist changes globally. No live online artwork lookup or game-provider downloads; use approved bundled sample artwork and files.
+- [x] Starter permission roles (Child, Adult, Guardian) plus custom roles, with one direct role per profile (multi-role selection retired in `#219`, with automatic load/restore migration retaining the first direct role in saved order). Review migrated permissions because additional role assignments are discarded. Support as many profiles as available storage permits, with sensible management and abuse safeguards.
+- [x] Assign libraries and individual games per profile; enforce each profile's direct role permissions and retain each profile's preferences and favorites.
+- [x] Optional per-profile PIN entry for non-administrative shelves; require an explicit waiver for administrative access without a personal PIN, while retaining Guardian-only locks (including Guardian-only defaults on Export, Restore, and Wipe while Family Profiles are enabled, `#189`).
+- [x] Square profile photo cards, 50 original game-inspired portraits and an exclusive Guardian portrait, optional no-photo neutral silhouette placeholder (`#224`), cropped uploads, and shared minimal PIN sign-in. Include photos in protected profile backups.
+- [x] Portable profile backups: nicknames, settings, roles, permissions, library/game limits, and salted PIN verifiers (never plaintext), with support for legacy group-era backups. Multi-role backups use automatic load/restore migration retaining the first direct role in saved order. Review migrated permissions because permissions from additional roles no longer apply. Require Guardian approval when protected and offer an optional separate passphrase for AES-GCM profile exports/restores; keep imported profiles disabled on a fresh server until a new Guardian PIN is created.
+- [ ] **`v2.2.0` release companion:** Anonymous public live demo (`https://gameshelf.shannonwetnight.com`) for the GameShelf website: isolated visitor sessions, disposable state, generic sample games, download/network limits, and abuse controls so visitors cannot collide or persist changes globally. No live online artwork lookup (`v3.0.0`) or game-provider downloads; use approved bundled sample artwork and files.
 - [x] Compact settings with themed help, menu-scoped PIN approval, a separate PIN configurator, and release-only UI scaling with resolution-aware defaults.
-- [x] Optional Guardian profile creation and PIN association, three-column full-photo profiles, role tooltips and colors, and three built-in role choices.
+- [x] Optional Guardian profile creation and PIN association, three-column full-photo profiles, up to six-wide `Whose shelf?` picker with `GameShelf Controls` in the header (`#185`, `#207`), role tooltips and colors, and three built-in role choices.
 - [x] Built-in and uploaded profile photo zoom/tilt tools, theme preview, explicit library access choices, and one-time permission-aware profile tours.
 - [x] Game Over: complete application-state Wipe with Export Data in its backup reminder, typed Game Over confirmation, one fresh approval at entry when protected, and confined deletion that preserves original game files.
 - [x] Two independent Guardian credentials (PIN values may match), with unique profile associations and approval restricted to the signed-in Guardian.
-- [x] Personal profile information editor, hidden profiles, required PIN change at next sign-in, and Profile audit logs.
-- [x] Additive role permissions with an administrative-access warning; preserve global Family Controls.
+- [x] **My Profile** editor (`#187`), hidden profiles, required PIN change at next sign-in, and Profile audit logs.
+- [x] Direct single-role permissions (`#219`) with an administrative-access warning for unprotected profiles; preserve global Family Controls and Guardian-only defaults on Export, Restore, and Wipe (`#189`).
 - [x] Optional backup passphrases with generation, copy/show controls and explicit acknowledgment for unencrypted profile exports.
 - [x] Stage setup libraries for profile assignments, retain completed setup state, and highlight unfinished setup.
 - [x] Separate personal Require PIN and Guardian PIN authority, with Guardian-only Wipe.
