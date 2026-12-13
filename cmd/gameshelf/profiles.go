@@ -43,79 +43,76 @@ type familyGroup struct {
 	Rules         map[string]accessRule `json:"rules,omitempty"`
 }
 type familyProfile struct {
-	ID                 string            `json:"id"`
-	Nickname           string            `json:"nickname"`
-	Avatar             string            `json:"avatar,omitempty"`
-	GuardianID         string            `json:"guardianID,omitempty"`
-	Hidden             bool              `json:"hidden,omitempty"`
-	ForcePINChange     bool              `json:"forcePINChange,omitempty"`
-	UsesGuardianPIN    bool              `json:"usesGuardianPIN,omitempty"`
-	TourPending        bool              `json:"tourPending,omitempty"`
-	PINRequired        *bool             `json:"pinRequired,omitempty"`
-	Roles              []string          `json:"roles"`
-	Groups             []string          `json:"groups,omitempty"` // Migration-only legacy field.
-	AllowMultipleRoles bool              `json:"allowMultipleRoles,omitempty"`
-	UnprotectedAdmin   bool              `json:"unprotectedAdmin,omitempty"`
-	HasSavedPIN        bool              `json:"hasSavedPIN,omitempty"`
-	AllLibraries       bool              `json:"allLibraries"`
-	InheritLibraries   bool              `json:"inheritLibraries,omitempty"` // Migration-only legacy field.
-	Libraries          []string          `json:"libraries"`
-	AllGames           bool              `json:"allGames"`
-	Games              []string          `json:"games"`
-	Preferences        map[string]string `json:"preferences"`
-	Favorites          map[string]bool   `json:"favorites"`
-	Salt               string            `json:"salt,omitempty"`
-	Hash               string            `json:"hash,omitempty"`
+	ID               string            `json:"id"`
+	Nickname         string            `json:"nickname"`
+	Avatar           string            `json:"avatar,omitempty"`
+	GuardianID       string            `json:"guardianID,omitempty"`
+	Hidden           bool              `json:"hidden,omitempty"`
+	ForcePINChange   bool              `json:"forcePINChange,omitempty"`
+	UsesGuardianPIN  bool              `json:"usesGuardianPIN,omitempty"`
+	TourPending      bool              `json:"tourPending,omitempty"`
+	PINRequired      *bool             `json:"pinRequired,omitempty"`
+	Roles            []string          `json:"roles"`
+	Groups           []string          `json:"groups,omitempty"` // Migration-only legacy field.
+	UnprotectedAdmin bool              `json:"unprotectedAdmin,omitempty"`
+	HasSavedPIN      bool              `json:"hasSavedPIN,omitempty"`
+	AllLibraries     bool              `json:"allLibraries"`
+	InheritLibraries bool              `json:"inheritLibraries,omitempty"` // Migration-only legacy field.
+	Libraries        []string          `json:"libraries"`
+	AllGames         bool              `json:"allGames"`
+	Games            []string          `json:"games"`
+	Preferences      map[string]string `json:"preferences"`
+	Favorites        map[string]bool   `json:"favorites"`
+	Salt             string            `json:"salt,omitempty"`
+	Hash             string            `json:"hash,omitempty"`
 }
 
 // Write-only DTO for POST /api/profiles so unknown/legacy membership group fields are rejected.
 type profileWriteInput struct {
-	ID                 string            `json:"id"`
-	Nickname           string            `json:"nickname"`
-	Avatar             string            `json:"avatar,omitempty"`
-	GuardianID         string            `json:"guardianID,omitempty"`
-	Hidden             bool              `json:"hidden,omitempty"`
-	ForcePINChange     bool              `json:"forcePINChange,omitempty"`
-	UsesGuardianPIN    bool              `json:"usesGuardianPIN,omitempty"`
-	TourPending        bool              `json:"tourPending,omitempty"`
-	PINRequired        *bool             `json:"pinRequired,omitempty"`
-	Roles              []string          `json:"roles"`
-	AllowMultipleRoles bool              `json:"allowMultipleRoles,omitempty"`
-	UnprotectedAdmin   bool              `json:"unprotectedAdmin,omitempty"`
-	HasSavedPIN        bool              `json:"hasSavedPIN,omitempty"`
-	AllLibraries       bool              `json:"allLibraries"`
-	Libraries          []string          `json:"libraries"`
-	AllGames           bool              `json:"allGames"`
-	Games              []string          `json:"games"`
-	Preferences        map[string]string `json:"preferences"`
-	Favorites          map[string]bool   `json:"favorites"`
-	Salt               string            `json:"salt,omitempty"`
-	Hash               string            `json:"hash,omitempty"`
+	ID               string            `json:"id"`
+	Nickname         string            `json:"nickname"`
+	Avatar           string            `json:"avatar,omitempty"`
+	GuardianID       string            `json:"guardianID,omitempty"`
+	Hidden           bool              `json:"hidden,omitempty"`
+	ForcePINChange   bool              `json:"forcePINChange,omitempty"`
+	UsesGuardianPIN  bool              `json:"usesGuardianPIN,omitempty"`
+	TourPending      bool              `json:"tourPending,omitempty"`
+	PINRequired      *bool             `json:"pinRequired,omitempty"`
+	Roles            []string          `json:"roles"`
+	UnprotectedAdmin bool              `json:"unprotectedAdmin,omitempty"`
+	HasSavedPIN      bool              `json:"hasSavedPIN,omitempty"`
+	AllLibraries     bool              `json:"allLibraries"`
+	Libraries        []string          `json:"libraries"`
+	AllGames         bool              `json:"allGames"`
+	Games            []string          `json:"games"`
+	Preferences      map[string]string `json:"preferences"`
+	Favorites        map[string]bool   `json:"favorites"`
+	Salt             string            `json:"salt,omitempty"`
+	Hash             string            `json:"hash,omitempty"`
 }
 
 func (in profileWriteInput) toProfile() familyProfile {
 	return familyProfile{
-		ID:                 in.ID,
-		Nickname:           in.Nickname,
-		Avatar:             in.Avatar,
-		GuardianID:         in.GuardianID,
-		Hidden:             in.Hidden,
-		ForcePINChange:     in.ForcePINChange,
-		UsesGuardianPIN:    in.UsesGuardianPIN,
-		TourPending:        in.TourPending,
-		PINRequired:        in.PINRequired,
-		Roles:              in.Roles,
-		AllowMultipleRoles: in.AllowMultipleRoles,
-		UnprotectedAdmin:   in.UnprotectedAdmin,
-		HasSavedPIN:        in.HasSavedPIN,
-		AllLibraries:       in.AllLibraries,
-		Libraries:          in.Libraries,
-		AllGames:           in.AllGames,
-		Games:              in.Games,
-		Preferences:        in.Preferences,
-		Favorites:          in.Favorites,
-		Salt:               in.Salt,
-		Hash:               in.Hash,
+		ID:               in.ID,
+		Nickname:         in.Nickname,
+		Avatar:           in.Avatar,
+		GuardianID:       in.GuardianID,
+		Hidden:           in.Hidden,
+		ForcePINChange:   in.ForcePINChange,
+		UsesGuardianPIN:  in.UsesGuardianPIN,
+		TourPending:      in.TourPending,
+		PINRequired:      in.PINRequired,
+		Roles:            in.Roles,
+		UnprotectedAdmin: in.UnprotectedAdmin,
+		HasSavedPIN:      in.HasSavedPIN,
+		AllLibraries:     in.AllLibraries,
+		Libraries:        in.Libraries,
+		AllGames:         in.AllGames,
+		Games:            in.Games,
+		Preferences:      in.Preferences,
+		Favorites:        in.Favorites,
+		Salt:             in.Salt,
+		Hash:             in.Hash,
 	}
 }
 
@@ -372,9 +369,6 @@ func validateLegacyProfileDB(value *profileDatabase) error {
 				return errors.New("A selected group is unavailable")
 			}
 		}
-		if !profile.UsesGuardianPIN && !profile.AllowMultipleRoles && len(profile.Roles)+len(profile.Groups) > 1 {
-			return errors.New("Enable multiple roles before selecting more than one")
-		}
 	}
 	return nil
 }
@@ -412,8 +406,8 @@ func validateProfileDB(value *profileDatabase) error {
 		if missingRole {
 			return errors.New("Choose at least one role")
 		}
-		if !profile.UsesGuardianPIN && !profile.AllowMultipleRoles && len(profile.Roles) > 1 {
-			return errors.New("Enable multiple roles before selecting more than one")
+		if len(profile.Roles) > 1 {
+			return errors.New("Choose exactly one role")
 		}
 		for _, role := range profile.Roles {
 			if _, ok := value.Roles[role]; !ok {
@@ -484,6 +478,14 @@ func roleRank(mode string) int {
 	}
 }
 func mergedProfileRules(db *profileDatabase, p familyProfile) map[string]accessRule {
+	if len(p.Roles) > 1 {
+		p.Roles = p.Roles[:1]
+	}
+	return legacyGroupRules(db, p)
+}
+
+// Only legacy group conversion needs to fold multiple permission bundles.
+func legacyGroupRules(db *profileDatabase, p familyProfile) map[string]accessRule {
 	bundles := make([]map[string]accessRule, 0, len(p.Roles))
 	for _, id := range p.Roles {
 		bundles = append(bundles, db.Roles[id].Rules)
@@ -915,7 +917,6 @@ func handleProfiles(w http.ResponseWriter, r *http.Request) {
 		p.PINRequired = &required
 		p.Roles = []string{"administrator"}
 		p.Groups = nil
-		p.AllowMultipleRoles = false
 		p.AllLibraries = true
 		p.InheritLibraries = false
 		p.Libraries = nil
@@ -1003,7 +1004,6 @@ func handleProfiles(w http.ResponseWriter, r *http.Request) {
 			p.PINRequired = &required
 			p.Roles = []string{"administrator"}
 			p.Groups = nil
-			p.AllowMultipleRoles = false
 			p.AllLibraries = true
 			p.InheritLibraries = false
 			p.AllGames = true
@@ -1554,10 +1554,6 @@ func normalizePreMigrationFields(db *profileDatabase) {
 		}
 	}
 	if db.SelectionVersion == 0 {
-		for id, p := range db.Profiles {
-			p.AllowMultipleRoles = len(p.Roles)+len(p.Groups) > 1
-			db.Profiles[id] = p
-		}
 		db.SelectionVersion = 1
 	}
 }
@@ -1604,7 +1600,7 @@ func migrateFamilyRoles(db *profileDatabase) {
 			if id == "g-guardians" || len(group.Rules) == 0 {
 				continue
 			}
-			rules := mergedProfileRules(db, familyProfile{Roles: group.Roles})
+			rules := legacyGroupRules(db, familyProfile{Roles: group.Roles})
 			for action, rule := range group.Rules {
 				rules[action] = rule
 			}
@@ -1639,38 +1635,18 @@ func migrateFamilyRoles(db *profileDatabase) {
 		if p.UsesGuardianPIN {
 			p.GuardianID = guardianID(p.GuardianID)
 			p.Roles = []string{"administrator"}
-			p.Groups = nil
-			p.AllowMultipleRoles = false
-		} else {
-			if len(p.Groups) > 0 {
-				expanded := make([]string, 0, len(p.Roles)+len(p.Groups))
-				for _, roleID := range p.Roles {
-					if !containsProfileID(expanded, roleID) {
-						expanded = append(expanded, roleID)
-					}
-				}
-				for _, groupID := range p.Groups {
-					if customRoleID, ok := migratedGroupRoles[groupID]; ok {
-						if !containsProfileID(expanded, customRoleID) {
-							expanded = append(expanded, customRoleID)
-						}
-						continue
-					}
-					if group, ok := db.Groups[groupID]; ok {
-						for _, roleID := range group.Roles {
-							if !containsProfileID(expanded, roleID) {
-								expanded = append(expanded, roleID)
-							}
-						}
-					}
-				}
-				p.Roles = expanded
-				if len(p.Roles) > 1 {
-					p.AllowMultipleRoles = true
-				}
+		} else if len(p.Roles) > 0 {
+			// Legacy assignments retain the first direct role in saved order.
+			p.Roles = p.Roles[:1]
+		} else if len(p.Groups) > 0 {
+			groupID := p.Groups[0]
+			if roleID, ok := migratedGroupRoles[groupID]; ok {
+				p.Roles = []string{roleID}
+			} else if group, ok := db.Groups[groupID]; ok && len(group.Roles) > 0 {
+				p.Roles = []string{group.Roles[0]}
 			}
-			p.Groups = nil
 		}
+		p.Groups = nil
 		if p.Avatar == "builtin:ember-knight" && !containsProfileID(p.Roles, "administrator") {
 			p.Avatar = "builtin:moonlit-knight"
 		}

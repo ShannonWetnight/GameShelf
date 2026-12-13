@@ -122,13 +122,57 @@ body.gs-no-animations::before,body.gs-no-animations::after { animation:none !imp
 :root[data-theme="winter"] body:has(.gs-grid.list-view) .gs-season-canvas {
   opacity:max(.2,var(--list-opacity-factor,.8));
 }
-/* A short evergreen swag hugs the top-right corner. Give the action tray
-   the whole edge as soon as the card is active. */
-@media (hover:hover) {
-  :root[data-theme="winter"] .gs-grid:not(.list-view) .gs-card.gs-evergreen:not(:hover,:focus-within,.gs-random-selected)::before {
-    content:'';position:absolute;inset:0 0 auto auto;width:76px;height:34px;z-index:1;pointer-events:none;
-    background:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 76 34'%3E%3Cpath d='M0 -2Q17 14 43 4Q71 -4 77 33' fill='none' stroke='%230d3936' stroke-width='6'/%3E%3Cpath d='M4 2L9 1 15 9 15 3 25 8 34 2 34 8 43 1 46 5 54 0 57 5 65 3 62 9 72 8 69 15 77 17 72 21 76 31' fill='none' stroke='%23297156' stroke-width='3'/%3E%3Cpath d='M8 1L15 7 12 0M22 11L20 5 27 9 33 4M37 10L41 4 48 0M44 8L53 3 58 7M60 9L68 10 64 4M69 20L72 16 73 11M74 28L74 22 69 19' fill='none' stroke='%2390d4ae' stroke-width='1.4'/%3E%3Cg fill='%23ff645c' stroke='%23832f34' stroke-width='.65'%3E%3Ccircle cx='29' cy='6' r='2.5'/%3E%3Ccircle cx='33' cy='8' r='2'/%3E%3Ccircle cx='60' cy='6' r='2.7'/%3E%3Ccircle cx='63' cy='9' r='2.2'/%3E%3C/g%3E%3Cg fill='%23ffd879'%3E%3Ccircle cx='16' cy='6' r='1.8'/%3E%3Ccircle cx='45' cy='4' r='2'/%3E%3Ccircle cx='72' cy='19' r='2'/%3E%3C/g%3E%3C/svg%3E") no-repeat;
-  }
+/* Draw on the card rim below the action trays. Mirror the whole arrangement
+   so the corner and the return down the side always meet. */
+:root[data-theme="winter"] .gs-grid .gs-card:is(.gs-winter-left,.gs-winter-right) {
+  position:relative;
+}
+:root[data-theme="winter"] .gs-grid .gs-card:is(.gs-winter-left,.gs-winter-right)::before {
+  content:'';position:absolute;inset:0;z-index:1;pointer-events:none;border-radius:inherit;
+}
+:root[data-theme="winter"] .gs-grid .gs-winter-left::before { transform:scaleX(-1); }
+:root[data-theme="winter"] .gs-evergreen {
+  --pine:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' preserveAspectRatio='none' viewBox='0 0 64 16'%3E%3Cpath d='M-2 6 Q14 16 32 6 T66 6' fill='none' stroke='%23083731' stroke-width='7'/%3E%3Cpath d='M0 6L8 12 5 4 14 12 13 7 20 11 28 4 26 9 37 1 36 6 46 0 45 5 56 0 54 5 65 4' fill='none' stroke='%23248464' stroke-width='4'/%3E%3Cpath d='M0 4L7 10 2 11M10 5L14 11 10 15M18 6L21 11 17 15M23 11L31 4M31 11L36 5 41 8M41 1L47 5 52 0M51 7L60 3M59 9L64 6' stroke='%2392d6a9' stroke-width='1.4' fill='none'/%3E%3Cpath fill='%2358ad5e' d='M23 9Q18 6 17 1Q24 1 23 9Q27 2 32 2Q32 8 23 9'/%3E%3Cg fill='%23ff424a' stroke='%239e2435'%3E%3Ccircle cx='22' cy='9' r='2.7'/%3E%3Ccircle cx='27' cy='10' r='2.4'/%3E%3Ccircle cx='24' cy='13' r='2'/%3E%3C/g%3E%3Cg fill='%23ffe586'%3E%3Ccircle cx='7' cy='9' r='2'/%3E%3Ccircle cx='49' cy='4' r='2'/%3E%3C/g%3E%3C/svg%3E");
+  --pine-turn:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' preserveAspectRatio='none' viewBox='0 0 16 64'%3E%3Cg transform='translate(16 0) rotate(90)'%3E%3Cpath d='M-2 6 Q14 16 32 6 T66 6' fill='none' stroke='%23083731' stroke-width='7'/%3E%3Cpath d='M0 6L8 12 5 4 14 12 13 7 20 11 28 4 26 9 37 1 36 6 46 0 45 5 56 0 54 5 65 4' fill='none' stroke='%23248464' stroke-width='4'/%3E%3Cpath d='M0 4L7 10 2 11M10 5L14 11 10 15M18 6L21 11 17 15M23 11L31 4M31 11L36 5 41 8M41 1L47 5 52 0M51 7L60 3M59 9L64 6' stroke='%2392d6a9' stroke-width='1.4' fill='none'/%3E%3Cpath fill='%2358ad5e' d='M23 9Q18 6 17 1Q24 1 23 9Q27 2 32 2Q32 8 23 9'/%3E%3Cg fill='%23ff424a' stroke='%239e2435'%3E%3Ccircle cx='22' cy='9' r='2.7'/%3E%3Ccircle cx='27' cy='10' r='2.4'/%3E%3Ccircle cx='24' cy='13' r='2'/%3E%3C/g%3E%3Cg fill='%23ffe586'%3E%3Ccircle cx='7' cy='9' r='2'/%3E%3Ccircle cx='49' cy='4' r='2'/%3E%3C/g%3E%3C/g%3E%3C/svg%3E");
+}
+/* A border image can extend past the rim without relaxing the shared cover
+   clip. Transparent end slices clear the rounded corners and selection ring. */
+:root[data-theme="winter"] .gs-grid .gs-evergreen:not(:hover,:focus-within,.gs-random-selected) {
+  border-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='100' height='10'%3E%3Cpath d='M19 7L26 3 33 7 42 2 50 6 61 4 69 8 80 5' fill='none' stroke='%230e513f' stroke-width='3'/%3E%3Cpath d='M20 2L28 5 26 0M37 2L42 4 49 1M57 0L64 6 69 3M72 2L76 6 81 3' fill='none' stroke='%2354a882' stroke-width='1.6'/%3E%3C/svg%3E") 9 18 0 / 9px 18px 0 / 4px 0 0 round;
+  outline:1px solid var(--border-subtle);outline-offset:-1px;
+}
+:root[data-theme="winter"] .gs-grid .gs-evergreen::before {
+  background:var(--pine) right top / 64px 16px repeat-x,
+    var(--pine-turn) right top / 16px 64px no-repeat,
+    var(--pine-turn) left top / 11px 44px no-repeat;
+  mask-image:linear-gradient(90deg,#000,transparent 30%,#000 62%);
+}
+:root[data-theme="winter"] .gs-grid .gs-gingerbread::before {
+  background:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 48 15'%3E%3Cpath fill='%23b75a27' d='M0 0H48V5Q36 22 24 5Q12 22 0 5'/%3E%3Cpath d='M0 4Q12 20 24 4Q36 20 48 4' fill='none' stroke='%23fff9e9' stroke-width='3'/%3E%3Ccircle cx='12' cy='5' r='3' fill='%23ff5058'/%3E%3Ccircle cx='36' cy='5' r='3' fill='%2359e6a6'/%3E%3Ccircle cx='24' cy='2' r='2' fill='%23ffe783'/%3E%3C/svg%3E") left top / 48px 15px repeat-x,
+    radial-gradient(circle,#fff8e6 1.6px,transparent 2px) right / 6px 12px repeat-y,
+    radial-gradient(circle,#fff8e6 1.6px,transparent 2px) left / 6px 12px repeat-y;
+  box-shadow:inset 0 0 0 2px #ac5026,inset 0 0 0 5px #e185433d;
+}
+:root[data-theme="winter"] .gs-grid .gs-present::before {
+  --satin:#9e1838,#f24a53 24%,#ffdc86 30%,#d41f42 40% 70%,#8e1234;
+  --bow:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 56 42'%3E%3Cg fill='%23cf163c' stroke='%23ffd284' stroke-width='1.6'%3E%3Cpath d='M28 16L7 36 15 35 19 41 28 19 40 40 42 33 51 34Z'/%3E%3Cpath d='M28 16C-5 -22 -9 38 28 16C62 38 61 -22 28 16Z'/%3E%3Crect x='23' y='10' width='10' height='12' rx='4'/%3E%3C/g%3E%3C/svg%3E");
+  background:var(--bow) right 12px top 3px / 56px 42px no-repeat,
+    linear-gradient(90deg,var(--satin)) right 34px top / 12px 100% no-repeat,
+    linear-gradient(var(--satin)) left top 13px / 100% 12px no-repeat;
+}
+/* Compact rows and visible titles keep the decoration in the padding. */
+:root[data-theme="winter"] .gs-grid.list-view .gs-evergreen::before {
+  background:var(--pine) left top / 48px 9px repeat-x,var(--pine) right bottom / 54px 8px repeat-x,
+    var(--pine-turn) right / 9px 48px repeat-y,var(--pine-turn) left / 9px 52px repeat-y;
+  mask-image:none;
+}
+:root[data-theme="winter"] .gs-grid.list-view .gs-gingerbread::before {
+  background-size:34px 9px,6px 12px,6px 12px;
+}
+:root[data-theme="winter"] :is(.gs-show-game-titles .gs-grid,.gs-grid.list-view) .gs-present::before,
+:root[data-theme="winter"] .gs-grid .gs-present:is(:hover,:focus-within,.gs-random-selected)::before {
+  background-position:right 0 top 0,right 3px top,left top 2px;
+  background-size:22px 16px,6px 100%,100% 6px;
 }
 /* The existing clipped ambience sits below the title and action trays. Keep its center clear. */
 :root:is([data-theme="winter"],[data-theme="spring"],[data-theme="summer"]) .gs-card-ambience {

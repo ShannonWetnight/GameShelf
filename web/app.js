@@ -776,7 +776,7 @@ function createGameCard(game, options = {}) {
     if (!card.contains(event.relatedTarget)) card.classList.remove('gs-hover-suppressed');
   });
   card.dataset.id = game.id;
-  if (window.GameShelfSeasons?.hasGarland(game.id)) card.classList.add('gs-evergreen');
+  window.GameShelfSeasons?.decorateCard(card, game.id);
   card.dataset.library = game.libraryID || '';
   card.dataset.name = game.name.toLowerCase();
   card.dataset.size = game.sizeBytes;
@@ -1644,8 +1644,30 @@ function applySearchFilter() {
   document.getElementById('clear-search').classList.toggle('hidden', currentSearch.length === 0);
 }
 
-function clearSuggestion() {
+let rollPool = 'all';
+const rollHistory = new Set();
+const rolledGames = { all: new Set(), favorites: new Set(), recent: new Set() };
+
+function rollPools() {
+  const all = gamesCache.filter(game => window.GameShelfLibraryView?.allows(game) !== false);
+  const cutoff = Date.now() - recentDays * 86400000;
+  return {
+    all,
+    favorites: all.filter(game => game.favorite),
+    recent: all.filter(game => Date.parse(game.addedAt) >= cutoff)
+  };
+}
+
+function clearSuggestion(keepSession = false) {
   if (!suggestedGameId && !isShuffling) return;
+  document.getElementById('roll-panel').hidePopover?.();
+  if (!keepSession) {
+    rollPool = 'all';
+    rollHistory.clear();
+    for (const seen of Object.values(rolledGames)) seen.clear();
+    document.getElementById('roll-unique').checked = false;
+    document.getElementById('roll-history').replaceChildren();
+  }
   shuffleTimers.forEach(clearTimeout);
   shuffleTimers = [];
   shuffleDeck?.remove();
@@ -1671,15 +1693,26 @@ function clearSuggestion() {
   applySearchFilter();
 }
 
-function suggestRandomGame(event) {
+function suggestRandomGame(event, previousId) {
   for (const card of cardMap.values()) card.classList.remove('gs-tile-fill');
   if (isLoading || isShuffling || gamesCache.length === 0) return;
-  const libraryGames=gamesCache.filter(game=>window.GameShelfLibraryView?.allows(game)!==false);
-  if(!libraryGames.length)return;
-  const choices = libraryGames.length > 1
-    ? libraryGames.filter(game => game.id !== suggestedGameId)
-    : libraryGames;
-  const game = choices[Math.floor(Math.random() * choices.length)];
+  const pools = rollPools();
+  if (!pools[rollPool].length) rollPool = 'all';
+  const libraryGames = pools[rollPool];
+  if (!libraryGames.length) return;
+  let choices = libraryGames;
+  if (!previousId && document.getElementById('roll-unique').checked) {
+    const seen = rolledGames[rollPool];
+    choices = libraryGames.filter(game => !seen.has(game.id));
+    if (!choices.length) {
+      seen.clear();
+      choices = libraryGames;
+    }
+  }
+  if (choices.length > 1) choices = choices.filter(game => game.id !== suggestedGameId);
+  const game = previousId ? pools.all.find(item => item.id === previousId)
+    : choices[Math.floor(Math.random() * choices.length)];
+  if (!game) return;
   const card = cardMap.get(game.id);
   if (!card) return;
 
@@ -1687,7 +1720,7 @@ function suggestRandomGame(event) {
   const reroll = document.getElementById('reroll-game');
   const keyboardRoll = !event?.detail && (document.activeElement === diceButton || document.activeElement === reroll);
 
-  clearSuggestion();
+  clearSuggestion(true);
   if (currentSearch) clearSearch();
   document.getElementById('games-container').classList.add('gs-spotlight');
   document.getElementById('library-stage').classList.add('gs-spotlight-stage');
@@ -1702,6 +1735,11 @@ function suggestRandomGame(event) {
     shuffleGameId = null;
     isShuffling = false;
     suggestedGameId = game.id;
+    rollHistory.delete(game.id);
+    rollHistory.add(game.id);
+    for (const [key, pool] of Object.entries(pools)) {
+      if (pool.includes(game)) rolledGames[key].add(game.id);
+    }
     card.classList.add('gs-random-selected');
     // The deck's final movement now supplies the settle; the real card keeps its geometry.
     card.classList.remove('gs-shuffle-confirm','gs-tile-fill');
@@ -1716,13 +1754,13 @@ function suggestRandomGame(event) {
     returnActions.classList.remove('hidden');
     void returnActions.offsetWidth;
     returnActions.classList.add('gs-return-visible');
-    if (keyboardRoll && [document.body, diceButton, reroll].includes(document.activeElement)) reroll.focus();
+    if (previousId || keyboardRoll && [document.body, diceButton, reroll].includes(document.activeElement)) reroll.focus();
     document.getElementById('suggestion-status').textContent =
-      `Showing only ${game.name}. Roll again to choose another game or close to return to the library.`;
+      `Showing only ${game.name}. Roll again to choose another game or select the flag to return to the library.`;
   }
 
   const alternatives = libraryGames.filter(candidate => candidate.id !== game.id);
-  if (disableEffects || globalThis.matchMedia?.('(prefers-reduced-motion: reduce)').matches || alternatives.length === 0) {
+  if (previousId || disableEffects || globalThis.matchMedia?.('(prefers-reduced-motion: reduce)').matches || alternatives.length === 0) {
     showFinalGame();
     return;
   }
@@ -2060,7 +2098,54 @@ document.addEventListener('DOMContentLoaded', () => {
   document.getElementById('game-details-cart').addEventListener('click', event => { if (detailsGameId) { animateControl(event.currentTarget); toggleCart(detailsGameId); } });
   document.getElementById('spotlight-cart').addEventListener('click', event => { if (suggestedGameId) { animateControl(event.currentTarget); toggleCart(suggestedGameId); } });
   randomButton.addEventListener('animationend', () => randomButton.classList.remove('is-rolling'));
-  document.getElementById('show-all-games').addEventListener('click', () => {
+  const pawn = document.getElementById('roll-options');
+  const panel = document.getElementById('roll-panel');
+  function positionRollPanel() {
+    const anchor = pawn.getBoundingClientRect();
+    const left = Math.min(anchor.left / uiScale, innerWidth / uiScale - panel.offsetWidth - 8);
+    const top = Math.min(anchor.top / uiScale - panel.offsetHeight - 6, innerHeight / uiScale - panel.offsetHeight - 8);
+    panel.style.left = Math.max(8, left) + 'px';
+    panel.style.top = Math.max(8, top) + 'px';
+  }
+  panel.addEventListener('beforetoggle', event => {
+    if (event.newState !== 'open') return;
+    const pools = rollPools();
+    if (!pools[rollPool].length) rollPool = 'all';
+    const labels = { all: 'All games', favorites: 'Favorites only', recent: 'Recently added' };
+    document.getElementById('roll-pools').replaceChildren(...Object.entries(labels).map(([key, text]) => {
+      const label = document.createElement('label');
+      const input = document.createElement('input');
+      input.type = 'radio';
+      input.name = 'roll-pool';
+      input.value = key;
+      input.checked = key === rollPool;
+      input.disabled = !pools[key].length;
+      input.autofocus = input.checked;
+      input.addEventListener('change', () => { rollPool = key; });
+      label.append(input, text + ' (' + pools[key].length + ')');
+      return label;
+    }));
+    const visible = new Map(pools.all.map(game => [game.id, game]));
+    const recent = [...rollHistory].reverse().filter(id => visible.has(id));
+    document.getElementById('roll-history').replaceChildren(...recent.map(id => {
+      const item = document.createElement('button');
+      item.type = 'button';
+      item.textContent = visible.get(id).name;
+      item.addEventListener('click', () => suggestRandomGame(null, id));
+      return item;
+    }));
+    requestAnimationFrame(positionRollPanel);
+  });
+  panel.addEventListener('toggle', event => {
+    if (event.newState === 'open') {
+      window.addEventListener('resize', positionRollPanel);
+      window.addEventListener('scroll', positionRollPanel);
+    } else {
+      window.removeEventListener('resize', positionRollPanel);
+      window.removeEventListener('scroll', positionRollPanel);
+    }
+  });
+  document.getElementById('return-library').addEventListener('click', () => {
     clearSuggestion();
     randomButton.focus();
   });
@@ -2707,16 +2792,23 @@ document.addEventListener('DOMContentLoaded', () => {
   closeOnBackdropClick(document.getElementById('game-files-dialog'));
   document.getElementById('game-files-dialog').addEventListener('close', () => { fileListController?.abort(); fileListController = null; });
   const resetDialog = document.getElementById('reset-metadata-dialog');
+  const resetNext = document.getElementById('reset-metadata-next');
+  function syncResetSelection() {
+    resetNext.disabled = !document.querySelectorAll('#reset-metadata-options input:checked').length;
+    if (resetNext.disabled) resetNext.dataset.tooltip = 'Select at least one item.';
+    else delete resetNext.dataset.tooltip;
+  }
+  document.getElementById('reset-metadata-options').addEventListener('change', syncResetSelection);
   const resetConfirm = document.getElementById('reset-confirm-dialog');
   let resetSelection = null;
   document.getElementById('reset-game-metadata').addEventListener('click', () => {
     document.querySelectorAll('#reset-metadata-options input').forEach(input => { input.checked = false; });
-    document.getElementById('reset-metadata-status').textContent = '';
+    syncResetSelection();
     openModal(resetDialog);
   });
-  document.getElementById('reset-metadata-next').addEventListener('click', () => {
+  resetNext.addEventListener('click', () => {
     const inputs = [...document.querySelectorAll('#reset-metadata-options input:checked')];
-    if (!inputs.length) { document.getElementById('reset-metadata-status').textContent = 'Select at least one item.'; return; }
+    if (!inputs.length) return;
     resetSelection = Object.fromEntries(inputs.map(input => [input.value, true]));
     const game = gamesCache.find(item => item.id === detailsGameId);
     document.getElementById('reset-confirm-question').textContent = `The following items for “${game?.name || 'this game'}” will be reset: ${inputs.map(input => input.parentElement?.textContent?.trim() || input.value).join(', ')}. Are you sure?`;
@@ -2954,6 +3046,12 @@ document.addEventListener('DOMContentLoaded', () => {
 
     /* "Escape" closes sort menu first, or clears search / random spotlight */
     if (e.key === 'Escape') {
+      if (panel.matches?.(':popover-open')) {
+        e.preventDefault();
+        panel.hidePopover();
+        pawn.focus();
+        return;
+      }
       const sortWasOpen = Boolean(sortMenu && !sortMenu.classList.contains('hidden'));
       if (sortWasOpen) {
         closeSortMenu();

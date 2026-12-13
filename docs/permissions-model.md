@@ -16,17 +16,11 @@ GameShelf uses **roles** as the single reusable permission preset mechanism. Mem
 - **Guardian immutability:** The `administrator` role keeps fixed full-access permissions (`admin` and `libraryManager` in Basic settings) and fixed Guardian gold branding; only its display name may be customized.
 - **Export, Restore, and Wipe invariants:** While Family Profiles are enabled, `export`, `restore`, and `wipe` are locked to GameShelf Guardians by default: `wipe` always enforces `mode: "guardian"` across every role and profile (preserving `hidden` and `level`), and `export` / `restore` enforce `mode: "guardian"` (unless explicitly set to `"disable"` on a role) so non-Guardian roles cannot weaken them. Only when Family Profiles are disabled do `export`, `restore`, and `wipe` become unrestricted by Guardian status on the shared shelf.
 
-### Direct role assignment and combination
+### Direct role assignment
 
-- Every non-Guardian profile assigns at least one direct role in `profile.roles`.
-- **Single-role default:** `allowMultipleRoles` defaults to `false`, limiting non-Guardian profiles to one direct role unless explicitly enabled.
-- **Multiple direct roles:** When `allowMultipleRoles` is `true`, a profile may assign multiple roles in order. Effective permissions (`mergedProfileRules`) fold `profile.roles` left-to-right for each action in `accessActions`:
-  - Empty `mode` defaults to `"allow"`.
-  - **Mode:** least restrictive mode wins (`allow` < `pin` < `guardian` < `disable`).
-  - **Visibility (`hidden`):** on a tied winning mode rank, `hidden` is `a.hidden && b.hidden` (visible if any winning-rank role shows the control).
-  - **Category (`level`):** on a tied winning mode rank, the **first-winning** role in `profile.roles` retains its `level`.
+- Each profile has exactly one role. New writes with several roles fail validation. Legacy files and backups keep the first role in saved order.
 - **Shared Family Controls:** Global Family Controls (`accessPolicy`) combine with profile rules via `combinedAccessPolicy` (most restrictive mode wins, `hidden` ORs, non-empty profile `level` overrides, and library/game-restricted profiles keep management actions at `guardian` unless `disable`).
-- **Guardian identity:** Guardian-linked profiles (`usesGuardianPIN: true`) always retain `roles: ["administrator"]`, `allowMultipleRoles: false`, linked Guardian PIN authentication, and unified Guardian lifecycle rules (including independent Guardian credentials, current-PIN verification, replacement-role selection, and last-Guardian removal confirmation).
+- **Guardian identity:** Guardian-linked profiles (`usesGuardianPIN: true`) always retain `roles: ["administrator"]`, linked Guardian PIN authentication, and unified Guardian lifecycle rules (including independent Guardian credentials, current-PIN verification, replacement-role selection, and last-Guardian removal confirmation).
 
 ### Direct library and game access
 
@@ -58,13 +52,13 @@ Before migration clears legacy fields, `validateLegacyProfileDB` validates every
 1. Every group in `db.groups` must have a matching valid ID, valid name, valid color, non-empty `roles` list referencing existing roles (after `elevated` → `adult` normalization), valid `libraryPolicy` (`""`, `"selected"`, or `"all"`), and valid `libraries` entries.
 2. `g-guardians` must not define custom `rules`, `libraryPolicy`, or `libraries`.
 3. Every entry in `group.rules` must reference a known action in `accessActions`, a valid `mode` (`allow`, `pin`, `guardian`, `disable`), and a valid `level` (`""`, `basic`, `advanced`).
-4. Every profile's `groups` entries must reference existing groups in `db.groups`, and when `selectionVersion != 0`, non-Guardian profiles with `!allowMultipleRoles` must satisfy `len(roles) + len(groups) <= 1`.
+4. Validate each group reference before expanding legacy selections, allowing the historical linked Guardian placeholder.
 5. Every existing role in `db.roles` must pass rule validation before migration evaluates role bundles.
 
 ### Exact migration steps (in order)
 
 1. **Legacy `elevated` normalization:** If `db.roles["elevated"]` exists, delete it; when `db.roles["adult"]` exists, normalize `"elevated"` → `"adult"` in **both** direct `profile.roles` and `group.roles`, preserving first-seen order and deduplicating.
-2. **Legacy `selectionVersion == 0`:** Set `profile.allowMultipleRoles = len(profile.roles) + len(profile.groups) > 1` and `selectionVersion = 1` before validating legacy multi-selection limits.
+2. Advance legacy selection version zero to version one. Ignore the retired selection flag.
 3. **Pre-migration validation:** Run `validateLegacyProfileDB(db)` on the unmigrated legacy structure.
 4. **Role normalization:** Ensure every role has a non-nil `rules` map, `wipe.mode == "guardian"`, fixed `administrator` rules/color, and starter templates.
 5. **Resolve library inheritance BEFORE clearing groups:** For each profile where `profile.inheritLibraries && !profile.usesGuardianPIN`:
@@ -75,24 +69,21 @@ Before migration clears legacy fields, `validateLegacyProfileDB` validates every
    - Guardian-linked profiles skip inheritance and keep their existing `allLibraries` / `libraries` / `allGames` / `games` fields as stored; migration never forces `allLibraries = true` or `allGames = true`.
    - Clear `profile.inheritLibraries = false`.
 6. **Materialize custom-rule groups into reusable roles:** Sort all group IDs in `db.groups` ascending for deterministic output. For every non-Guardian group with `len(group.rules) > 0` (**including unused custom-rule groups with zero members**):
-   - Compute the full effective rule bundle by folding `group.roles` via `mergedProfileRules` and overlaying every explicit `group.rules[action]`. Match the old read migration's inserted Wipe rule: enforce `wipe.mode = "guardian"` with the group's explicit Wipe `hidden` and `level`, or their zero values when Wipe was omitted (rather than inheriting the role's Wipe presentation).
+   - Compute the full effective rule bundle by folding `group.roles` via `legacyGroupRules` and overlaying every explicit `group.rules[action]`. Match the old read migration's inserted Wipe rule: enforce `wipe.mode = "guardian"` with the group's explicit Wipe `hidden` and `level`, or their zero values when Wipe was omitted (rather than inheriting the role's Wipe presentation).
    - Allocate a deterministic, collision-safe role ID starting from `"r-group-" + group.ID` (or SHA-256 fallback if length exceeds 128 bytes), appending `-2`, `-3`, … on any collision with `db.roles`.
    - Preserve `group.Name` (disambiguating deterministically with `" (Group)"` / `" (Group N)"` within the 60-rune limit only if another role already uses the same name case-insensitively), `group.Color`, and a safe non-Guardian `Template` derived from `group.roles[0]`.
    - Store the new role in `db.roles` and record `groupID -> migratedRoleID`.
 7. **Expand profile group memberships in original order:**
-   - For Guardian-linked profiles (`usesGuardianPIN == true`): keep `roles = ["administrator"]`, `allowMultipleRoles = false`, clear `groups = nil` and `inheritLibraries = false` (without altering existing `allLibraries`/`allGames`).
-   - For non-Guardian profiles: start with `profile.roles` in original order, then for each `groupID` in `profile.groups` in original order:
-     - If `groupID` materialized a custom role, append `migratedRoleID`.
-     - Otherwise append each role ID in `group.roles` in original order.
-   - Deduplicate `profile.roles` while keeping the **first occurrence** of each role ID (this preserves exact first-winning `level`, `mode`, and `hidden` semantics).
-   - Preserve `allowMultipleRoles = true` whenever it was already `true`; also set `allowMultipleRoles = true` if the expanded `profile.roles` contains more than one role.
+   - For Guardian-linked profiles (`usesGuardianPIN == true`): keep `roles = ["administrator"]`, clear `groups = nil` and `inheritLibraries = false` (without altering existing `allLibraries`/`allGames`).
+   - For non-Guardian profiles, keep the first saved direct role. If there is no direct role, use the first group's materialized custom role or its first listed role.
+   - Ignore the retired `allowMultipleRoles` flag.
    - Clear `profile.groups = nil`.
 8. **Clear legacy groups and stamp marker:** Set `db.groups = nil` and `db.groupDefaultsVersion = 2`. Normalize `builtin:ember-knight` portrait if `"administrator"` is not in `profile.roles`.
 9. **Post-migration validation:** Run `validateProfileDB(db)` to verify all post-migration invariants.
 
 ### Equivalence and idempotency guarantees
 
-- **Permission equivalence:** Because each custom-rule group becomes one materialized role holding the exact same pre-migration overlay bundle and each non-custom group expands its `roles` slice in exact original order (deduplicating to first occurrence), post-migration `mergedProfileRules` produces identical `(mode, hidden, level)` for every action in `accessActions`.
+- **Permissions after migration** follow the first assigned role. Review profiles that relied on additional grants. Materialized custom group roles retain their original rule overlays.
 - **Library equivalence:** Because `effectiveProfileLibraries` runs before groups are cleared, every profile allows the exact same set of known and future libraries and games before and after migration.
 - **Idempotency:** Reloading or re-importing a migrated database sees `db.groups == nil`, `profile.groups == nil`, `profile.inheritLibraries == false`, and `groupDefaultsVersion == 2`, making repeated loads/imports a no-op.
 
@@ -122,7 +113,7 @@ GameShelf unifies Guardian setup and profile management inside Profile Manager a
      2. **Theme** (live theme preview with a photo-and-name preview card using shared squircle photo tokens).
      3. **Role** (single primary role choice: Child, Adult, custom roles, or Guardian when a free or unlinked Guardian slot exists; disabled with clear guidance when both Guardian slots are already linked to profiles).
      4. **PIN & Create** (optional 4-digit PIN for ordinary roles; required 4-digit Guardian PIN + confirmation when creating a new Guardian slot; or PIN-preserving confirmation when completing an existing unlinked standalone Guardian slot).
-   - Advanced per-profile settings (multiple roles, library/game subsets, hidden profile, forced next-sign-in PIN change, next-sign-in tour) remain in Profile Manager's **Edit Profile** dialog (`#profile-editor-dialog`) for subsequent edits.
+   - Advanced per-profile settings (library/game subsets, hidden profile, forced next-sign-in PIN change, next-sign-in tour) remain in Profile Manager's **Edit Profile** dialog (`#profile-editor-dialog`) for subsequent edits.
    - Drafts persist across Back/Next navigation and failed server saves. Cancellation restores any previewed theme, clears PIN inputs, and writes nothing to disk. Duplicate submissions and late responses after dismissal are suppressed.
 2. **First Guardian bootstrap:**
    - Enabling Family Profiles (`#profiles-enabled`) when no Guardian credential exists launches the guided walkthrough in **Create First Guardian Profile** mode (role fixed to Guardian, Guardian PIN required on step 4).

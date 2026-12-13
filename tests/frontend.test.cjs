@@ -427,7 +427,7 @@ test('random suggestion highlights a game without downloading and avoids immedia
   ui.element('game-details-dialog').close();
   assert.equal(ui.element('search-input').value, '');
   assert.equal(ui.element('suggestion-status').textContent,
-    `Showing only ${games.find(game => game.id === firstId).name}. Roll again to choose another game or close to return to the library.`);
+    `Showing only ${games.find(game => game.id === firstId).name}. Roll again to choose another game or select the flag to return to the library.`);
 
   ui.click('random-game');
   assert.equal(ui.element('random-game').classList.contains('is-rolling'), true);
@@ -457,7 +457,7 @@ test('spotlight resets through Return to all games or Escape and restores list v
   assert.equal(ui.element('games-container').classList.contains('list-view'), false);
   assert.equal(ui.element('view-toggle').dataset.viewMode, 'list');
   assert.equal(ui.cards().filter(card => card.style.display !== 'none').length, 1);
-  ui.click('show-all-games');
+  ui.click('return-library');
   ui.tick(1091);
   ui.tick(1091);
   assert.equal(ui.element('games-container').classList.contains('list-view'), true);

@@ -20,9 +20,199 @@
     return path;
   }
 
+  const wrapping = ['#db3451', '#168b89', '#8353ad', '#e78832', '#3275bc'];
+  const bow = new Path2D('M0 0 C-11 -12 -12 3 0 0 C12 3 11 -12 0 0 M0 0 L-4 4 M0 0 L4 4');
+  function present(ctx, x, y, size, index, angle = 0) {
+    ctx.save();
+    ctx.translate(x, y);
+    ctx.rotate(angle);
+    ctx.scale(size / 20, size / 20);
+    const top = index % 2 ? -18 : -13;
+    ctx.fillStyle = wrapping[index % wrapping.length];
+    ctx.fillRect(-10, top, 20, -top);
+    ctx.fillStyle = '#340e4144';
+    ctx.fillRect(-10, top + 3, 20, 2);
+    ctx.fillStyle = ctx.strokeStyle = index % 3 ? '#ffda7a' : '#fff6da';
+    ctx.fillRect(-2, top, 4, -top);
+    ctx.fillRect(-11, top, 22, 2);
+    ctx.translate(0, top);
+    ctx.lineWidth = 1.6;
+    ctx.stroke(bow);
+    ctx.restore();
+  }
+
+  // A pair at each trace, then Rudolph alone at the front. Face left so
+  // Santa can lose parcels over the tree shortly after entering the sky.
+  const deer = new Path2D('M-12 -4 L-17 -6 -20 -4 -15 0 -10 1 Q-9 10 4 7 L13 4 16 0 10 1 Q6 -2 -5 0 L-10 -9Z');
+  const antlers = new Path2D('M-12 -6 Q-12 -15 -5 -17 M-10 -12 L-5 -12 -3 -15 M-9 -14 L-10 -18');
+  const sled = new Path2D('M-5 -5 Q2 1 20 -3 L40 -12 37 4 Q25 12 3 7Z');
+  function sleigh(ctx, x, y, scale, time) {
+    ctx.save();
+    ctx.translate(x, y);
+    ctx.scale(scale, scale);
+    ctx.lineCap = 'round';
+    ctx.strokeStyle = '#ffcf79';
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.moveTo(-12, 8);
+    ctx.quadraticCurveTo(-15, 19, 37, 13);
+    ctx.moveTo(7, 7); ctx.lineTo(5, 14);
+    ctx.moveTo(30, 6); ctx.lineTo(33, 13);
+    ctx.stroke();
+    function oval(x, y, rx, ry, color) {
+      ctx.fillStyle = color;
+      ctx.beginPath();
+      ctx.ellipse(x, y, rx, ry, 0, 0, circle);
+      ctx.fill();
+    }
+    oval(29, -11, 12, 11, '#b17945');
+    oval(11, -9, 10, 12, '#ed3443');
+    oval(9, -21, 8, 9, '#fff7df');
+    oval(6, -24, 6, 4, '#ffbc91');
+    oval(10, -30, 8, 6, '#f53b47');
+    oval(9, -27, 9, 2, '#fff');
+    oval(19, -30, 3, 3, '#fff');
+    ctx.fillStyle = '#c51e40';
+    ctx.fill(sled);
+    ctx.stroke(sled);
+    ctx.beginPath();
+    ctx.moveTo(4, -10);
+    ctx.quadraticCurveTo(-100, 13, -218, -6);
+    ctx.lineWidth = 1;
+    ctx.stroke();
+    for (let i = 0; i < 9; i++) {
+      ctx.save();
+      const lead = i === 8, stride = Math.sin(time * 8 + i);
+      ctx.translate(-31 - 46 * Math.floor(i / 2) - (i % 2) * 13, (lead ? -4 : i % 2 ? 10 : -12) + stride * 2);
+      ctx.fillStyle = ctx.strokeStyle = i % 2 || lead ? '#c67a42' : '#915436';
+      ctx.fill(deer);
+      ctx.lineWidth = 3;
+      ctx.beginPath();
+      ctx.moveTo(-6, 5); ctx.lineTo(-14 + stride * 5, 11);
+      ctx.moveTo(6, 5); ctx.lineTo(14 - stride * 4, 11);
+      ctx.stroke();
+      ctx.strokeStyle = '#ffe0a0';
+      ctx.lineWidth = 1.5;
+      ctx.stroke(antlers);
+      oval(-9, 0, 3, 1.6, '#ffd663');
+      if (lead) {
+        ctx.shadowColor = '#ff1313';
+        ctx.shadowBlur = 8;
+        oval(-19, -4, 4, 4, '#ff2336');
+        oval(-20, -5, 1.5, 1.5, '#ffdfbd');
+      }
+      ctx.restore();
+    }
+    ctx.restore();
+  }
+
+  function christmas(ctx, width, height, bulb, star, progress) {
+    const size = Math.min(height * .54, width * .68, 560);
+    const x = width - size * .39, base = height - size * .07;
+    const scale = Math.min(width / 900, 1.55);
+    const slots = [-.32, .17, -.15, .31, .01, -.24, .245, -.073].map((offset, i) => ({
+      x: x + offset * size, y: base + (i % 3 - 1) * size * .018,
+      size: size * (.074 + (i % 3) * .012)
+    }));
+    const route = t => ({
+      x: width + 240 * scale - t * (width + 284 * scale) / 14,
+      y: height * .31 + Math.sin(t * 1.4) * height * .038
+    });
+    // Keep the clock and occupied slots across viewport changes. Recalculate
+    // positions in the new coordinate system, including mid-flight parcels.
+    function launch(time, count) {
+      if (progress.flight) return false;
+      const overTree = (width + 240 * scale - x) * 14 / (width + 284 * scale);
+      progress.flight = {start: time, drops: Array.from({length: Math.min(count, 3 - progress.landed)}, (_, i) => {
+        const at = overTree + (i - 1) * .42;
+        return {at, index: 5 + progress.landed + i};
+      })};
+      progress.next = time + 35;
+      return true;
+    }
+    const tiers = Array.from({length: 7}, (_, i) => {
+      const edge = new Path2D(), snow = new Path2D();
+      edge.moveTo(0, -24);
+      edge.lineTo(-32, 1);
+      snow.moveTo(-32, 1);
+      for (let j = -32; j < 32; j += 8) {
+        const y = 4 - Math.abs(j + 4) / 10;
+        edge.quadraticCurveTo(j + 2, y + 5, j + 8, y);
+        snow.quadraticCurveTo(j + 3, y + 1, j + 8, y - 3);
+      }
+      snow.lineTo(0, -24);
+      return {edge, snow, spread: .25 + i * .13};
+    });
+    function draw(time, moving) {
+      if (!moving) progress.flight = null;
+      if (moving && time >= progress.next) {
+        progress.next = time + 20;
+        if (Math.random() < .14) launch(time, Math.random() < .55 ? 2 + Math.round(Math.random()) : 0);
+      }
+      ctx.save();
+      ctx.translate(x, base - size);
+      ctx.scale(size / 100, size / 100);
+      ctx.fillStyle = '#653f32';
+      ctx.fillRect(-3, 80, 6, 20);
+      for (let i = tiers.length - 1; i >= 0; i--) {
+        const {edge, snow, spread} = tiers[i];
+        ctx.save();
+        ctx.translate(0, 18 + i * 11);
+        ctx.scale(spread, .65 + .055 * i);
+        ctx.fillStyle = '#073539';
+        ctx.fill(edge);
+        ctx.fillStyle = '#bfe6f4';
+        ctx.fill(snow);
+        ctx.translate(0, -2);
+        ctx.fillStyle = i % 2 ? '#116055' : '#10494a';
+        ctx.fill(snow);
+        ctx.restore();
+        for (let j = -i - 1; j <= i + 1; j++) {
+          const u = j / (i + 1), bx = u * 24 * spread, by = 16 + i * 11 - u * u * 4;
+          bulb(ctx, bx, by, 5, 5 * (j + 8) + (i % 2 ? 3 : 0), time);
+          if ((j + i) % 2 === 0) {
+            ctx.fillStyle = ['#ff4961', '#78effb', '#ffbb43', '#e690e7'][(j + 2 * i + 4) % 4];
+            ctx.beginPath(); ctx.arc(bx, by + 3, 1.65, 0, circle); ctx.fill();
+            ctx.fillStyle = '#fff';
+            ctx.fillRect(bx - .85, by + 2, .7, .7);
+          }
+        }
+      }
+      bulb(ctx, 0, 2, 15, 0, time);
+      ctx.translate(0, 2);
+      ctx.fillStyle = '#ffec91';
+      ctx.fill(star);
+      ctx.restore();
+      const {flight, landed} = progress;
+      for (let i = 0; i < 5 + landed; i++) {
+        const p = slots[i];
+        present(ctx, p.x, p.y, p.size, i);
+      }
+      if (!flight) return;
+      const t = time - flight.start, pos = route(t);
+      sleigh(ctx, pos.x, pos.y, scale, t);
+      for (const {at, index} of flight.drops) {
+        if (index < 5 + landed || t < at) continue;
+        const from = route(at);
+        const slot = slots[index], f = Math.min(1, (t - at) / 2.4);
+        present(ctx, from.x + (slot.x - from.x) * f, from.y + (slot.y - from.y) * f * f,
+          slot.size, index, circle * f);
+        if (f === 1) progress.landed++;
+      }
+      if (t >= 14) progress.flight = null;
+    }
+    return {draw, launch, state(time) {
+      const {flight, landed} = progress;
+      return {tree: {x, base, size}, gifts: slots.slice(0, 5 + landed).map(p => ({...p})),
+        santa: flight && {...route(time - flight.start), width: 284 * scale, reindeer: 9, rudolph: true},
+        falling: flight?.drops.filter(d => d.index >= 5 + landed && time >= flight.start + d.at).length || 0};
+    }};
+  }
+
+
   // All distances in the tree drawing are relative to a 100-unit spruce. Reuse
   // the paths and lamp gradients across trees, frames and motion changes.
-  function winterScene(ctx, width, height, strand) {
+  function winterScene(ctx, width, height, strand, progress) {
     const depth = Math.min(225, height * .21, 80 + width * .145);
     const tallest = Math.min(width * .31, depth);
     const branch = new Path2D('M0 0 Q-8 16 -30 26 L-23 26 L-33 31 Q-21 33 -13 30 L-16 33 Q-5 32 0 29 Q9 34 19 32 L15 30 Q27 33 33 30 L23 26 L30 26 Q10 16 0 0Z');
@@ -156,9 +346,10 @@
 
     // Keep the valley open and frame it with small groups of decorated firs.
     const trees = width < 600
-      ? [[.07,.55], [.23,.33], [.71,.49], [.88,1]]
-      : [[.055,.95], [.145,.56], [.31,.4], [.57,.68], [.65,.38], [.81,.53], [.93,1]];
-    return (time, fullness) => {
+      ? [[.07,.55], [.23,.33]]
+      : [[.055,.95], [.145,.56], [.31,.4], [.57,.68], [.65,.38]];
+    const holiday = christmas(ctx, width, height, bulb, star, progress);
+    function paint(time, fullness, moving) {
       if (strand) divider(time);
       ctx.save();
       ctx.translate(0, height);
@@ -190,7 +381,9 @@
         ctx.restore();
       });
       ctx.restore();
-    };
+      holiday.draw(time, moving);
+    }
+    return {paint, launch: holiday.launch, state: holiday.state};
   }
 
   function start(theme, speed) {
@@ -202,6 +395,7 @@
     if (!ctx) return;
 
     const winter = theme === 'winter', summer = theme === 'summer';
+    const progress = winter && {flight: null, next: 20, landed: 0};
     const crystals = winter && [crystal(false), crystal(true)];
     const petal = theme === 'spring' && new Path2D('M0 1C-1 .38 -1 -1.45 0 -.73C1 -1.45 1 .38 0 1Z');
     const glow = summer && ctx.createRadialGradient(0, 0, 0, 0, 0, 1);
@@ -237,7 +431,7 @@
         lights.height = strandHeight * ratio;
         strand.scale(ratio, ratio);
       }
-      if (winter) landscape = winterScene(ctx, width, height, strand);
+      if (winter) landscape = winterScene(ctx, width, height, strand, progress);
       const count = Math.round(winter ? Math.min(260, Math.max(48, width * height / 6800))
                                      : Math.min(68, Math.max(16, width * height / 27000)));
       while (particles.length < count) {
@@ -249,7 +443,7 @@
 
     function paint(moving) {
       ctx.clearRect(0, 0, width, height);
-      if (winter) landscape(elapsed, moving ? Math.min(1, elapsed / 45) : 1);
+      if (winter) landscape.paint(elapsed, moving ? Math.min(1, elapsed / 45) : 1, moving);
       for (const p of particles) {
         const phase = p.phase + elapsed * (.45 + p.depth * .55);
         const drift = (summer ? 4 : 8 + p.depth * 12) * elapsed + Math.sin(phase) * 18;
@@ -327,17 +521,23 @@
     motion.addEventListener('change', refresh);
     window.addEventListener('resize', resize);
     resize();
-    return {stop, refresh, rate};
+    return {stop, refresh, rate,
+      trigger: () => winter && rate() > 0 && landscape.launch(elapsed, 3),
+      state: () => landscape?.state(elapsed)
+    };
   }
 
   window.GameShelfSeasons = {
     supports: theme => seasons.has(theme),
     // Stable pseudo-random selection survives sorting, filtering and rebuilding the grid.
-    hasGarland(id) {
+    decorateCard(card, id) {
       let hash = 0;
       for (const char of String(id)) hash = (hash * 31 + char.charCodeAt(0)) | 0;
-      return hash % 4 === 0;
+      const style = ['gs-evergreen', 'gs-gingerbread', 'gs-present', null][hash & 3];
+      if (style) card.classList.add(style, hash & 4 ? 'gs-winter-left' : 'gs-winter-right');
     },
+    triggerSantaFlyby() { return active?.trigger() ?? false; },
+    get winterState() { return active?.state() ?? null; },
     get moving() { return active?.rate() > 0; },
     refresh() { active?.refresh(); },
     setTheme(theme, speed) {

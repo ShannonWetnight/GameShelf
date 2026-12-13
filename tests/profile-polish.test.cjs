@@ -149,16 +149,16 @@ test('profile controls hide Remove PIN until a saved verifier exists and align i
  assert.equal(r.hidden,true);assert.equal(r.stillHidden,true);assert.ok(r.top<5&&r.bottom<3,JSON.stringify(r));assert.doesNotMatch(r.hint,/square/);
 });
 test('creating the first Guardian profile atomically links it, offers a second Guardian, leaves the manager open on No, and locks Guardian permissions in Edit Profile without another PIN',()=>{
- const r=fullUI(`await GameShelfProfiles.open();$('profiles-enabled').click();await waitForUI(()=>$('profile-wizard-dialog').open,'first Guardian walkthrough');result.wizard=$('profile-wizard-dialog').open&&!$('guardian-second-dialog').open;result.parent=$('profiles-dialog').open;$('wizard-nickname').value='Pat';$('wizard-next').click();result.guardianLocked=[...$('wizard-role-choices').querySelectorAll('input:not([value="administrator"])')].every(n=>n.disabled);$('wizard-next').click();result.requireHidden=$('wizard-require-pin-option').hidden;$('wizard-new-pin').value='7392';$('wizard-confirm-pin').value='7392';$('wizard-create').click();await waitForUI(()=>!$('profile-wizard-dialog').open&&$('guardian-second-dialog').open&&profileState.profiles.some(p=>p.nickname==='Pat'),'first Guardian created and second Guardian offered');result.offerAfter=$('guardian-second-dialog').open;result.noPrompt=!$('pin-dialog').open;result.notice=$('notification-text').textContent;result.saved=profileState.profiles.find(p=>p.nickname==='Pat');$('guardian-second-no').click();await waitForUI(()=>$('setup-profile-dialog').open,'regular profile offer');$('setup-profile-no').click();await waitForUI(()=>!$('setup-profile-dialog').open&&!$('profile-wizard-dialog').open,'dismissed profile offer');result.no=!$('guardian-second-dialog').open&&!$('profile-wizard-dialog').open&&$('profiles-dialog').open;result.noUnlock=!requests.some(x=>x.url==='/api/access/unlock');$('profiles-list').querySelector('[aria-label="Edit Pat"]').click();await waitForUI(()=>$('profile-editor-dialog').open,'Edit Pat dialog');result.linked=$('profile-guardian-pin').checked;result.readOnly=[...$('profile-role-choices').querySelectorAll('input')].every(n=>n.disabled);result.reason=$('profile-role-section').dataset.tooltip;result.editorRequireHidden=$('profile-require-pin-option').hidden;result.forceHidden=$('profile-force-pin').closest('label').hidden;result.manageVisible=!$('profile-guardian-manage').hidden;`,{configured:false,withProfiles:true,profilesEnabled:false,setup:true,motion:1.1,live:true});
- assert.equal(r.wizard,true);assert.equal(r.parent,true);assert.equal(r.guardianLocked,true);assert.equal(r.requireHidden,true);assert.equal(r.offerAfter,true);assert.equal(r.noPrompt,true);assert.match(r.notice,/Guardian profile created/);assert.equal(r.saved.usesGuardianPIN,true);assert.equal(r.no,true);assert.equal(r.noUnlock,true);assert.equal(r.linked,true);assert.equal(r.readOnly,true);assert.match(r.reason,/required to keep all administrative access/);assert.equal(r.editorRequireHidden,true);assert.equal(r.forceHidden,true);assert.equal(r.manageVisible,true);
+ const r=fullUI(`await GameShelfProfiles.open();$('profiles-enabled').click();await waitForUI(()=>$('profile-wizard-dialog').open,'first Guardian walkthrough');result.wizard=$('profile-wizard-dialog').open&&!$('guardian-second-dialog').open;result.parent=$('profiles-dialog').open;$('wizard-nickname').value='Pat';$('wizard-next').click();result.guardianLocked=[...$('wizard-role-choices').querySelectorAll('input:not([value="administrator"])')].every(n=>n.disabled);$('wizard-next').click();result.requireHidden=$('wizard-require-pin-option').hidden;$('wizard-new-pin').value='7392';$('wizard-confirm-pin').value='7392';$('wizard-create').click();await waitForUI(()=>!$('profile-wizard-dialog').open&&$('guardian-second-dialog').open&&profileState.profiles.some(p=>p.nickname==='Pat'),'first Guardian created and second Guardian offered');result.offerAfter=$('guardian-second-dialog').open;result.noPrompt=!$('pin-dialog').open;result.notice=$('notification-text').textContent;result.saved=profileState.profiles.find(p=>p.nickname==='Pat');$('guardian-second-no').click();await waitForUI(()=>$('setup-profile-dialog').open,'regular profile offer');$('setup-profile-no').click();await waitForUI(()=>!$('setup-profile-dialog').open&&!$('profile-wizard-dialog').open,'dismissed profile offer');result.no=!$('guardian-second-dialog').open&&!$('profile-wizard-dialog').open&&$('profiles-dialog').open;result.noUnlock=!requests.some(x=>x.url==='/api/access/unlock');$('profiles-list').querySelector('[aria-label="Edit Pat"]').click();await waitForUI(()=>$('profile-editor-dialog').open,'Edit Pat dialog');result.linked=$('profile-guardian-pin').checked;result.readOnly=[...$('profile-role-choices').querySelectorAll('input')].every(n=>n.disabled);result.reason=$('profile-guardian-slot-note').textContent;result.editorRequireHidden=$('profile-require-pin-option').hidden;result.forceHidden=$('profile-force-pin').closest('label').hidden;result.manageVisible=!$('profile-guardian-manage').hidden;`,{configured:false,withProfiles:true,profilesEnabled:false,setup:true,motion:1.1,live:true});
+ assert.equal(r.wizard,true);assert.equal(r.parent,true);assert.equal(r.guardianLocked,true);assert.equal(r.requireHidden,true);assert.equal(r.offerAfter,true);assert.equal(r.noPrompt,true);assert.match(r.notice,/Guardian profile created/);assert.equal(r.saved.usesGuardianPIN,true);assert.equal(r.no,true);assert.equal(r.noUnlock,true);assert.equal(r.linked,true);assert.equal(r.readOnly,true);assert.match(r.reason,/Keeps full administrative access/);assert.equal(r.editorRequireHidden,true);assert.equal(r.forceHidden,true);assert.equal(r.manageVisible,true);
 });
 test('an administrative profile without a PIN requires a save-time confirmation',()=>{
  const r=fullUI(`await GameShelfProfiles.open();$('profile-add').click();await waitForUI(()=>$('profile-wizard-dialog').open,'Add Profile walkthrough');$('wizard-nickname').value='Open Adult';$('wizard-next').click();$('wizard-role-choices').querySelector('[value="adult"]').click();$('wizard-next').click();$('wizard-require-pin').click();result.noInlineWaiver=!$('profile-admin-waiver');$('wizard-create').click();await waitForUI(()=>$('profile-admin-warning').open,'unprotected admin warning');result.warning=$('profile-admin-warning').open;result.notSaved=profileState.profiles.length===0;$('profile-admin-save').click();await waitForUI(()=>!$('profile-admin-warning').open&&!$('profile-wizard-dialog').open&&profileState.profiles.length===1,'unprotected admin save');result.saved=profileState.profiles[0];result.body=JSON.parse(requests.filter(x=>x.url==='/api/profiles'&&x.method==='POST').at(-1).body);`,{configured:false,withProfiles:true,live:true});
  assert.equal(r.noInlineWaiver,true);assert.equal(r.warning,true);assert.equal(r.notSaved,true);assert.deepEqual(r.saved.roles,['adult']);assert.equal(r.saved.pinRequired,false);assert.equal(r.saved.unprotectedAdmin,true);assert.equal(r.body.acknowledgeAdmin,true);
 });
-test('role editor keeps Wipe fixed to Guardian-only and profile editor supports optional multiple roles',()=>{
- const r=fullUI(`profileState.profiles=[{id:'m1',nickname:'Multi',roles:['child'],pinRequired:true,hasSavedPIN:true,allLibraries:true,allGames:true}];await GameShelfProfiles.open();$('profiles-list').querySelector('[aria-label="Edit Multi"]').click();await waitForUI(()=>$('profile-editor-dialog').open,'Edit Multi dialog');result.guardianAbsent=!$('profile-role-choices').querySelector('[value="administrator"]');result.helpIcons=$('profile-role-choices').querySelectorAll('.gs-help-mark').length;$('profile-multiple-roles').click();$('profile-role-choices').querySelector('[value="adult"]').click();result.multi=[...$('profile-role-choices').querySelectorAll('input:checked')].map(n=>n.value);$('profile-editor-save').click();await waitForUI(()=>!$('profile-editor-dialog').open&&profileState.profiles[0]?.allowMultipleRoles,'multi-role profile save');result.saved=profileState.profiles[0];$('role-add').click();await waitForUI(()=>$('role-editor-dialog').open,'Add Role dialog');const wipe=$('role-rules').querySelector('[data-action="wipe"] select');result.fixed=wipe.disabled&&wipe.value==='guardian';result.guardian=[...wipe.options].some(o=>o.value==='guardian'&&o.dataset.tooltip);`,{configured:false,withProfiles:true,live:true});
- assert.equal(r.guardianAbsent,true);assert.equal(r.helpIcons,0);assert.deepEqual(r.multi.sort(),['adult','child']);assert.equal(r.saved.allowMultipleRoles,true);assert.equal('groups' in r.saved,false);assert.equal('inheritLibraries' in r.saved,false);assert.equal(r.fixed,true);assert.equal(r.guardian,true);
+test('role editor keeps Wipe fixed to Guardian-only and profile editor requires one role',()=>{
+ const r=fullUI(`profileState.profiles=[{id:'m1',nickname:'Multi',roles:['child'],pinRequired:true,hasSavedPIN:true,allLibraries:true,allGames:true}];await GameShelfProfiles.open();$('profiles-list').querySelector('[aria-label="Edit Multi"]').click();await waitForUI(()=>$('profile-editor-dialog').open,'Edit Multi dialog');result.guardianAbsent=!$('profile-role-choices').querySelector('[value="administrator"]');result.helpIcons=$('profile-role-choices').querySelectorAll('.gs-help-mark').length;$('profile-role-choices').querySelector('[value="adult"]').click();result.multi=[...$('profile-role-choices').querySelectorAll('input:checked')].map(n=>n.value);$('profile-editor-save').click();await waitForUI(()=>!$('profile-editor-dialog').open,'single-role profile save');result.saved=profileState.profiles[0];$('role-add').click();await waitForUI(()=>$('role-editor-dialog').open,'Add Role dialog');const wipe=$('role-rules').querySelector('[data-action="wipe"] select');result.fixed=wipe.disabled&&wipe.value==='guardian';result.guardian=[...wipe.options].some(o=>o.value==='guardian'&&o.dataset.tooltip);`,{configured:false,withProfiles:true,live:true});
+ assert.equal(r.guardianAbsent,true);assert.equal(r.helpIcons,0);assert.deepEqual(r.multi,['adult']);assert.deepEqual(r.saved.roles,['adult']);assert.equal('allowMultipleRoles' in r.saved,false);assert.equal('groups' in r.saved,false);assert.equal('inheritLibraries' in r.saved,false);assert.equal(r.fixed,true);assert.equal(r.guardian,true);
 });
 test('completed setup stays hidden while skipped or unfinished setup highlights its row and cog',()=>{
  const r=fullUI(`serverSettings={...serverSettings,setupCompleted:true,setupStatus:'complete'};syncSetupResume();result.completed=$('resume-setup-option').hidden&&!document.body.classList.contains('gs-setup-unfinished');serverSettings={...serverSettings,setupCompleted:true,setupStatus:''};syncSetupResume();result.legacyCompleted=$('resume-setup-option').hidden;serverSettings={...serverSettings,setupCompleted:true,setupStatus:'skipped'};syncSetupResume();result.skipped=!$('resume-setup-option').hidden&&document.body.classList.contains('gs-setup-unfinished');serverSettings={...serverSettings,setupCompleted:false,setupStatus:'pending'};syncSetupResume();result.unfinished=!$('resume-setup-option').hidden&&document.body.classList.contains('gs-setup-unfinished');serverSettings={...serverSettings,setupCompleted:false,setupStatus:''};syncSetupResume();result.legacyUnfinished=!$('resume-setup-option').hidden&&document.body.classList.contains('gs-setup-unfinished');result.label=$('resume-setup-option').textContent;`,{configured:false});
@@ -214,7 +214,7 @@ test('expansion carets animate in both directions instead of snapping',()=>{
 });
 
 test('profile saves explain each missing dependency, keep single-role non-empty, focus invalid fields, and offer PIN creation only for unprotected administration',()=>{
- const r=fullUI(`profileState.profiles=[{id:'s1',nickname:'Sam',roles:['child'],pinRequired:true,hasSavedPIN:true,allLibraries:true,allGames:true}];await GameShelfProfiles.open();$('profiles-list').querySelector('[aria-label="Edit Sam"]').click();await waitForUI(()=>$('profile-editor-dialog').open,'Edit Sam dialog');$('profile-nickname').value='';$('profile-editor-save').click();result.name=$('notification-text').textContent;result.focusName=document.activeElement.id;$('profile-role-choices').querySelector('[value="child"]').click();result.singleRoleKept=$('profile-role-choices').querySelector('[value="child"]').checked;$('profile-multiple-roles').click();$('profile-role-choices').querySelector('[value="child"]').click();$('profile-editor-save').click();result.both=$('notification-text').textContent;result.focusBoth=document.activeElement.id;$('profile-nickname').value='Sam';$('profile-editor-save').click();result.roles=$('notification-text').textContent;result.focusRole=document.activeElement.closest('#profile-role-choices')!==null;$('profile-multiple-roles').click();$('profile-role-choices').querySelector('[value="adult"]').click();$('profile-require-pin').click();$('profile-editor-save').click();await waitForUI(()=>$('profile-admin-warning').open,'unprotected admin warning');result.warning=$('profile-admin-warning').open;result.posted=requests.some(x=>x.method==='POST'&&x.url==='/api/profiles');$('profile-admin-create-pin').click();await waitForUI(()=>!$('profile-admin-warning').open&&$('profile-require-pin').checked,'create PIN from warning');result.pin=$('profile-require-pin').checked&&!$('profile-admin-warning').open;$('profile-new-pin').value='2468';$('profile-confirm-pin').value='2468';$('profile-editor-save').click();await waitForUI(()=>!$('profile-editor-dialog').open,'saved Sam profile');result.saved=profileState.profiles[0];result.warningAfter=$('profile-admin-warning').open;`,{withProfiles:true,configured:false,live:true});
+ const r=fullUI(`profileState.profiles=[{id:'s1',nickname:'Sam',roles:['child'],pinRequired:true,hasSavedPIN:true,allLibraries:true,allGames:true}];await GameShelfProfiles.open();$('profiles-list').querySelector('[aria-label="Edit Sam"]').click();await waitForUI(()=>$('profile-editor-dialog').open,'Edit Sam dialog');$('profile-nickname').value='';$('profile-editor-save').click();result.name=$('notification-text').textContent;result.focusName=document.activeElement.id;$('profile-role-choices').querySelector('[value="child"]').click();result.singleRoleKept=$('profile-role-choices').querySelector('[value="child"]').checked;$('profile-role-choices').querySelector('[value="child"]').checked=false;$('profile-editor-save').click();result.both=$('notification-text').textContent;result.focusBoth=document.activeElement.id;$('profile-nickname').value='Sam';$('profile-editor-save').click();result.roles=$('notification-text').textContent;result.focusRole=document.activeElement.closest('#profile-role-choices')!==null;$('profile-role-choices').querySelector('[value="adult"]').click();$('profile-require-pin').click();$('profile-editor-save').click();await waitForUI(()=>$('profile-admin-warning').open,'unprotected admin warning');result.warning=$('profile-admin-warning').open;result.posted=requests.some(x=>x.method==='POST'&&x.url==='/api/profiles');$('profile-admin-create-pin').click();await waitForUI(()=>!$('profile-admin-warning').open&&$('profile-require-pin').checked,'create PIN from warning');result.pin=$('profile-require-pin').checked&&!$('profile-admin-warning').open;$('profile-new-pin').value='2468';$('profile-confirm-pin').value='2468';$('profile-editor-save').click();await waitForUI(()=>!$('profile-editor-dialog').open,'saved Sam profile');result.saved=profileState.profiles[0];result.warningAfter=$('profile-admin-warning').open;`,{withProfiles:true,configured:false,live:true});
  assert.equal(r.name,'Choose a nickname.');assert.equal(r.focusName,'profile-nickname');assert.equal(r.singleRoleKept,true);assert.match(r.both,/nickname and at least one role/);assert.equal(r.focusBoth,'profile-nickname');assert.equal(r.roles,'Choose at least one role.');assert.equal(r.focusRole,true);assert.equal(r.warning,true);assert.equal(r.posted,false);assert.equal(r.pin,true);assert.equal(r.saved.pinRequired,true);assert.equal(r.warningAfter,false);
 });
 
@@ -1039,7 +1039,7 @@ test('promote to standalone Guardian sends only allowlisted profileWriteInput fi
   const req=requests.filter(x=>x.url==='/api/profiles'&&x.method==='POST').at(-1);
   result.body=JSON.parse(req.body);
  `,{withProfiles:true,configured:false,live:true});
- const allowed=new Set(['id','nickname','avatar','guardianID','hidden','forcePINChange','usesGuardianPIN','tourPending','pinRequired','roles','allowMultipleRoles','unprotectedAdmin','hasSavedPIN','allLibraries','libraries','allGames','games','preferences','favorites','salt','hash']);
+ const allowed=new Set(['id','nickname','avatar','guardianID','hidden','forcePINChange','usesGuardianPIN','tourPending','pinRequired','roles','unprotectedAdmin','hasSavedPIN','allLibraries','libraries','allGames','games','preferences','favorites','salt','hash']);
  assert.equal(r.body.operation,'linkGuardian');
  const unknown=Object.keys(r.body.profile).filter(k=>!allowed.has(k));
  assert.deepEqual(unknown,[],JSON.stringify(r.body));
@@ -1166,7 +1166,7 @@ test('Add Role defaults safely to Child, hides template on edit, guards dirty te
  assert.equal(r.guardianNoteVisible,true);
 });
 
-test('role badges and Guardian shields stay >=4.5:1 across Light, Cartridge, and dark palettes with bright and dark custom colors while preserving photo scrims',()=>{
+test('custom badges remain unfilled and built-in roles and Guardian shields stay >=4.5:1 across Light, Cartridge, and dark palettes with bright and dark custom colors while preserving photo scrims',()=>{
  const r=fullUI(`
   accessState.guardians=[{id:'guardian-1',name:'Pat'},{id:'guardian-2',name:'Legacy Guardian'}];
   profileState.guardians=accessState.guardians;
@@ -1191,7 +1191,10 @@ test('role badges and Guardian shields stay >=4.5:1 across Light, Cartridge, and
    document.documentElement.dataset.theme=theme;
    for(const badge of $('roles-list').querySelectorAll('.gs-role-badge')){
     const ratio=contrast(parseRGBA(getComputedStyle(badge).color),bgOf(badge));
-    if(ratio<4.5)result.roleFailures.push({theme,role:badge.textContent,ratio:+ratio.toFixed(2)});
+    if(badge.hasAttribute('data-custom-color')){
+     const css=getComputedStyle(badge),color=profileState.roles[badge.dataset.roleId].color;
+     if(css.backgroundColor!=='rgba(0, 0, 0, 0)'||css.paddingInline!=='0px'||css.color!=='rgb('+color.slice(1).match(/../g).map(x=>parseInt(x,16)).join(', ')+')')result.roleFailures.push({theme,color});
+    }else if(ratio<4.5)result.roleFailures.push({theme,role:badge.textContent,ratio:+ratio.toFixed(2)});
    }
   }
   $('roles-manager-close').click();await pause(40);
@@ -1363,7 +1366,7 @@ test('completed profile and role saves cannot close newer drafts after a delayed
  }
 });
 
-test('profile UI polish regressions: unclipped role glow, centered steppers, intermediate silhouette, wizard edge alignment, backdrop guard, no static role text, transparent tile actions, 6-wide picker, and My Profile rename',()=>{
+test('profile UI polish regressions: unclipped role glow, centered steppers, header silhouette, wizard edge alignment, backdrop guard, no static role text, transparent tile actions, 6-wide picker, and My Profile rename',()=>{
  for(const [width,height] of [[390,844],[1280,900]]){
   const r=fullUI(`
    profileState.enabled=true;
@@ -1483,7 +1486,7 @@ test('profile UI polish regressions: unclipped role glow, centered steppers, int
 
   assert.equal(r.actionPointers,true);
   assert.equal(r.actionTransparent,true,JSON.stringify({width,r:r.actionTransparent}));
-  assert.ok(r.silhouette.headR<=16&&r.silhouette.bodyWidth===74&&r.silhouette.neckGap>=2,JSON.stringify({width,silhouette:r.silhouette}));
+  assert.ok(r.silhouette.headR===4&&r.silhouette.bodyWidth===16&&r.silhouette.neckGap===-1,JSON.stringify({width,silhouette:r.silhouette}));
   for(const s of r.steppers){assert.ok(s.opacity===1&&s.dx<=1.5&&s.dy<=1.5,JSON.stringify({width,s}));}
   assert.equal(r.backdropIgnored,true);
   assert.equal(r.step1Aligned,true,JSON.stringify({width,r}));
@@ -1508,4 +1511,38 @@ test('profile UI polish regressions: unclipped role glow, centered steppers, int
   assert.equal(r.selfSaveLabel,'Save My Profile');
   assert.ok(r.selfWidth<=422,JSON.stringify({width,selfWidth:r.selfWidth}));
  }
+});
+
+test('Edit Profile keeps section help on title text and uses one radio group',()=>{
+ const r=fullUI(`
+  profileState.profiles=[{id:'p',nickname:'Pat',roles:['child'],allLibraries:true,allGames:true}];
+  await GameShelfProfiles.open();
+  $('profiles-list').querySelector('[aria-label="Edit Pat"]').click();
+  await waitForUI(()=>$('profile-editor-dialog').open,'Edit Pat');
+  const section=$('profile-role-section'),choices=$('profile-role-choices');
+  result.single=!$('profile-multiple-option')&&[...choices.querySelectorAll('input')].every(n=>n.type==='radio'&&n.name==='profile-role');
+  result.cursors=[section,choices,choices.querySelector('label'),choices.querySelector('.gs-role-badge')].map(n=>getComputedStyle(n).cursor);
+  result.empty=section.hasAttribute('data-tooltip');
+  result.help=[];
+  for(const span of document.querySelectorAll('#profile-editor-dialog legend span')){
+   span.focus();await pause(30);
+   result.help.push([span.textContent,span.tabIndex,getComputedStyle(span).cursor,!!span.dataset.tooltip&&$(span.getAttribute('aria-describedby'))?.textContent===span.dataset.tooltip]);
+  }
+  const header=$('profile-switcher').querySelector('svg');
+  result.icons=[...document.querySelectorAll('.gs-profile-placeholder svg,.gs-profile-photo-empty svg,#avatar-empty svg')].every(svg=>svg.innerHTML===header.innerHTML&&getComputedStyle(svg).stroke==='none');
+ `,{withProfiles:true,configured:false,live:true});
+ assert.equal(r.single,true);assert.equal(r.empty,false);assert.equal(r.icons,true);
+ assert.deepEqual(r.cursors,['default','default','pointer','pointer']);
+ assert.deepEqual(r.help,['Profile Options','Roles','Library Access','Game Access'].map(t=>[t,0,'help',true]));
+});
+
+for(const width of [390,1280])test('Category dashes follow the permission column at '+width+'px',()=>{
+ const r=fullUI(`
+  await GameShelfProfiles.open();$('role-add').click();await waitForUI(()=>$('role-editor-dialog').open,'Edit Role');
+  const center=n=>{const b=n.getBoundingClientRect();return b.left+b.width/2;};
+  const title=document.querySelector('.gs-role-columns>:nth-child(3)'),select=document.querySelector('.gs-role-level');
+  const notes=[...document.querySelectorAll('.gs-role-category-note')];
+  result.aligned=notes.length>0&&notes.every(n=>innerWidth<600?!n.getClientRects().length:Math.abs(center(n)-center(title))<1&&Math.abs(center(n)-center(select))<1);
+ `,{width,withProfiles:true,configured:false,live:true});
+ assert.equal(r.aligned,true);
 });

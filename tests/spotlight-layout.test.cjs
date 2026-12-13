@@ -83,9 +83,9 @@ test('dice selection shows one centered card and reset restores the library', ()
       'selected.style.animation="none"; selected.style.transition="none";' +
       'spotlightActions.style.animation="none";' +
       'cardBox=selected.getBoundingClientRect();' +
-      'const returnBox=document.querySelector("#show-all-games").getBoundingClientRect();' +
+      'const returnBox=document.querySelector("#return-library").getBoundingClientRect();' +
       'const rerollBox=document.querySelector("#reroll-game").getBoundingClientRect();' +
-      'result.clearExit=returnBox.left>=cardBox.right && returnBox.top<=cardBox.top;' +
+      'result.clearExit=returnBox.left>=rerollBox.right && returnBox.top>=cardBox.bottom;' +
       'result.cardButtonGap=spotlightActions.getBoundingClientRect().top-cardBox.bottom;' +
       'result.buttonsCenterDifference=Math.abs((rerollBox.left+rerollBox.right)/2-(gridBox.left+gridBox.right)/2);' +
       'result.rerollIconSize=document.querySelector("#reroll-game svg").getBoundingClientRect().height;' +
@@ -94,7 +94,7 @@ test('dice selection shows one centered card and reset restores the library', ()
       'result.rerollAnimated=getComputedStyle(document.querySelector("#reroll-game svg")).animationName;' +
       'result.resetVisible = getComputedStyle(document.querySelector("#spotlight-actions")).display !== "none";' +
       'selected.style.animation=""; selected.style.transition=""; spotlightActions.style.animation="";' +
-      'document.querySelector("#show-all-games").click();' +
+      'document.querySelector("#return-library").click();' +
       'result.restoredCount = visible().length;' +
       'result.resetHidden = getComputedStyle(document.querySelector("#spotlight-actions")).display === "none";' +
       'document.querySelector("#build-info").click();' +
@@ -209,9 +209,9 @@ for (const width of [320, 390, 768, 1280, 1920]) {
       $('show-game-titles').click();
       result.titles.push(getComputedStyle(title).display);
       const dice = $('reroll-game');
-      const exit = $('show-all-games');
+      const exit = $('return-library');
       result.icons = [dice.getAttribute('aria-label'), getComputedStyle(dice).borderWidth, exit.getAttribute('aria-label')];
-      result.exitClear = exit.getBoundingClientRect().left >= cover.right;
+      result.exitClear = exit.getBoundingClientRect().top >= cover.bottom;
     `, { width, motion: 1.1 });
     assert.deepEqual(result, {
       centered: true, inBounds: true, left: true, right: true,

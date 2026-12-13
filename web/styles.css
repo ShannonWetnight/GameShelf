@@ -1525,10 +1525,43 @@ input[type="checkbox"]:disabled { cursor: not-allowed; }
 .gs-grid.gs-spotlight .gs-card:not(.gs-hover-suppressed):hover { transform: none; }
 .gs-spotlight-actions { gap: 8px; }
 .gs-spotlight-nav { display: flex; align-items: center; justify-content: center; gap: 8px; }
-.gs-spotlight-nav .gs-settings-close { position: absolute; top: 0; right: 0; }
-.gs-spotlight-nav button { width: 44px; height: 44px; }
+.gs-spotlight-nav > button { width: 44px; height: 44px; flex: none; }
+.gs-spotlight-nav .gs-trail-button svg {
+  width: 26px; height: 26px; fill: none; stroke: currentColor;
+  stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round;
+}
+.gs-trail-button:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
+.gs-trail-button:active svg, #roll-options:has(+ :popover-open) svg { color: var(--accent); filter: drop-shadow(0 0 4px var(--accent)); }
+@media (prefers-reduced-motion: no-preference) {
+  body:not(.gs-no-animations) .gs-trail-button:hover svg {
+    transition: transform .2s cubic-bezier(.25,1.55,.5,1);
+    transform: translateY(-2px) scale(1.1);
+  }
+}
+#roll-panel {
+  box-sizing: border-box; position: fixed; inset: auto; margin: 0;
+  width: min(18rem, calc(100vw / var(--ui-scale, 1) - 16px));
+  max-height: calc(100dvh / var(--ui-scale, 1) - 16px); overflow: auto;
+  background: var(--bg-elevated); color: var(--text); box-shadow: var(--shadow-soft);
+  padding: .75rem; border: 1px solid var(--border-subtle); border-radius: var(--radius-lg);
+  font-size: var(--type-control);
+}
+#roll-panel strong { display: block; padding: .4rem; color: var(--accent); }
+#roll-panel label, #roll-history button {
+  display: flex; align-items: center; gap: .5rem; padding: .4rem; cursor: pointer;
+  border-radius: var(--radius-sm); min-height: 34px; overflow-wrap: anywhere;
+}
+#roll-panel input { accent-color: var(--accent); flex: none; }
+#roll-panel label:has(:disabled) { color: var(--text-muted); cursor: default; }
+#roll-panel label:has(:enabled):hover, #roll-history button:hover { background: var(--accent-soft); }
+#roll-history { max-height: 10rem; overflow: auto; }
+#roll-history button { width: 100%; border: 0; background: transparent; color: inherit; font: inherit; text-align: left; }
+#roll-history button:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
+@media (max-width: 600px), (pointer: coarse) {
+  #roll-panel label, #roll-history button { min-height: 44px; }
+}
 .gs-board-trail {
-  width: min(22vw, 86px);
+  width: clamp(0px, calc(50vw / var(--ui-scale, 1) - 104px), 66px);
   fill: none;
   stroke: var(--accent);
   stroke-width: 1.7;
@@ -1693,7 +1726,16 @@ input[type="checkbox"]:disabled { cursor: not-allowed; }
 .gs-danger-action:disabled { opacity: .55; cursor: not-allowed; }
 #reset-metadata-dialog > .gs-export-actions { border-top: 0; padding-top: 0; }
 .gs-reset-dialog .gs-export-actions > button { height: 40px; min-height: 40px; }
+#reset-metadata-options { display: grid; grid-auto-rows: max-content; gap: .5rem; max-height: none; overflow: visible; flex: none; }
+#reset-metadata-options .gs-settings-option { box-sizing: border-box; min-width: 0; }
+#reset-metadata-next:disabled { filter: grayscale(1); opacity: .55; cursor: not-allowed; pointer-events: auto; }
 .gs-reset-dialog p { overflow-wrap: anywhere; }
+@media (max-height: 740px), (max-width: 390px) {
+  #reset-metadata-dialog { padding: 14px; }
+  #reset-metadata-dialog > :is(.gs-settings-header, p) { margin-block: 0 .5rem; }
+  #reset-metadata-dialog > .gs-export-actions { margin-block: .5rem 0; }
+  #reset-metadata-options .gs-settings-option { padding: .5rem; min-height: 44px; }
+}
 @media (prefers-reduced-motion: reduce) { .gs-home-enter, .gs-control-feedback svg { animation: none; } .gs-scroll-to-top { transition: none; } }
 
 /* A modal owns scrolling until the last open dialog closes. */

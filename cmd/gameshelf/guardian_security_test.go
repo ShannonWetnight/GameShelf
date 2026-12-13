@@ -57,7 +57,7 @@ func TestGuardianPINChangeRequiresSelectedCurrentPIN(t *testing.T) {
 
 func rPolicy() accessPolicy { return accessPolicy{Rules: map[string]accessRule{}} }
 
-func TestCustomRolePermissionsPersistEnforceAndCombine(t *testing.T) {
+func TestCustomRolePermissionsPersistAndEnforce(t *testing.T) {
 	setupFreshServer(t)
 	rules := defaultProfileDB().Roles["child"].Rules
 	rules["downloads"] = accessRule{Mode: "disable", Hidden: true}
@@ -97,15 +97,15 @@ func TestCustomRolePermissionsPersistEnforceAndCombine(t *testing.T) {
 	if err != nil || restored.Roles["r-club"].Rules["downloads"].Mode != "disable" {
 		t.Fatal("custom role rules lost in backup", err)
 	}
-	// A separately assigned direct role still combines using the union grant model.
+	// Extra roles must never broaden access.
 	profileMu.Lock()
 	defer profileMu.Unlock()
 	db, _ = readProfileDBLocked()
 	p = db.Profiles[p.ID]
 	p.Roles = []string{role.ID, "adult"}
-	p.AllowMultipleRoles = true
-	if mergedProfileRules(db, p)["downloads"].Mode != "allow" {
-		t.Fatal("separate role grant was lost")
+
+	if mergedProfileRules(db, p)["downloads"].Mode != "disable" {
+		t.Fatal("extra role granted downloads")
 	}
 }
 
@@ -1071,20 +1071,20 @@ func TestLinkGuardianStrictDecoderContract(t *testing.T) {
 	allowlisted := familyCall(t, handleProfiles, "POST", "/api/profiles", map[string]any{
 		"operation": "linkGuardian",
 		"profile": map[string]any{
-			"id":                 ordinary.ID,
-			"nickname":           "Alex Guardian",
-			"avatar":             "",
-			"usesGuardianPIN":    true,
-			"guardianID":         "guardian-1",
-			"hidden":             true,
-			"tourPending":        true,
-			"roles":              []string{"administrator"},
-			"allowMultipleRoles": false,
-			"allLibraries":       true,
-			"libraries":          []string{},
-			"allGames":           true,
-			"games":              []string{},
-			"preferences":        map[string]string{"theme": "cosmos"},
+			"id":              ordinary.ID,
+			"nickname":        "Alex Guardian",
+			"avatar":          "",
+			"usesGuardianPIN": true,
+			"guardianID":      "guardian-1",
+			"hidden":          true,
+			"tourPending":     true,
+			"roles":           []string{"administrator"},
+
+			"allLibraries": true,
+			"libraries":    []string{},
+			"allGames":     true,
+			"games":        []string{},
+			"preferences":  map[string]string{"theme": "cosmos"},
 		},
 		"clearAvatar":      false,
 		"acknowledgeAdmin": true,

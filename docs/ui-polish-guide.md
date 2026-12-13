@@ -380,12 +380,11 @@ sizing on desktop and `>= 44px` touch targets on narrow/coarse-pointer layouts).
 Desktop permission editors retain comparable columns. Narrow editors use explicit
 Access/Category field labels and Show controls, readable options, and simpler
 section boundaries. Keep every rule, assignment, and administrative warning.
-Test multiple direct roles together with individual library/game restrictions.
+Test single-role selection together with individual library/game restrictions.
 
 Roles are the single reusable permission preset mechanism (see
-[permissions-model.md](permissions-model.md)). Profiles assign one direct role by
-default and may optionally enable multiple direct roles, which combine granted
-permissions. Shared Family Controls and individual library/game limits remain
+[permissions-model.md](permissions-model.md)). Profiles assign exactly one direct role. Legacy profiles keep the first role in saved order.
+Role names use borderless text without a background fill. Shared Family Controls and individual library/game limits remain
 enforcing restrictions. Guardian role permissions stay fixed. Custom-color
 pickers use the shared square, borderless paint icon in the theme's normal/hover
 icon colors, not the chosen color.

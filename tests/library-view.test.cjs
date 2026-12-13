@@ -53,7 +53,7 @@ test('library rolls stay scoped, cancel cleanly and reveal a new pick with reduc
   $('reroll-game').click();
   const nav=$('reroll-game').getBoundingClientRect();
   if(!first||!suggestedGameId||first===suggestedGameId||suggestedGameId==='archive-game'||isShuffling||nav.right>innerWidth||nav.height<44||document.activeElement!==$('reroll-game'))result.failures.push(theme);
-  $('show-all-games').click();
+  $('return-library').click();
  }
  result.restored=visible();
  `,{width:390,live:true,motion:1});
@@ -100,4 +100,48 @@ test('profile library assignments and roles manager have visual records',()=>{
  assert.equal(roles.open,true);
  const profile=fullUI(setup+`$('profiles-list').querySelector('[aria-label="Edit Jamie"]').click();await pause(150);$('profile-all-libraries').closest('fieldset').scrollIntoView({block:'center'});await pause(50);result.selected=[...$('profile-library-choices').querySelectorAll('input:checked')].map(i=>i.value);`,{withProfiles:true,configured:false,live:true,screenshot:screenshot('profile-library-assignments')});
  assert.deepEqual(profile.selected,['library']);
+});
+
+test('pawn offers scoped pools, a no-repeat cycle and session history',()=>{
+ const r=fullUI(sample+`
+  choose('family');
+  const pawn=$('roll-options'),panel=$('roll-panel'),flag=$('return-library');
+  const escape=()=>document.activeElement.dispatchEvent(new KeyboardEvent('keydown',{key:'Escape',bubbles:true,cancelable:true}));
+  $('random-game').click();const first=suggestedGameId;
+  pawn.click();await pause(80);
+  result.controls=!$('show-all-games')&&flag.dataset.tooltip===flag.getAttribute('aria-label')&&[pawn,flag].every(n=>getComputedStyle(n).backgroundColor==='rgba(0, 0, 0, 0)'&&getComputedStyle(n).borderWidth==='0px');
+  result.pool=[...$('roll-pools').children].map(n=>[n.textContent,n.firstChild.disabled]);
+  result.focus=document.activeElement.value;
+  $('roll-unique').click();escape();
+  result.dismiss=!panel.matches(':popover-open')&&document.activeElement===pawn&&suggestedGameId===first;
+  $('reroll-game').click();result.fresh=suggestedGameId!==first;
+  pawn.click();await pause(40);
+  $('roll-history').lastChild.click();result.jump=suggestedGameId===first&&document.activeElement===$('reroll-game');
+  pawn.click();$('roll-pools').querySelector('[value="favorites"]').click();pawn.click();
+  $('reroll-game').click();result.favorite=suggestedGameId;
+  flag.click();result.returned=document.activeElement===$('random-game')&&visible().length===2;
+  $('random-game').click();pawn.click();result.clean=$('roll-history').childElementCount===1&&!$('roll-unique').checked;
+  escape();escape();result.escape=document.activeElement===$('random-game')&&!suggestedGameId;
+ `,{width:320,live:true});
+ assert.deepEqual(r.pool,[['All games (2)',false],['Favorites only (1)',false],['Recently added (0)',true]]);
+ assert.equal(r.focus,'all');assert.equal(r.favorite,'castle');
+ for(const key of ['controls','dismiss','fresh','jump','returned','clean','escape'])assert.equal(r[key],true,key);
+});
+
+test('no-repeat rolls exhaust a three-game pool and recent dates use the shelf range',()=>{
+ const r=fullUI(sample+`
+  gamesCache[0].addedAt=new Date().toISOString();
+  Math.random=()=>0;
+  $('random-game').click();
+  const ids=[suggestedGameId];
+  $('roll-options').click();$('roll-unique').click();$('roll-options').click();
+  for(let i=0;i<3;i++){$('reroll-game').click();ids.push(suggestedGameId);}
+  result.unique=new Set(ids.slice(0,3)).size;
+  result.restarted=ids[3]===ids[0];
+  $('roll-options').click();
+  const recent=$('roll-pools').querySelector('[value="recent"]');
+  result.count=recent.parentElement.textContent;recent.click();$('roll-options').click();
+  $('reroll-game').click();result.recent=suggestedGameId===gamesCache[0].id;
+ `,{live:true});
+ assert.deepEqual(r,{unique:3,restarted:true,count:'Recently added (1)',recent:true});
 });
