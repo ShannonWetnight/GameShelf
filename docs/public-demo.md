@@ -1,8 +1,10 @@
 # GameShelf Public Live Demo (`gameshelf.shannonwetnight.com`)
 
-GameShelf includes a zero-backend static demo generator that runs the real `web/` frontend inside an isolated per-visitor browser sandbox. Production `web/` assets and `web/embed.go` remain untouched; all demo tooling lives under `scripts/` and `docs/` (Edge-only, automatically excluded from `main` promotion).
+GameShelf includes a zero-backend static demo generator that runs the real `web/` frontend inside an isolated per-visitor browser sandbox. Production `web/` assets and `web/embed.go` remain untouched; the demo tooling and workflow live under `scripts/`, `docs/`, and `.github/workflows/` (Edge-only, automatically excluded from `main` promotion).
 
 ## What the Live Demo Includes
+
+The selected frontend determines which features visitors see. The list below describes Edge. Older versions of `main` load a single `app.js` and show the simpler shelf without the profile or editor screens.
 
 - **Real GameShelf UI:** All 19 themes (including Winter Frost, Spring Bloom, Summer Solstice, Neon Mirage, Retro Arcade, Rain, and Midnight), Grid/List views, Search, Sort, Recently Added, Favorites, Animated Dice Shuffle, Cover Image Editor, Playlist ZIP downloads, Library Health, Logs, Export/Restore, and Family Controls.
 - **18 Original Zero-Copyright Showcase Games** across two simulated libraries:
@@ -45,20 +47,76 @@ node --check scripts/demo/demo-runtime.js
 node scripts/demo/verify-demo.cjs
 ```
 
----
+To preview another checkout, run these commands from Edge. The builder reads the selected frontend without modifying it. Keep output outside the source checkout.
 
-## Deploying to `gameshelf.shannonwetnight.com`
+```sh
+python3 scripts/build-demo.py --web-dir ../GameShelf-main/web --output dist/preview
+node scripts/demo/verify-demo.cjs --demo-dir dist/preview
+python3 -m http.server 8088 --directory dist/preview
+```
+
+## Auto-Updating Deployment Pipeline
+
+After the one-time hook below is installed, a push to `main` runs `public-files` and then calls [Deploy live demo](../.github/workflows/demo-deploy.yml) on `edge`. The read-only build job checks out Edge tooling and the latest `main` separately, builds from `source/web`, verifies `dist/demo`, removes the build marker and saves a seven-day artifact. The publish job downloads that artifact by ID and force-pushes one parentless commit to **`gh-pages` only**. Its message identifies the frontend ref and exact commit. Treat that branch as disposable. It contains the static site, `CNAME` and `.nojekyll`. No generated files, demo scripts or deployment workflow are promoted to `main`.
+
+### One-time hook on main
+
+First land the workflow on `edge`. Add this job under `jobs` in `main`'s existing `.github/workflows/release.yml`. The [reusable workflow](https://docs.github.com/en/actions/reference/workflows-and-actions/reusing-workflow-configurations) needs the caller's write permission for publication. The build job reduces it to read-only access.
+
+```yaml
+  sync-demo:
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    needs: public-files
+    permissions:
+      contents: write
+      actions: read
+    uses: ShannonWetnight/GameShelf/.github/workflows/demo-deploy.yml@edge
+    with:
+      source_ref: main
+    secrets:
+      DEMO_PAGES_TOKEN: ${{ secrets.DEMO_PAGES_TOKEN }}
+```
+
+GitHub [requires a workflow on the default branch for dispatch](https://docs.github.com/en/actions/how-tos/manage-workflow-runs/manually-run-a-workflow). This repository defaults to `main`, whose public file rules exclude `demo-deploy.yml`. Calling the Edge workflow directly keeps the implementation on Edge and reports failures in the same run. The workflow checks [its own ref](https://docs.github.com/en/actions/reference/workflows-and-actions/contexts#job-context) as well as the caller event. Allow the publishing identity to force-push `gh-pages`. Wait for the first successful run to create the branch before connecting a host.
+
+### Manual previews and dry runs
+
+For a manual preview with the current default branch, optionally add a string input `preview_ref` (default `''`) under `workflow_dispatch.inputs` in the existing `main` launcher `.github/workflows/edge.yml`. Put `if: inputs.preview_ref == ''` on `start-edge` and add this sibling job. A blank input preserves normal Edge testing.
+
+```yaml
+  preview-demo:
+    if: inputs.preview_ref != ''
+    permissions:
+      contents: write
+      actions: read
+    uses: ShannonWetnight/GameShelf/.github/workflows/demo-deploy.yml@edge
+    with:
+      source_ref: ${{ inputs.preview_ref }}
+      dry_run: true
+```
+
+GitHub checks the reusable workflow's requested permissions before evaluating job conditions. The caller must grant both permissions requested by `publish`, even though `dry_run: true` skips that job.
+
+Run `gh workflow run edge.yml --ref main -f preview_ref=edge` from the repository. Choose `main`, `edge` or a stable tag such as `v2.2.0`. Download the artifact from Actions and serve the extracted files locally.
+
+If `demo-deploy.yml` is registered on the default branch, the direct dispatch equivalent is `gh workflow run demo-deploy.yml --ref edge -f source_ref=main -f dry_run=true`. Direct dispatch defaults to publishing when `dry_run` is omitted.
 
 ### Option A: Cloudflare Pages (Recommended)
 
 #### 1. Create the Pages project
-- **Direct Upload (quickest):**
-  1. Run `python3 scripts/build-demo.py`.
-  2. In the Cloudflare dashboard, go to **Workers & Pages → Create → Pages → Direct Upload**, name the project `gameshelf-demo`, and upload `dist/demo/` (or deploy via Wrangler: `npx wrangler pages deploy dist/demo --project-name gameshelf-demo`).
-- **Git Integration (auto-rebuild on push to `edge`):**
-  - **Production branch:** `edge`
-  - **Build command:** `python3 scripts/build-demo.py`
-  - **Build output directory:** `dist/demo`
+
+In **Workers & Pages → Create → Pages**, connect GitHub and select **ShannonWetnight/GameShelf**. Use these [build settings](https://developers.cloudflare.com/pages/configuration/build-configuration/) for the prebuilt site.
+
+| Setting | Value |
+| --- | --- |
+| Project name | `gameshelf-demo` |
+| Production branch | `gh-pages` |
+| Framework preset | None |
+| Build command | Leave empty |
+| Build output directory | `/` |
+| Custom domain | `gameshelf.shannonwetnight.com` |
+
+Enable automatic production deployments and disable preview deployments from other branches to avoid serving source checkouts. Cloudflare picks up each published commit through its Git integration. Leave `DEMO_PAGES_TOKEN` unset for Cloudflare.
 
 #### 2. Custom Domain & DNS Record
 1. In your Pages project, open **Custom domains → Set up a custom domain** and enter `gameshelf.shannonwetnight.com`.
@@ -74,20 +132,11 @@ node scripts/demo/verify-demo.cjs
 
 ### Option B: GitHub Pages
 
-#### 1. Publish `dist/demo/`
-`scripts/build-demo.py` automatically writes both `CNAME` (`gameshelf.shannonwetnight.com`) and `.nojekyll` into `dist/demo/`.
+#### 1. Publish from the branch
 
-You can deploy `dist/demo/` to a dedicated `gh-pages` branch or via GitHub Actions (`actions/upload-pages-artifact` with `path: dist/demo` followed by `actions/deploy-pages`):
+In **Settings → Pages → Build and deployment**, select **Deploy from a branch**, choose **`gh-pages`** and **`/ (root)`**, then save. Use only one host for the custom domain.
 
-```yaml
-# Example workflow step
-- name: Build static live demo
-  run: python3 scripts/build-demo.py
-- name: Upload Pages artifact
-  uses: actions/upload-pages-artifact@v3
-  with:
-    path: dist/demo
-```
+GitHub [does not start a branch Pages build for pushes made with `GITHUB_TOKEN`](https://docs.github.com/en/pages/getting-started-with-github-pages/configuring-a-publishing-source-for-your-github-pages-site). For automatic rebuilds, configure the Actions secret `DEMO_PAGES_TOKEN` with a fine-grained personal access token for this repository with **Contents: Read and write** from a maintainer with a verified email and permission to publish. Configure it before the next push to `main`. Only the publish step uses it.
 
 #### 2. Custom Domain & DNS Record
 1. In the repository, open **Settings → Pages**, enter `gameshelf.shannonwetnight.com` under **Custom domain**, and click **Save** before publishing the DNS record to prevent domain takeover. GitHub Actions Pages deployments ignore the generated `CNAME` file, so the [Pages custom-domain setting](https://docs.github.com/en/pages/configuring-a-custom-domain-for-your-github-pages-site/managing-a-custom-domain-for-your-github-pages-site) remains required.
@@ -98,14 +147,3 @@ You can deploy `dist/demo/` to a dedicated `gh-pages` branch or via GitHub Actio
    | `CNAME` | `gameshelf` | `<github-username>.github.io` (e.g., `shannonwetnight.github.io`) | Auto / 300 |
 
 3. Once DNS verification passes, check **Enforce HTTPS**.
-
----
-
-## Rebuilding After UI Updates
-
-Whenever `web/` changes on `edge`, rebuild and redeploy:
-
-```sh
-python3 scripts/build-demo.py
-node scripts/demo/verify-demo.cjs
-```

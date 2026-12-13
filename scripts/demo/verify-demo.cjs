@@ -8,7 +8,11 @@ const { execFileSync } = require("node:child_process");
 const { buildZip, createDemoBackend, parseZipEntries, DEFAULT_DEMO_PIN } = require('./demo-runtime.js');
 
 const REPO_ROOT = path.resolve(__dirname, '..', '..');
-const DIST_DIR = path.join(REPO_ROOT, 'dist', 'demo');
+const { values } = require('node:util').parseArgs({
+  options: { 'demo-dir': { type: 'string', default: path.join(REPO_ROOT, 'dist', 'demo') } }
+});
+const DIST_DIR = path.resolve(values['demo-dir']);
+const PYTHON = process.platform === 'win32' ? 'python' : 'python3';
 
 function makeMemoryStorage() {
   const map = new Map();
@@ -28,65 +32,72 @@ function assertZipHeader(bytes, label) {
   assert.equal(bytes[3], 0x04, `${label}: missing \\x04`);
 }
 
-async function verifyDistOutput() {
-  assert.ok(fs.existsSync(DIST_DIR), `dist/demo directory missing: ${DIST_DIR}`);
+function verifyDistOutput(dir) {
+  assert.ok(fs.existsSync(dir), `Demo directory missing: ${dir}`);
 
+  const indexHtml = fs.readFileSync(path.join(dir, 'index.html'), 'utf8');
+  const legacy = (indexHtml.match(/<script\b/g) || []).length === 2 &&
+    indexHtml.includes('<script src="./app.js"></script>') && !indexHtml.includes('http.js');
   const requiredFiles = [
     '.gameshelf-demo-build',
     'index.html',
     'demo-runtime.js',
     'CNAME',
     '.nojekyll',
-    'http.js',
     'app.js',
+    'styles.css',
+    'gameshelf_icon.png',
+    'placeholder.png'
+  ];
+  if (!legacy) requiredFiles.push(
+    'http.js',
     'profiles.js',
     'access.js',
     'health.js',
     'library-view.js',
     'setup.js',
+    'setup-covers.png',
+    'setup-cover-tidebreaker.png',
+    'profile-avatars/star-pilot.webp',
     'seasons.js',
-    'styles.css',
-    'themes.css',
-    'gameshelf_icon.png',
-    'placeholder.png'
-  ];
+    'themes.css'
+  );
   for (const rel of requiredFiles) {
-    assert.ok(fs.existsSync(path.join(DIST_DIR, rel)), `Missing built file: dist/demo/${rel}`);
+    assert.ok(fs.existsSync(path.join(dir, rel)), `Missing built file: ${dir}/${rel}`);
   }
 
-  // Ensure no Go sources leaked into dist/demo
-  for (const name of fs.readdirSync(DIST_DIR)) {
-    assert.ok(!name.endsWith('.go'), `Unexpected Go source in dist/demo: ${name}`);
+  for (const name of fs.readdirSync(dir, { recursive: true })) {
+    assert.ok(!name.endsWith('.go'), `Unexpected Go source in ${dir}: ${name}`);
   }
 
-  const indexHtml = fs.readFileSync(path.join(DIST_DIR, 'index.html'), 'utf8');
   assert.doesNotMatch(indexHtml, /\b(?:src|href)=["']\//i);
-  assert.doesNotMatch(fs.readFileSync(path.join(DIST_DIR, 'styles.css'), 'utf8'), /url\(['"]?\//);
+  assert.doesNotMatch(fs.readFileSync(path.join(dir, 'styles.css'), 'utf8'), /url\(['"]?\//);
   const demoIdx = indexHtml.indexOf('src="./demo-runtime.js"');
-  const httpIdx = indexHtml.indexOf('<script src="./http.js"></script>');
-  assert.ok(demoIdx !== -1, 'dist/demo/index.html missing demo-runtime.js injection');
-  assert.ok(httpIdx !== -1, 'dist/demo/index.html missing /http.js');
-  assert.ok(demoIdx < httpIdx, 'demo-runtime.js must be injected BEFORE /http.js');
+  const firstScript = legacy ? 'app.js' : 'http.js';
+  const firstIdx = indexHtml.indexOf(`<script src="./${firstScript}"></script>`);
+  assert.ok(demoIdx !== -1 && demoIdx < firstIdx, `Inject demo-runtime.js before ${firstScript}`);
+  assert.deepEqual(fs.readFileSync(path.join(dir, 'demo-runtime.js')),
+    fs.readFileSync(path.join(__dirname, 'demo-runtime.js')));
 
-  const cname = fs.readFileSync(path.join(DIST_DIR, 'CNAME'), 'utf8').trim();
+  const cname = fs.readFileSync(path.join(dir, 'CNAME'), 'utf8').trim();
   assert.equal(cname, 'gameshelf.shannonwetnight.com');
 
-  const covers = fs.readdirSync(path.join(DIST_DIR, 'covers')).filter(f => f.endsWith('.svg'));
+  const covers = fs.readdirSync(path.join(dir, 'covers')).filter(f => f.endsWith('.svg'));
   assert.ok(covers.length >= 16, `Expected at least 16 SVG covers, got ${covers.length}`);
   for (const cover of covers) {
-    const svg = fs.readFileSync(path.join(DIST_DIR, 'covers', cover), 'utf8');
+    const svg = fs.readFileSync(path.join(dir, 'covers', cover), 'utf8');
     assert.ok(svg.includes('width="600"') && svg.includes('height="900"'), `Cover ${cover} missing explicit 600x900 dimensions`);
     assert.ok(!/https?:\/\//i.test(svg.replace('http://www.w3.org/2000/svg', '')), `Cover ${cover} must not contain external URLs`);
   }
 
-  const avatars = fs.readdirSync(path.join(DIST_DIR, 'profile-avatars')).filter(f => f.endsWith('.webp'));
-  assert.equal(avatars.length, 51, `Expected all 51 profile portraits, found ${avatars.length}`);
+  const avatars = legacy ? [] : fs.readdirSync(path.join(dir, 'profile-avatars')).filter(f => f.endsWith('.webp'));
+  assert.equal(avatars.length, legacy ? 0 : 51, `Expected all 51 profile portraits, found ${avatars.length}`);
 
-  console.log(`[PASS] dist/demo/ layout verified (${covers.length} SVG covers, ${avatars.length} profile portraits, CNAME=${cname})`);
+  console.log(`[PASS] ${dir}/ layout verified (${covers.length} SVG covers, ${avatars.length} profile portraits, CNAME=${cname})`);
 }
 
 function verifyOutputSafety() {
-  execFileSync(process.platform === 'win32' ? 'python' : 'python3', ['-c', `
+  execFileSync(PYTHON, ['-c', `
 import runpy, tempfile
 from pathlib import Path
 builder = runpy.run_path('scripts/build-demo.py')
@@ -123,6 +134,53 @@ with tempfile.TemporaryDirectory() as scratch:
   console.log('[PASS] Disposable output path and marker checks');
 }
 
+function verifyExternalBuild() {
+  const scratch = fs.mkdtempSync(path.join(require('node:os').tmpdir(), 'gameshelf-demo-'));
+  const sources = new Map();
+  try {
+    const web = path.join(scratch, 'source', 'web');
+    const out = path.join(scratch, 'dist', 'demo');
+    fs.cpSync(path.join(REPO_ROOT, 'web'), web, { recursive: true });
+    fs.writeFileSync(path.join(web, 'external.js'), '// external');
+    const args = [path.join(REPO_ROOT, 'scripts', 'build-demo.py'), '--web-dir', 'source/web', '--output'];
+    const build = target => execFileSync(PYTHON, [...args, target], { cwd: scratch, stdio: 'pipe' });
+    for (const rel of fs.readdirSync(web, { recursive: true })) {
+      const file = path.join(web, rel);
+      if (!fs.lstatSync(file).isFile()) continue;
+      sources.set(file, fs.readFileSync(file));
+      fs.chmodSync(file, 0o444);
+    }
+    for (let pass = 1; pass <= 2; pass++) {
+      build('dist/demo');
+      verifyDistOutput(out);
+      const asset = path.join(out, 'external.js');
+      assert.equal(fs.readFileSync(asset, 'utf8'), '// external');
+      assert.ok(fs.statSync(asset).mode & 0o200, 'Copied asset must be writable');
+      // Simulate output left by the previous builder.
+      if (pass === 1) fs.chmodSync(asset, 0o444);
+      for (const [file, original] of sources) {
+        assert.equal(fs.statSync(file).mode & 0o222, 0, `Build ${pass} made ${file} writable`);
+        assert.deepEqual(fs.readFileSync(file), original, `Build ${pass} changed ${file}`);
+      }
+    }
+    const sub = path.join(web, 'sub');
+    const refused = target => assert.throws(() => build(target), /Unsafe demo output path/);
+    refused(sub);
+    assert.ok(!fs.existsSync(sub));
+    fs.mkdirSync(sub);
+    fs.writeFileSync(path.join(sub, '.gameshelf-demo-build'), 'keep');
+    const alias = path.join(scratch, 'alias');
+    fs.symlinkSync(web, alias, 'junction');
+    for (const target of [web, path.dirname(web), sub, path.join(alias, 'sub')]) refused(target);
+    if (process.platform === 'win32') refused(path.join(scratch, 'SOURCE', 'WEB', 'sub'));
+    assert.equal(fs.readFileSync(path.join(sub, '.gameshelf-demo-build'), 'utf8'), 'keep');
+    console.log('[PASS] External frontend build and read-only output guards');
+  } finally {
+    for (const file of sources.keys()) fs.chmodSync(file, 0o644);
+    fs.rmSync(scratch, { recursive: true, force: true });
+  }
+}
+
 async function verifyHosting() {
   const index = fs.readFileSync(path.join(DIST_DIR, 'index.html'), 'utf8');
   const assets = index.match(/data-assets="([^"]+)"/)[1].split(' ');
@@ -140,8 +198,7 @@ async function verifyHosting() {
     }
     assert.deepEqual(seen, []);
     assert.equal((await demo.fetch('/api/games')).status, 200);
-    for (const asset of ['profile-avatars/star-pilot.webp', 'placeholder.png', 'gameshelf_icon.png',
-      'setup-covers.png', 'setup-cover-tidebreaker.png', 'styles.css', 'http.js', 'covers/astral-drifter.svg']) {
+    for (const asset of [...assets, 'covers/astral-drifter.svg']) {
       const request = '/' + asset.replace(/\.svg$/, '');
       assert.equal((await demo.fetch(request)).status, 200, request);
       assert.equal(seen.pop(), new URL(asset, baseHref).href);
@@ -471,7 +528,8 @@ async function verifyMockApi() {
 
 (async () => {
   verifyOutputSafety();
-  await verifyDistOutput();
+  verifyDistOutput(DIST_DIR);
+  verifyExternalBuild();
   await verifyHosting();
   await verifyCoverPersistence();
   await verifyMockApi();
