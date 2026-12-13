@@ -7,12 +7,19 @@ on:
         description: Update the Edge Docker image (no GitHub Release)
         type: boolean
         default: false
+      preview_ref:
+        description: Optional demo preview ref (main, edge, or vX.Y.Z; blank runs Edge tests)
+        type: string
+        default: ''
 permissions:
-  actions: write
+  contents: read
 jobs:
   start-edge:
+    if: inputs.preview_ref == ''
     runs-on: ubuntu-latest
     timeout-minutes: 5
+    permissions:
+      actions: write
     steps:
       - name: Start the workflow on Edge
         env:
@@ -21,3 +28,12 @@ jobs:
         run: |
           gh workflow run edge.yml --repo "$GITHUB_REPOSITORY" --ref edge -f "publish=$PUBLISH"
           echo 'Started Edge testing. Open the Edge run in Actions for its results and packages.' >> "$GITHUB_STEP_SUMMARY"
+  preview-demo:
+    if: inputs.preview_ref != ''
+    permissions:
+      contents: write
+      actions: read
+    uses: ShannonWetnight/GameShelf/.github/workflows/demo-deploy.yml@edge
+    with:
+      source_ref: ${{ inputs.preview_ref }}
+      dry_run: true
