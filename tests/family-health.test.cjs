@@ -381,7 +381,21 @@ test('Playlist controls use standard text heights, borderless large info icons, 
 
 test('dynamic help and menu options animate height in both directions and honor motion off',()=>{
  const r=fullUI(`const recordings=[];const native=Element.prototype.animate;Element.prototype.animate=function(frames,options){if(frames?.[0]?.height)recordings.push({id:this.id,from:parseFloat(frames[0].height),to:parseFloat(frames.at(-1).height)});return native.call(this,frames,options);};
- const frame=()=>new Promise(requestAnimationFrame);$('setup-add-network').click();await pause(250);await frame();$('network-advanced').open=true;await frame();await pause(300);await frame();$('network-advanced').open=false;await frame();await pause(300);await frame();$('network-editor-cancel').click();await pause(200);document.querySelector('.gs-setup-help').open=true;await frame();await pause(300);await frame();document.querySelector('.gs-setup-help').open=false;await frame();await pause(300);await frame();$('setup-add-folder').click();await pause(250);await frame();$('source-folder-status').textContent='Choose a folder inside a mounted library directory. This explanatory message needs more space in the menu.';await frame();await pause(300);await frame();$('source-folder-status').textContent='';await frame();await pause(300);await frame();$('source-folder-cancel').click();await pause(200);const count=recordings.length;document.body.classList.add('gs-no-animations');document.querySelector('.gs-setup-help').open=true;await frame();await pause(300);result.off=recordings.length===count;result.recordings=recordings;`,{setup:true,motion:1.1,live:true});
+ const frame=()=>new Promise(requestAnimationFrame);
+ const settled=async(element,label='motion settled')=>{await Promise.race([Promise.all(element.getAnimations().map(animation=>animation.finished.catch(()=>{}))),new Promise((_,reject)=>setTimeout(()=>reject(Error('Timed out waiting for '+label)),2000))]);await waitForUI(()=>!element.classList.contains('gs-resizing')&&!element.getAnimations().some(animation=>animation.id==='gs-window-resize'),label);};
+ const waitResize=async(element,action,label)=>{const before=recordings.length;action();await waitForUI(()=>recordings.slice(before).some(entry=>entry.id===element.id),label+' started');await settled(element,label+' settled');await frame();};
+ $('setup-add-network').click();await waitForUI(()=>$('network-editor-dialog').open,'network editor opened');await settled($('network-editor-dialog'),'network editor opening');await frame();
+ await waitResize($('network-editor-dialog'),()=>{$('network-advanced').open=true;},'network editor expand');
+ await waitResize($('network-editor-dialog'),()=>{$('network-advanced').open=false;},'network editor collapse');
+ await waitForClose($('network-editor-dialog'),()=>$('network-editor-cancel').click(),'network editor closed');
+ await waitForUI(()=>!$('setup-form').hidden&&$('setup-form').getBoundingClientRect().height>0,'setup form visible');await settled($('setup-form'),'setup form settled');await frame();
+ await waitResize($('setup-form'),()=>{document.querySelector('.gs-setup-help').open=true;},'setup form expand');
+ await waitResize($('setup-form'),()=>{document.querySelector('.gs-setup-help').open=false;},'setup form collapse');
+ $('setup-add-folder').click();await waitForUI(()=>$('source-folder-dialog').open,'source folder opened');await settled($('source-folder-dialog'),'source folder opening');await frame();
+ await waitResize($('source-folder-dialog'),()=>{$('source-folder-status').textContent='Choose a folder inside a mounted library directory. This explanatory message needs more space in the menu.';},'source folder expand');
+ await waitResize($('source-folder-dialog'),()=>{$('source-folder-status').textContent='';},'source folder collapse');
+ await waitForClose($('source-folder-dialog'),()=>$('source-folder-cancel').click(),'source folder closed');
+ const count=recordings.length;document.body.classList.add('gs-no-animations');document.querySelector('.gs-setup-help').open=true;await frame();await frame();await pause(120);result.off=recordings.length===count;result.recordings=recordings;`,{setup:true,motion:1.1,live:true});
  assert.equal(r.off,true);for(const id of ['network-editor-dialog','setup-form','source-folder-dialog']){assert.ok(r.recordings.some(value=>value.id===id&&value.to>value.from),JSON.stringify(r));assert.ok(r.recordings.some(value=>value.id===id&&value.to<value.from),JSON.stringify(r));}
 });
 
