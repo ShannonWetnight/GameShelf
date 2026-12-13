@@ -427,7 +427,7 @@ test('random suggestion highlights a game without downloading and avoids immedia
   ui.element('game-details-dialog').close();
   assert.equal(ui.element('search-input').value, '');
   assert.equal(ui.element('suggestion-status').textContent,
-    `Showing only ${games.find(game => game.id === firstId).name}. Use Return to go back to the library or Roll again to choose another game.`);
+    `Showing only ${games.find(game => game.id === firstId).name}. Roll again to choose another game or close to return to the library.`);
 
   ui.click('random-game');
   assert.equal(ui.element('random-game').classList.contains('is-rolling'), true);

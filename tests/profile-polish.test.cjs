@@ -88,12 +88,18 @@ test('Guardian PIN entry from a Guardian profile opens only the PIN Settings sub
  assert.equal(r.pin,true);assert.equal(r.controls,false);assert.equal(r.minutes,'center');assert.equal(r.currentField,true);
 });
 test('profile tiles are square and selection uses the shared PIN dialog with cancellation back to the picker',()=>{
- const r=fullUI(`profileState.enabled=true;profileState.profiles=[{id:'a',nickname:'Jamie',roles:['child'],avatar:'builtin:star-pilot'},{id:'b',nickname:'Riley',roles:['adult'],avatar:'builtin:cosmic-fox'}];await GameShelfProfiles.initialize();await waitForUI(()=>$('profile-picker').open&&$('profile-picker-list').children.length===2,'profile picker tiles');const tile=$('profile-picker-list').querySelector('button'),rect=tile.getBoundingClientRect(),list=$('profile-picker-list').getBoundingClientRect(),footer=document.querySelector('.gs-profile-picker-footer').getBoundingClientRect();result.square=Math.abs(rect.width-rect.height)<2;result.edges=Math.abs(rect.left-footer.left)<2&&Math.abs($('profile-picker-list').lastElementChild.getBoundingClientRect().right-footer.right)<2;result.photo=tile.querySelector('img').src.includes('star-pilot');tile.click();await waitForUI(()=>$('pin-dialog').open,'profile PIN dialog');result.title=$('pin-title').textContent;result.label=$('pin-entry').getAttribute('aria-label');result.picker=$('profile-picker').open;result.search=!!$('profile-search');$('pin-cancel').click();await waitForUI(()=>!$('pin-dialog').open&&$('profile-picker').open,'cancelled PIN dialog');result.cancelled=!$('pin-dialog').open&&$('profile-picker').open;`,{withProfiles:true,configured:false,profileNeeded:true});
- assert.equal(r.square,true);assert.equal(r.edges,true);assert.equal(r.photo,true);assert.equal(r.title,'PIN Required');assert.equal(r.label,'PIN for Jamie');assert.equal(r.picker,true);assert.equal(r.search,false);assert.equal(r.cancelled,true);
+ const r=fullUI(`profileState.enabled=true;profileState.profiles=[{id:'a',nickname:'Jamie',roles:['child'],avatar:'builtin:star-pilot'},{id:'b',nickname:'Riley',roles:['adult'],avatar:'builtin:cosmic-fox'}];await GameShelfProfiles.initialize();await waitForUI(()=>$('profile-picker').open&&$('profile-picker-list').children.length===2,'profile picker tiles');const tile=$('profile-picker-list').querySelector('button'),rect=tile.getBoundingClientRect(),list=$('profile-picker-list').getBoundingClientRect(),header=$('profile-picker-title').parentElement.getBoundingClientRect(),shield=$('profile-guardian').getBoundingClientRect();
+ result.compact=shield.bottom<=list.top&&Math.abs(shield.right-list.right)<2&&$('profile-picker').getBoundingClientRect().bottom-list.bottom<32;
+ result.square=Math.abs(rect.width-rect.height)<2;result.edges=Math.abs(rect.left-header.left)<2&&Math.abs($('profile-picker-list').lastElementChild.getBoundingClientRect().right-header.right)<2;result.photo=tile.querySelector('img').src.includes('star-pilot');tile.click();await waitForUI(()=>$('pin-dialog').open,'profile PIN dialog');result.title=$('pin-title').textContent;result.label=$('pin-entry').getAttribute('aria-label');result.picker=$('profile-picker').open;result.search=!!$('profile-search');$('pin-cancel').click();await waitForUI(()=>!$('pin-dialog').open&&$('profile-picker').open,'cancelled PIN dialog');result.cancelled=!$('pin-dialog').open&&$('profile-picker').open;`,{withProfiles:true,configured:false,profileNeeded:true});
+ assert.equal(r.square,true);assert.equal(r.edges,true);assert.equal(r.compact,true);assert.equal(r.photo,true);assert.equal(r.title,'PIN Required');assert.equal(r.label,'PIN for Jamie');assert.equal(r.picker,true);assert.equal(r.search,false);assert.equal(r.cancelled,true);
 });
 test('all 50 built-ins are selectable and saved as a profile photo',()=>{
- const r=fullUI(`await GameShelfProfiles.open();$('profile-add').click();await waitForUI(()=>$('profile-wizard-dialog').open,'Add Profile walkthrough');$('wizard-photo').click();await waitForUI(()=>$('avatar-dialog').open&&$('avatar-options').children.length===50,'built-in avatar options from photo edit button');result.count=$('avatar-options').children.length;const option=$('avatar-options').querySelector('[data-avatar="builtin:cosmic-fox"]');option.click();await waitForUI(()=>!$('avatar-canvas').hidden&&!$('avatar-select').disabled,'built-in avatar preview');$('avatar-select').click();await waitForUI(()=>!$('avatar-dialog').open&&$('wizard-photo-image').src.includes('cosmic-fox'),'built-in avatar applied');result.preview=$('wizard-photo-image').src.includes('cosmic-fox');result.editLabel=$('wizard-photo').getAttribute('aria-label');$('wizard-nickname').value='Fox';$('wizard-next').click();$('wizard-next').click();await waitForUI(()=>!!$('wizard-summary-avatar').querySelector('img'),'wizard summary avatar');result.summaryPhoto=$('wizard-summary-avatar').querySelector('img').src.includes('cosmic-fox');$('wizard-new-pin').value='2468';$('wizard-confirm-pin').value='2468';$('wizard-create').click();await waitForUI(()=>!$('profile-wizard-dialog').open&&profileState.profiles.length===1,'profile saved with built-in photo');result.avatar=profileState.profiles[0].avatar;`,{withProfiles:true,configured:false,live:true});
- assert.equal(r.count,50);assert.equal(r.preview,true);assert.equal(r.editLabel,'Change profile photo');assert.equal(r.summaryPhoto,true);assert.equal(r.avatar,'builtin:cosmic-fox');
+ const r=fullUI(`await GameShelfProfiles.open();$('profile-add').click();await waitForUI(()=>$('profile-wizard-dialog').open,'Add Profile walkthrough');$('wizard-photo').click();await waitForUI(()=>$('avatar-dialog').open&&$('avatar-options').children.length===50,'built-in avatar options from photo edit button');result.count=$('avatar-options').children.length;const option=$('avatar-options').querySelector('[data-avatar="builtin:cosmic-fox"]');const save=$('avatar-select'),box=save.getBoundingClientRect();
+ result.saveIcon=!!save.querySelector('.gs-save-icon')&&save.getAttribute('aria-label')==='Save profile photo';
+ option.click();
+ result.stable=save.disabled&&getComputedStyle(save).opacity==='1'&&save.getBoundingClientRect().top===box.top;
+ await waitForUI(()=>!$('avatar-canvas').hidden&&!$('avatar-select').disabled,'built-in avatar preview');$('avatar-select').click();await waitForUI(()=>!$('avatar-dialog').open&&$('wizard-photo-image').src.includes('cosmic-fox'),'built-in avatar applied');result.preview=$('wizard-photo-image').src.includes('cosmic-fox');result.editLabel=$('wizard-photo').getAttribute('aria-label');$('wizard-nickname').value='Fox';$('wizard-next').click();$('wizard-next').click();await waitForUI(()=>!!$('wizard-summary-avatar').querySelector('img'),'wizard summary avatar');result.summaryPhoto=$('wizard-summary-avatar').querySelector('img').src.includes('cosmic-fox');$('wizard-new-pin').value='2468';$('wizard-confirm-pin').value='2468';$('wizard-create').click();await waitForUI(()=>!$('profile-wizard-dialog').open&&profileState.profiles.length===1,'profile saved with built-in photo');result.avatar=profileState.profiles[0].avatar;`,{withProfiles:true,configured:false,live:true});
+ assert.equal(r.count,50);assert.equal(r.saveIcon,true);assert.equal(r.stable,true);assert.equal(r.preview,true);assert.equal(r.editLabel,'Change profile photo');assert.equal(r.summaryPhoto,true);assert.equal(r.avatar,'builtin:cosmic-fox');
 });
 test('uploading a rectangular photo provides a square crop and cancellation preserves the profile',()=>{
  const r=fullUI(`await GameShelfProfiles.open();$('profile-add').click();await waitForUI(()=>$('profile-wizard-dialog').open,'Add Profile walkthrough');$('wizard-photo').click();await waitForUI(()=>$('avatar-dialog').open,'avatar picker');const source=document.createElement('canvas');source.width=400;source.height=200;source.getContext('2d').fillRect(0,0,400,200);const blob=await new Promise(resolve=>source.toBlob(resolve,'image/png')),files=new DataTransfer();files.items.add(new File([blob],'photo.png',{type:'image/png'}));$('avatar-file').files=files.files;$('avatar-file').dispatchEvent(new Event('change'));await waitForUI(()=>!$('avatar-canvas').hidden&&!$('avatar-select').disabled,'uploaded avatar preview');result.crop=!$('avatar-canvas').hidden;result.width=$('avatar-canvas').width;result.height=$('avatar-canvas').height;$('avatar-zoom').value='2';$('avatar-zoom').dispatchEvent(new Event('input'));$('avatar-select').click();await waitForUI(()=>!$('avatar-dialog').open&&$('wizard-photo-image').src.startsWith('data:image/jpeg;base64,'),'uploaded avatar applied');result.upload=$('wizard-photo-image').src.startsWith('data:image/jpeg;base64,');const selected=$('wizard-photo-image').src;$('wizard-photo').click();await waitForUI(()=>$('avatar-dialog').open&&$('avatar-options').children.length>0,'reopened avatar picker');$('avatar-options').firstElementChild.click();await waitForUI(()=>$('avatar-options').firstElementChild.getAttribute('aria-pressed')==='true'&&!$('avatar-select').disabled,'replacement avatar preview');$('avatar-cancel').click();await waitForUI(()=>!$('avatar-dialog').open,'cancelled avatar picker');await pause(20);result.preserved=selected===$('wizard-photo-image').src;`,{withProfiles:true,configured:false,live:true});
@@ -222,7 +228,7 @@ test('nickname dice use theme-specific character pools without repeating the cur
   await GameShelfProfiles.open();$('profile-add').click();
   await waitForUI(()=>$('profile-wizard-dialog').open,'Add Profile walkthrough');
   result.names={};result.previews=[];
-  for(const theme of ['retro','cosmos','rose','autumn','classic','spring','summer','winter']){
+  for(const theme of ['classic','light','dark','retro','neon','cartridge','cosmos','ion','rose','midnight','lattice','rain','storm','autumn','spring','summer','winter']){
    $('wizard-theme').value=theme;$('wizard-theme').dispatchEvent(new Event('change'));
    result.previews.push(document.body.dataset.theme);
    result.names[theme]=[];
@@ -237,10 +243,20 @@ test('nickname dice use theme-specific character pools without repeating the cur
  assert.deepEqual(r.previews,Object.keys(r.names));
  assert.equal(r.restored,'classic');assert.ok(r.cleared);
  assert.match(r.hint,/Choose a random nickname/);for(const names of Object.values(r.names)){assert.ok(names.every((name,i)=>name&&name.length<=60&&(!i||name!==names[i-1])));assert.ok(new Set(names).size>4);}
- const source=fs.readFileSync(path.join(__dirname,'../web/profiles.js'),'utf8');const pools=source.slice(source.indexOf('const nicknamePools='),source.indexOf('const nicknameThemes='));assert.ok((pools.match(/','/g)||[]).length>350);
- const namesByPool=Function('return ('+pools.slice(pools.indexOf('=')+1).trim().replace(/;$/,'' )+')')();
- for(const [theme,pool] of Object.entries({retro:'retro',spring:'cozy',summer:'retro',winter:'fantasy'})){
-  assert.ok(r.names[theme].every(name=>namesByPool[pool].includes(name)),theme);
+ const source=fs.readFileSync(path.join(__dirname,'../web/profiles.js'),'utf8');
+ const choices=Function(source.slice(source.indexOf('const nicknamePools='),source.indexOf('function pickRandomNickname'))+'return nicknameChoices;')();
+ const characters=new Set(choices('unknown'));
+ assert.ok(characters.size>350);
+ const handles=new Set();
+ for(const [theme,rolls] of Object.entries(r.names)){
+  const names=new Set(choices(theme));
+  assert.ok(rolls.every(name=>names.has(name)),theme);
+  assert.ok([...names].filter(name=>!characters.has(name)).length>=144,theme);
+  for(const name of names)if(!characters.has(name))handles.add(name);
+ }
+ assert.ok(handles.size>2300);
+ for(const [theme,name] of Object.entries({spring:'Clover Rabbit',summer:'Sunset Surfer',autumn:'Maple Fox',winter:'Frost Penguin'})){
+  assert.deepEqual(Object.keys(r.names).filter(id=>choices(id).includes(name)),[theme]);
  }
 });
 
@@ -1073,10 +1089,10 @@ test('Roles Manager cards keep Edit/Remove hit-testable without clipping across 
 });
 
 test('profile picker uses available viewport height, omits More profiles notice, and keeps scrolling tiles non-overlapping',()=>{
- for(const [width,height] of [[320,844],[390,844]]){
+ for(const [width,height,count] of [[320,844,12],[390,844,12],[390,844,10]]){
   const r=fullUI(`
    profileState.enabled=true;
-   profileState.profiles=Array.from({length:10},(_,i)=>({id:'p'+i,nickname:'Player '+(i+1),roles:[i===0?'administrator':'child'],usesGuardianPIN:i===0,guardianID:i===0?'guardian-1':''}));
+   profileState.profiles=Array.from({length:${count}},(_,i)=>({id:'p'+i,nickname:'Player '+(i+1),roles:[i===0?'administrator':'child'],usesGuardianPIN:i===0,guardianID:i===0?'guardian-1':''}));
    await GameShelfProfiles.initialize();await pause(120);
    const list=$('profile-picker-list'),tiles=[...list.querySelectorAll('.gs-profile-tile')].map(t=>t.getBoundingClientRect()),tile=tiles[0];
    const cols=getComputedStyle(list).gridTemplateColumns.split(' ').length;
@@ -1092,10 +1108,10 @@ test('profile picker uses available viewport height, omits More profiles notice,
    result.dialogInside=$('profile-picker').getBoundingClientRect().bottom<=innerHeight+1;
   `,{withProfiles:true,configured:false,profileNeeded:true,width,height,live:true});
   assert.ok(r.listH>r.tileH*1.8,JSON.stringify({width,r}));
-  assert.ok(r.scrollH>r.listH+10,JSON.stringify({width,r}));
+  assert.equal(r.scrollH>r.listH+10,count===12,JSON.stringify({width,count,r}));
   assert.equal(r.noMoreNotice,true,JSON.stringify({width,r}));
   assert.equal(r.overlap,false,JSON.stringify({width,r}));
-  assert.equal(r.cueInitial,true,JSON.stringify({width,r}));
+  assert.equal(r.cueInitial,count===12,JSON.stringify({width,count,r}));
   assert.equal(r.cueBottom,true,JSON.stringify({width,r}));
   assert.equal(r.dialogInside,true,JSON.stringify({width,r}));
  }
@@ -1347,7 +1363,7 @@ test('completed profile and role saves cannot close newer drafts after a delayed
  }
 });
 
-test('profile UI polish regressions: unclipped role glow, centered steppers, slender silhouette, wizard edge alignment, backdrop guard, no static role text, transparent tile actions, 6-wide picker, and My Profile rename',()=>{
+test('profile UI polish regressions: unclipped role glow, centered steppers, intermediate silhouette, wizard edge alignment, backdrop guard, no static role text, transparent tile actions, 6-wide picker, and My Profile rename',()=>{
  for(const [width,height] of [[390,844],[1280,900]]){
   const r=fullUI(`
    profileState.enabled=true;
@@ -1356,8 +1372,9 @@ test('profile UI polish regressions: unclipped role glow, centered steppers, sle
    await waitForUI(()=>$('profiles-dialog').open,'Profile Manager');
    // #184 transparent Profile Manager tile action buttons inside corner pill
    const mgrActions=[...$('profiles-list').querySelector('.gs-profile-row-actions').querySelectorAll('button')];
+   result.actionPointers=mgrActions.every(b=>getComputedStyle(b).cursor==='pointer'&&getComputedStyle(b.querySelector('svg')).cursor==='pointer');
    result.actionTransparent=mgrActions.every(b=>getComputedStyle(b).backgroundColor==='rgba(0, 0, 0, 0)'&&parseFloat(getComputedStyle(b).borderTopWidth)===0);
-   // #182 slender default silhouette SVG
+   // #206 midpoint between the previous 58 and 90 unit shoulder widths
    const placeholderSvg=$('profiles-list').querySelector('.gs-profile-placeholder svg');
    const headR=Number(placeholderSvg.querySelector('circle').getAttribute('r'));
    const headCy=Number(placeholderSvg.querySelector('circle').getAttribute('cy'));
@@ -1395,6 +1412,10 @@ test('profile UI polish regressions: unclipped role glow, centered steppers, sle
    const cancel2=$('wizard-cancel').getBoundingClientRect(),next2=$('wizard-next').getBoundingClientRect();
    result.step2Aligned=Math.abs(Math.min(...roleBoxes.map(b=>b.left))-cancel2.left)<=1.5&&Math.abs(Math.max(...roleBoxes.map(b=>b.right))-next2.right)<=1.5;
    result.noStaticRoleDesc=$('wizard-role-note').hidden&&$('wizard-role-note').textContent==='';
+   result.roleCursors=roleLabels.every(l=>{
+    const cursor=getComputedStyle(l).cursor;
+    return cursor===getComputedStyle(l.querySelector('.gs-role-badge')).cursor&&(l.querySelector('input').disabled?cursor==='not-allowed':cursor.startsWith('url(')&&cursor.endsWith('pointer'));
+   });
    result.roleTooltipsIntact=roleLabels.every(l=>!!l.dataset.tooltip&&!!l.querySelector('input')?.getAttribute('aria-describedby'));
    const themes=[...$('theme-select').options].map(o=>o.value).filter(t=>!['system','random'].includes(t));
    result.allThemesRoleUnclipped=themes.every(t=>{
@@ -1460,14 +1481,16 @@ test('profile UI polish regressions: unclipped role glow, centered steppers, sle
    result.selfWidth=Math.round($('profile-self-dialog').getBoundingClientRect().width);
   `,{withProfiles:true,configured:false,width,height,live:true});
 
+  assert.equal(r.actionPointers,true);
   assert.equal(r.actionTransparent,true,JSON.stringify({width,r:r.actionTransparent}));
-  assert.ok(r.silhouette.headR<=16&&r.silhouette.bodyWidth<=65&&r.silhouette.neckGap>=2,JSON.stringify({width,silhouette:r.silhouette}));
+  assert.ok(r.silhouette.headR<=16&&r.silhouette.bodyWidth===74&&r.silhouette.neckGap>=2,JSON.stringify({width,silhouette:r.silhouette}));
   for(const s of r.steppers){assert.ok(s.opacity===1&&s.dx<=1.5&&s.dy<=1.5,JSON.stringify({width,s}));}
   assert.equal(r.backdropIgnored,true);
   assert.equal(r.step1Aligned,true,JSON.stringify({width,r}));
   assert.equal(r.step2Aligned,true,JSON.stringify({width,r}));
   assert.equal(r.step3Aligned,true,JSON.stringify({width,r}));
   assert.equal(r.noStaticRoleDesc,true);
+  assert.equal(r.roleCursors,true);
   assert.equal(r.roleTooltipsIntact,true);
   assert.equal(r.allThemesRoleUnclipped,true);
   assert.equal(r.summaryBadgeUnclipped,true);

@@ -43,23 +43,31 @@ test('closing details after a saved cover focuses the replacement card',()=>{
  assert.equal(r.restored,true);
 });
 
-for(const width of [320,390])test(`library file targets and cover upload focus work in every palette at ${width}px`,()=>{
+for(const width of [320,390,1280])test(`library file targets and cover upload focus work in every palette at ${width}px`,()=>{
  const r=fullUI(`
   document.querySelector('.gs-card-info').click();$('edit-game-cover').click();await pause();
   $('cover-source-trigger').click();await pause();
   $('cover-editor-file').focus();result.focus=getComputedStyle(document.querySelector('.gs-cover-preview-upload')).outlineStyle;
   result.editorOverflow=$('cover-editor-dialog').scrollWidth>$('cover-editor-dialog').clientWidth+1;
-  $('cover-editor-cancel').click();await pause();$('game-details-download-summary').click();await pause();
-  const link=document.createElement('a');link.href='#';link.setAttribute('aria-label','Download example');const item=document.createElement('li'),name=document.createElement('span'),size=document.createElement('span');name.textContent='Install/a-long-example-name.txt';size.textContent='41.0 B';item.append(name,size,link);$('game-files-list').append(item);
+  $('cover-editor-cancel').click();await pause();
+  window.mockGameFiles={'*':{files:[{path:'Install/a-long-example-name.txt',sizeBytes:41},{path:'a.zip',sizeBytes:1234567890}]}};
+  $('game-details-download-summary').click();
+  await waitForUI(()=>$('game-files-list').children.length===2,'game file actions');
+  const [link,other]=$('game-files-list').querySelectorAll('a');
+  const [name,size]=link.parentNode.querySelectorAll('span');
+  link.focus();await pause(250);
+  result.action=[link.getAttribute('aria-label'),!!link.querySelector('svg'),getComputedStyle(link).borderWidth,getComputedStyle(link).backgroundColor];
   result.themes=[];
   for(const theme of ['classic','light','dark','retro','neon','cartridge','cosmos','ion','rose','midnight','lattice','rain','storm','autumn','spring','summer','winter']){
    document.documentElement.dataset.theme=theme;const box=link.getBoundingClientRect();
-   result.themes.push({theme,w:box.width,h:box.height,visible:getComputedStyle(link).opacity,separate:name.getBoundingClientRect().right<=box.left+1&&box.right<=size.getBoundingClientRect().left+1,overflow:$('game-files-dialog').scrollWidth>$('game-files-dialog').clientWidth+1});
+   result.themes.push({theme,aligned:Math.abs(box.x-other.getBoundingClientRect().x)<1,w:box.width,h:box.height,visible:getComputedStyle(link).opacity,separate:name.getBoundingClientRect().right<=box.left+1&&box.right<=size.getBoundingClientRect().left+1,overflow:$('game-files-dialog').scrollWidth>$('game-files-dialog').clientWidth+1});
   }
  `,{width,live:true});
  assert.equal(r.focus,'solid');
  assert.equal(r.editorOverflow,false);
- for(const x of r.themes){assert.ok(x.w>=44&&x.h>=44,JSON.stringify(x));assert.equal(x.visible,'1',x.theme);assert.equal(x.separate,true,x.theme);assert.equal(x.overflow,false,x.theme);}
+ assert.deepEqual(r.action,['Download Install/a-long-example-name.txt',true,'0px','rgba(0, 0, 0, 0)']);
+ const target=width<700?44:28;
+ for(const x of r.themes){assert.ok(x.aligned&&x.w>=target&&x.h>=target,JSON.stringify(x));assert.equal(x.visible,'1',x.theme);assert.equal(x.separate,true,x.theme);assert.equal(x.overflow,false,x.theme);}
 });
 
 

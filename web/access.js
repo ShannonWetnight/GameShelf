@@ -11,7 +11,7 @@
  function mode(action){if(action==='admin')return state.configured?'guardian':'allow';if(action==='wipe')return rule(action).mode==='disable'?'disable':state.configured&&window.GameShelfProfiles?.isEnabled?.()!==false?'guardian':'allow';if((action==='export'||action==='restore')&&window.GameShelfProfiles?.isEnabled?.()===false&&rule(action).mode==='guardian')return 'allow';return rule(action).mode||'allow';}
  function settingCategory(action){return state.guardianProfile&&['admin','libraryManager'].includes(action)?'basic':rule(action).level||state.levels?.[action];}
  function actionsFor(action){
-  if(action==='revert')return ['settings','advanced','admin','libraryManager','refresh','logging','health','theme','uiScale','motion','tileAnimation','buttonHints','staticTitles','placeholderArt','cardDepth','playlistFeature','listImages','favoritesFirst','pinnedStars','hoverNames','listOpacity','recentRange','imageExpand','stretchDefault'];
+  if(action==='revert')return ['revert','settings','advanced','admin','libraryManager','refresh','logging','health','theme','uiScale','motion','tileAnimation','buttonHints','staticTitles','placeholderArt','cardDepth','playlistFeature','listImages','favoritesFirst','pinnedStars','hoverNames','listOpacity','recentRange','imageExpand','stretchDefault'];
   const actions=action==='wipe'?['wipe','admin','sources','storage','refresh','logging','health','playlistRemove','covers','titles','metadata','favoriteRemove','theme','uiScale','motion','tileAnimation','buttonHints','staticTitles','placeholderArt','cardDepth','playlistFeature','listImages','favoritesFirst','pinnedStars','hoverNames','listOpacity','recentRange','imageExpand','stretchDefault']:[action];
   if(managerTools.has(action))actions.push('libraryManager');
   if(action!=='admin'&&!document.body.classList.contains('gs-needs-setup')&&(state.levels?.[action]||managerTools.has(action)||action==='advanced')){
@@ -22,6 +22,7 @@
  function disabled(action){return actionsFor(action).some(item=>mode(item)==='disable');}
  function locked(actions){
   if(actions.includes('wipe')&&!window.GameShelfProfiles?.isEnabled?.())return [];
+  if(actions.includes('revert')&&window.GameShelfProfiles?.isEnabled?.()===false)return [];
   return actions.filter(action=>['pin','guardian'].includes(mode(action))&&!unlocked(action));}
  function closePrompt(approved){const resolve=promptResolve;promptResolve=null;promptPromise=null;pinHandler=null;$('pin-dialog').close();$('pin-entry').value='';resolve?.(approved);}
  async function ask(actions,force=false){

@@ -10,7 +10,7 @@
 :root:is([data-theme="retro"],[data-theme="neon"],[data-theme="cartridge"],[data-theme="cosmos"],[data-theme="ion"],[data-theme="rose"],[data-theme="midnight"],[data-theme="lattice"]) .gs-logo-icon { filter:var(--brand-filter) drop-shadow(0 0 9px color-mix(in srgb,var(--accent) 28%,transparent)); }
 :root[data-theme="retro"] { --brand-filter:hue-rotate(280deg) saturate(.7); }
 :root:is([data-theme="retro"],[data-theme="neon"],[data-theme="cartridge"],[data-theme="cosmos"],[data-theme="ion"],[data-theme="rose"],[data-theme="midnight"],[data-theme="lattice"]) .gs-logo-text { color:var(--accent);text-shadow:0 0 12px var(--accent-soft); }
-:root:is([data-theme="neon"],[data-theme="cartridge"],[data-theme="cosmos"],[data-theme="ion"],[data-theme="rose"],[data-theme="midnight"],[data-theme="lattice"]) .gs-grid .gs-card:is(:hover,:focus-within,.gs-random-selected):not(.gs-hover-suppressed) { border-color:var(--accent);box-shadow:0 0 0 1px color-mix(in srgb,var(--accent) 60%,transparent),0 0 24px var(--accent-soft),var(--shadow-soft); }
+:root:is([data-theme="neon"],[data-theme="cartridge"],[data-theme="cosmos"],[data-theme="ion"],[data-theme="rose"],[data-theme="midnight"],[data-theme="lattice"]) .gs-grid .gs-card:is(:hover,:focus-within,.gs-random-selected):not(.gs-hover-suppressed) { border-color:var(--selection-border);box-shadow:0 0 0 1px var(--accent-soft),0 0 24px var(--accent-soft),var(--shadow-soft); }
 :root[data-theme="cartridge"] .gs-card { border-radius:6px;border-color:#aaa8a4; }
 :root[data-theme="cartridge"] .gs-header { border-bottom-width:3px; }
 :root[data-theme="ion"] .gs-card { border-radius:3px 15px 3px 15px; }
@@ -61,7 +61,7 @@ body:not(.gs-show-placeholders) .gs-no-cover .gs-card-ambience .gs-card-reveal {
 :root[data-theme="autumn"] { color-scheme:dark;--bg:#211b16;--bg-elevated:#392c22;--page-background:radial-gradient(ellipse at 20% 10%,#70533477,transparent 55%),linear-gradient(#382e25,#1a1815);--card-background:#42342a;--card-footer:#2c231d;--section-background:#352a21;--input-background:#261f19;--icon-background:rgba(41,31,23,.95);--border-subtle:#75604a;--accent:#e7b779;--accent-soft:#d5a06630;--text:#f4e7d0;--text-muted:#c5b49b;--danger:#ff6b6b;--shadow-soft:0 12px 30px #100a0766;--brand-filter:sepia(.4) saturate(.7);--rain-speed:1.8s;--rain-ink:#e4c29d1c; }
 :root:is([data-theme="rain"],[data-theme="storm"],[data-theme="autumn"],[data-theme="spring"],[data-theme="summer"],[data-theme="winter"]) .gs-logo-icon { filter:var(--brand-filter) drop-shadow(0 0 9px var(--accent-soft)); }
 :root:is([data-theme="rain"],[data-theme="storm"],[data-theme="autumn"],[data-theme="spring"],[data-theme="summer"],[data-theme="winter"]) .gs-logo-text { color:var(--accent);text-shadow:0 0 10px var(--accent-soft); }
-:root:is([data-theme="rain"],[data-theme="storm"],[data-theme="autumn"],[data-theme="spring"],[data-theme="summer"],[data-theme="winter"]) .gs-grid .gs-card:not(.gs-hover-suppressed):is(:hover,:focus-within,.gs-random-selected) { border-color:var(--accent);box-shadow:0 0 0 1px var(--accent-soft),var(--shadow-soft); }
+:root:is([data-theme="rain"],[data-theme="storm"],[data-theme="autumn"],[data-theme="spring"],[data-theme="summer"],[data-theme="winter"]) .gs-grid .gs-card:not(.gs-hover-suppressed):is(:hover,:focus-within,.gs-random-selected) { border-color:var(--selection-border);box-shadow:0 0 0 1px var(--accent-soft),var(--shadow-soft); }
 :root[data-theme="rain"] body::after { background:radial-gradient(ellipse at 15% 45%,#a7c6de0e,transparent 55%),radial-gradient(ellipse at 85% 10%,#c7d8e818,transparent 55%);animation:gs-rain-mist 15s ease-in-out infinite alternate; }
 :root[data-theme="storm"] body::after { background:radial-gradient(ellipse at 70% 5%,#a1b7e52b,transparent 60%);animation:gs-storm-cloud 12s ease-in-out infinite; }
 :root[data-theme="autumn"] body::after { background:radial-gradient(ellipse at 20% 10%,#ad825513,transparent 60%);animation:gs-rain-mist 18s ease-in-out infinite alternate; }
@@ -238,4 +238,3 @@ body.gs-no-animations::before,body.gs-no-animations::after { animation:none !imp
 :root body .gs-grid:not(.list-view) .gs-card-cover{border-radius:17px 17px 0 0;}
 :root body .gs-grid .gs-cover-image{border-radius:0;}
 :root body .gs-grid .gs-card:is(:hover,:focus-within){outline:0;}
-:root[data-theme="cartridge"] #show-all-games{background:var(--input-background);color:var(--text);}

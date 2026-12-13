@@ -1042,6 +1042,7 @@ async function toggleGameFiles() {
       const size = document.createElement('span');
       size.textContent = formatSize(file.sizeBytes);
       const download = document.createElement('a');
+      download.className = 'gs-icon-button';
       download.href = `/api/game-file/${encodeURIComponent(detailsGameId)}?path=${encodeURIComponent(file.path)}`;
       download.download = file.path.split('/').pop();
       download.setAttribute('aria-label', `Download ${file.path}`);
@@ -1670,7 +1671,7 @@ function clearSuggestion() {
   applySearchFilter();
 }
 
-function suggestRandomGame() {
+function suggestRandomGame(event) {
   for (const card of cardMap.values()) card.classList.remove('gs-tile-fill');
   if (isLoading || isShuffling || gamesCache.length === 0) return;
   const libraryGames=gamesCache.filter(game=>window.GameShelfLibraryView?.allows(game)!==false);
@@ -1684,7 +1685,7 @@ function suggestRandomGame() {
 
   const diceButton = document.getElementById('random-game');
   const reroll = document.getElementById('reroll-game');
-  const keyboardRoll = document.activeElement === diceButton || document.activeElement === reroll;
+  const keyboardRoll = !event?.detail && (document.activeElement === diceButton || document.activeElement === reroll);
 
   clearSuggestion();
   if (currentSearch) clearSearch();
@@ -1717,7 +1718,7 @@ function suggestRandomGame() {
     returnActions.classList.add('gs-return-visible');
     if (keyboardRoll && [document.body, diceButton, reroll].includes(document.activeElement)) reroll.focus();
     document.getElementById('suggestion-status').textContent =
-      `Showing only ${game.name}. Use Return to go back to the library or Roll again to choose another game.`;
+      `Showing only ${game.name}. Roll again to choose another game or close to return to the library.`;
   }
 
   const alternatives = libraryGames.filter(candidate => candidate.id !== game.id);

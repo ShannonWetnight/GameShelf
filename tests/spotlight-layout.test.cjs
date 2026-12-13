@@ -83,12 +83,11 @@ test('dice selection shows one centered card and reset restores the library', ()
       'selected.style.animation="none"; selected.style.transition="none";' +
       'spotlightActions.style.animation="none";' +
       'cardBox=selected.getBoundingClientRect();' +
-      'result.returnBelowCard = document.querySelector("#show-all-games").getBoundingClientRect().top>=cardBox.bottom;' +
       'const returnBox=document.querySelector("#show-all-games").getBoundingClientRect();' +
       'const rerollBox=document.querySelector("#reroll-game").getBoundingClientRect();' +
-      'result.buttonGap=rerollBox.left-returnBox.right;' +
+      'result.clearExit=returnBox.left>=cardBox.right && returnBox.top<=cardBox.top;' +
       'result.cardButtonGap=spotlightActions.getBoundingClientRect().top-cardBox.bottom;' +
-      'result.buttonsCenterDifference=Math.abs((returnBox.left+rerollBox.right)/2-(gridBox.left+gridBox.right)/2);' +
+      'result.buttonsCenterDifference=Math.abs((rerollBox.left+rerollBox.right)/2-(gridBox.left+gridBox.right)/2);' +
       'result.rerollIconSize=document.querySelector("#reroll-game svg").getBoundingClientRect().height;' +
       'result.topDiceIconSize=document.querySelector("#random-game svg").getBoundingClientRect().height;' +
       'result.rerollText=document.querySelector("#reroll-game").textContent.trim();' +
@@ -145,12 +144,11 @@ test('dice selection shows one centered card and reset restores the library', ()
     assert.ok(result.centerDifference <= 1, 'selected card is not centered');
     assert.match(result.animationName, /^(none|gs-shuffle-confirm)$/);
     assert.equal(result.selectedFocused, false);
-    assert.equal(result.returnBelowCard, true);
-    assert.ok(Math.abs(result.buttonGap - 8) <= 1, 'spotlight buttons need an 8px gap');
+    assert.equal(result.clearExit, true);
     assert.ok(Math.abs(result.cardButtonGap - 12) <= 1, `selected card outline needs a 12px button offset; got ${result.cardButtonGap}`);
     assert.ok(result.buttonsCenterDifference <= 1, 'spotlight buttons are not centered');
     assert.ok(Math.abs(result.rerollIconSize - result.topDiceIconSize) <= 1, 'reroll dice icon should match the toolbar icon');
-    assert.equal(result.rerollText, 'Roll again');
+    assert.equal(result.rerollText, '');
     assert.equal(result.rerollAnimated, 'none');
     assert.equal(result.returnAnimation, 'gs-return-appear');
     assert.equal(result.resetVisible, true);
@@ -186,13 +184,14 @@ for (const width of [320, 390, 768, 1280, 1920]) {
       const center = stage.left + stage.width / 2;
       const main = grid.closest('main').getBoundingClientRect();
       result.centered = Math.abs(center - (main.left + main.right) / 2) < 1;
-      result.inBounds = true;
+      result.inBounds = result.rounded = true;
       result.left = result.right = false;
       for (let step = 0; step <= 20; step++) {
         for (const animation of animations) {
           animation.pause();
           animation.currentTime = animation.effect.getTiming().duration * step / 20;
         }
+        result.rounded &&= faces.every(face => getComputedStyle(face).borderRadius === '17px' && getComputedStyle(face).clipPath !== 'none');
         const boxes = faces.map(face => face.getBoundingClientRect());
         result.inBounds &&= boxes.every(b => b.left >= stage.left && b.right <= stage.right);
         const offset = b => b.left + b.width / 2 - center;
@@ -205,9 +204,18 @@ for (const width of [320, 390, 768, 1280, 1920]) {
       result.aligned = ['left', 'top', 'width', 'height'].every(key => Math.abs(last[key] - cover[key]) < 1);
       result.clear = ['::before', '::after'].every(side => getComputedStyle(grid, side).content === 'none');
       result.focus = document.activeElement.id;
+      const title = document.querySelector('.gs-random-selected .gs-card-body');
+      result.titles = [getComputedStyle(title).display];
+      $('show-game-titles').click();
+      result.titles.push(getComputedStyle(title).display);
+      const dice = $('reroll-game');
+      const exit = $('show-all-games');
+      result.icons = [dice.getAttribute('aria-label'), getComputedStyle(dice).borderWidth, exit.getAttribute('aria-label')];
+      result.exitClear = exit.getBoundingClientRect().left >= cover.right;
     `, { width, motion: 1.1 });
     assert.deepEqual(result, {
       centered: true, inBounds: true, left: true, right: true,
+      rounded: true, titles: ['none', 'flex'], icons: ['Roll again', '0px', 'Return to library'], exitClear: true,
       aligned: true, clear: true, focus: 'reroll-game',
     });
   });

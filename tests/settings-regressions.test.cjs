@@ -81,6 +81,31 @@ test('cancelling required Guardian walkthrough leaves family profiles disabled',
  assert.deepEqual(r,{wizardOpen:true,enabled:false,checked:false,disabled:true});
 });
 
+test('stored Guardian PIN leaves shared-shelf revert open but still protects re-enabled profiles',()=>{
+ const r=fullUI(`
+  $('build-info').click();await waitForUI(()=>$('settings-dialog').open,'settings');
+  $('settings-advanced').click();await pause();
+  const review=$('open-revert-settings'),row=review.closest('[data-access-action]');
+  result.locked=row.classList.contains('gs-access-locked');
+  review.click();await waitForUI(()=>$('revert-settings-dialog').open,'unlocked review');
+  result.pin=$('pin-dialog').open;
+  $('revert-cancel').click();await pause();
+  accessState.grants.admin=new Date(Date.now()+60000).toISOString();await GameShelfAccess.refresh();
+  await GameShelfAccess.openFamily();window.forceProfileNeeded=true;
+  $('profiles-enabled').click();await waitForUI(()=>profileState.enabled&&!$('profiles-enabled').disabled,'re-enable');
+  result.hub=$('family-controls-dialog').open&&!$('profile-picker').open;
+  $('family-controls-close').click();await waitForUI(()=>!$('family-controls-dialog').open,'back to settings');
+  await waitForUI(()=>!$('profile-switcher').hidden,'profile state refreshed');
+  await GameShelfAccess.refresh();
+  result.relocked=row.classList.contains('gs-access-locked');
+  result.settings=$('settings-dialog').open&&!$('profile-picker').open;
+  result.hidden=document.body.classList.contains('gs-profile-required')&&!document.querySelector('.gs-card');
+  $('settings-close').click();await waitForUI(()=>$('profile-picker').open,'required picker');
+  result.required=$('profile-picker-close').hidden;
+ `,{withProfiles:true,configured:true,profilesEnabled:false,live:true,rules:{logging:{mode:'pin'}}});
+ assert.deepEqual(r,{locked:false,pin:false,hub:true,relocked:true,settings:true,hidden:true,required:true});
+});
+
 test('family toggle confirms export/restore/wipe warning and restores saved state after cancellation or denied configuration',()=>{
  const r=fullUI(`
   accessState.grants.admin=new Date(Date.now()+60000).toISOString();await GameShelfAccess.refresh();GameShelfAccess.enter=async()=>true;GameShelfAccess.fresh=async()=>false;await GameShelfAccess.openFamily();

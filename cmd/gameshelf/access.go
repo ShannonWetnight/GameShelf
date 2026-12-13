@@ -383,8 +383,8 @@ func checkAccess(w http.ResponseWriter, r *http.Request, actions []string) bool 
 	}
 	policy = combinedAccessPolicy(r, policy)
 	wipeApproved := r.URL.Path == "/api/server-settings/reset" && hasWipeLease(r)
-	// Only the wipe flow skips PIN requirements. Explicit denials still apply.
-	withoutPINWipe := (r.URL.Path == "/api/server-settings/reset" || r.Context().Value(wipeEntryKey{}) == true) && !wipeRequiresPIN()
+	// Shared-shelf reset and revert skip PIN prompts, but explicit denials still apply.
+	sharedShelfReset := (r.URL.Path == "/api/server-settings/reset" || r.URL.Path == "/api/server-settings/revert" || r.Context().Value(wipeEntryKey{}) == true) && !wipeRequiresPIN()
 	required := []string{}
 	seen := map[string]bool{}
 	for _, action := range actions {
@@ -409,7 +409,7 @@ func checkAccess(w http.ResponseWriter, r *http.Request, actions []string) bool 
 			writeAccessError(w, 403, "action_disabled", []string{action}, accessActions[action]+" has been disabled by a GameShelf Guardian.")
 			return false
 		}
-		if (mode == "pin" || mode == "guardian") && !withoutPINWipe && !wipeApproved && !hasPINGrant(r, action) && !(hasPIN && profileSessionAuthorizes(r, action, mode)) {
+		if (mode == "pin" || mode == "guardian") && !sharedShelfReset && !wipeApproved && !hasPINGrant(r, action) && !(hasPIN && profileSessionAuthorizes(r, action, mode)) {
 			required = append(required, action)
 		}
 	}

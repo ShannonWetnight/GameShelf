@@ -17,8 +17,45 @@
  cozy: ['Kirby','Yoshi','Toadette','Rosalina','Luma','Captain Toad','Birdo','Isabelle','Tom Nook','K.K. Slider','Blathers','Celeste','Brewster','Kappn','Sable','Mabel','Label','Pascal','Gulliver','Pikachu','Eevee','Bulbasaur','Charmander','Squirtle','Jigglypuff','Snorlax','Mew','Mewtwo','Togepi','Chikorita','Cyndaquil','Totodile','Rowlet','Torchic','Mudkip','Treecko','Sprigatito','Fuecoco','Quaxly','Piplup','Turtwig','Chimchar','Sylveon','Espeon','Umbreon','Leafeon','Glaceon','Vulpix','Alolan Vulpix','Mimikyu','Sackboy','Astro Bot','Klonoa','Hat Kid','Madeline','Theo','Mae Borowski','Gregg Lee','Bea Santello','Abigail','Sebastian','Penny','Leah','Elliott','Linus','Krobus','Junimo','Stella','Daffodil','Slime Rancher','Beatrix LeBeau','Chao','Ooblet','Ralsei','Niko'],
  shadow: ['Alucard','Richter Belmont','Trevor Belmont','Sypha Belnades','Maria Renard','Soma Cruz','Shanoa','Raziel','Kain','Garrett','Corvo Attano','Emily Kaldwin','Daud','Billie Lurk','Dishonored Outsider','Batman','Nightwing','Batgirl','Catwoman','Raven','Morrigan Aensland','Demitri Maximoff','Doom Slayer','B.J. Blazkowicz','Duke Nukem','Caleb','Gordon Freeman','Alan Wake','Saga Anderson','Jesse Faden','Max Payne','Mona Sax','Lara Croft','Nathan Drake','Chloe Frazer','Elena Fisher','Victor Sullivan','Ezio Auditore','Altair Ibn-La Ahad','Kassandra','Bayek','Aya','Evie Frye','Jacob Frye','Edward Kenway','Arno Dorian','Eivor','Phoenix Wright','Miles Edgeworth','Maya Fey','Professor Layton','Luke Triton','Carmen Sandiego','Sly Cooper','Bentley','Murray']
  };
- const nicknameThemes={retro:'retro',cartridge:'retro',neon:'tech',ion:'tech',lattice:'tech',cosmos:'space',rose:'cozy',midnight:'shadow',dark:'shadow',rain:'cozy',storm:'shadow',autumn:'fantasy',spring:'cozy',summer:'retro',winter:'fantasy'};
- function pickRandomNickname(themeValue,inputEl,buttonEl){let theme=themeValue;if(!theme||theme==='system'||theme==='random')theme=document.documentElement.dataset.theme;const pool=nicknamePools[nicknameThemes[theme]]||[...new Set(Object.values(nicknamePools).flat())],old=inputEl.value;const choices=pool.filter(name=>name!==old);const value=choices[crypto.getRandomValues(new Uint32Array(1))[0]%choices.length];inputEl.value=value;inputEl.dispatchEvent(new Event('input',{bubbles:true}));animateControl(buttonEl);const svg=buttonEl.querySelector('svg');svg?.animate?.([{transform:'rotate(0) scale(1)'},{transform:'rotate(-22deg) scale(1.12)'},{transform:'rotate(18deg) scale(1.05)'},{transform:'rotate(0) scale(1)'}],{duration:typeof motionDuration==='function'?motionDuration(350):350,easing:'ease-out'});}
+ // Keep the character names and mix in handles unique to each palette.
+ // Build only the selected theme's combinations when someone rolls.
+ const nicknameThemes={
+  classic: ['Golden Amber Royal Lucky Brave Emerald Silver Noble Bold Grand Copper Blue Diamond Mighty Secret Ancient', 'Knight Champion Hero Player Ranger Scout Captain Legend Archer Squire Mage Dragon Rogue Bard Paladin Falcon'],
+  light: ['Sunny Pearl Dawn Cloud Ivory Bright Daybreak Crystal Sky Honey Morning Clear Prism Opal Silver Sunbeam', 'Lark Finch Kite Glider Dancer Hare Dove Sparrow Swan Sprite Fox Sailor Drifter Angel Scout Pilot'],
+  dark: ['Obsidian Ember Cinder Shadow Ash Iron Onyx Dim Silent Hidden Velvet Black Granite Raven Hollow Dusk', 'Ranger Knight Scout Wolf Lynx Hunter Oracle Seeker Cloak Warden Wanderer Fox Monk Drake Guardian Giant', 'shadow'],
+  retro: ['Pixel Arcade Turbo Cosmic Bonus Combo Rainbow Laser Super Hyper Disco Astro', 'Jumper Runner Hero Blaster Racer Wizard Hopper Ninja Brawler Champ Kid Pilot', 'retro'],
+  neon: ['Laser Electric Hotwire Neon Plasma Ultra Violet Chrome Pulse Strobe Vector Holo', 'Runner Glider Racer Rider Scout Hacker DJ Skater Striker Ghost Beat Nova', 'tech'],
+  cartridge: ['Pocket Console Turbo Cable Link Power Retro Bonus Secret Turbocharged Stereo Mint', 'Kid Hero Jumper Ninja Bot Sprite Runner Champ Wizard Ranger Ace Gamer', 'retro'],
+  cosmos: ['Orbital Comet Nova Solar Stellar Astral Nebula Cosmic Lunar Stardust Galaxy Eclipse', 'Voyager Pilot Ranger Scout Captain Drifter Pioneer Starling Hopper Nomad Pathfinder Explorer', 'space'],
+  ion: ['Proton Quantum Ionic Reactor Atomic Fusion Plasma Photon Magnetic Electron Polar Prism', 'Rider Ranger Pilot Rocket Droid Spark Wave Bolt Knight Racer Titan Scout', 'tech'],
+  rose: ['Rose Petal Berry Peony Lilac Blush Cherry Tulip Ruby Candy Peach Coral', 'Bunny Finch Bear Sprite Fox Cat Fairy Swan Scout Mouse Bee Panda', 'cozy'],
+  midnight: ['Moonlit Twilight Eclipse Indigo Starlit Dream Lunar Evening Velvet Dusky Sapphire Silver', 'Owl Wanderer Voyager Wolf Cat Herald Wisp Watcher Moth Weaver Bard Oracle', 'shadow'],
+  lattice: ['Binary Logic Circuit Cipher Vector Matrix Prism Fractal Crystal Cobalt Copper Digital', 'Weaver Architect Hacker Ghost Fox Engineer Coder Builder Pilot Agent Seeker Knight', 'tech'],
+  rain: ['Misty Puddle River Rainy Dew Moss Silver Drizzle Ripple Brook Cloudy Foggy', 'Otter Duck Frog Hopper Scout Turtle Heron Sailor Sparrow Snail Skipper Sprout', 'cozy'],
+  storm: ['Thunder Tempest Gale Lightning Cyclone Static Wild Squall Wind Flash Rolling Storm', 'Chaser Rider Hawk Hunter Drake Knight Glider Wolf Pilot Ranger Falcon Giant', 'shadow'],
+  autumn: ['Maple Amber Harvest Pumpkin Cinnamon Orchard Chestnut Russet Acorn Hazelnut Oak Copper', 'Fox Owl Knight Badger Squirrel Scout Wizard Bard Hedgehog Bear Forager Sprite', 'fantasy'],
+  spring: ['Clover Blossom Daffodil Meadow Willow Daisy Honeydew Fern Violet Petal Lily Cherry', 'Rabbit Bumblebee Fawn Gardener Sparrow Lamb Firefly Sprite Robin Panda Frog Finch', 'cozy'],
+  summer: ['Sunset Mango Tidal Coconut Sunny Island Lagoon Coral Sandy Lemon Tropical Ocean', 'Surfer Dolphin Skipper Sailor Crab Glider Otter Explorer Ray Racer Ranger Turtle', 'retro'],
+  winter: ['Frost Snowy Polar Glacier Icicle Arctic Evergreen Aurora Frosted Snowflake Alpine Ice', 'Penguin Fox Bear Skater Owl Ranger Yeti Knight Lynx Wolf Scout Hare', 'fantasy']
+ };
+ const allCharacters=[...new Set(Object.values(nicknamePools).flat())];
+ function nicknameChoices(theme){
+  const words=nicknameThemes[theme];
+  if(!words)return allCharacters;
+  const [prefixes,suffixes,group]=words;
+  const endings=suffixes.split(' ');
+  const handles=prefixes.split(' ').flatMap(prefix=>endings.map(ending=>prefix+' '+ending));
+  return handles.concat(nicknamePools[group]||allCharacters);
+ }
+ function pickRandomNickname(themeValue,inputEl,buttonEl){
+  const theme=(!themeValue||themeValue==='system'||themeValue==='random')?document.documentElement.dataset.theme:themeValue;
+  const choices=nicknameChoices(theme).filter(name=>name!==inputEl.value);
+  inputEl.value=choices[crypto.getRandomValues(new Uint32Array(1))[0]%choices.length];
+  inputEl.dispatchEvent(new Event('input',{bubbles:true}));
+  animateControl(buttonEl);
+  const svg=buttonEl.querySelector('svg');
+  svg?.animate?.([{transform:'rotate(0) scale(1)'},{transform:'rotate(-22deg) scale(1.12)'},{transform:'rotate(18deg) scale(1.05)'},{transform:'rotate(0) scale(1)'}],{duration:typeof motionDuration==='function'?motionDuration(350):350,easing:'ease-out'});
+ }
  $('profile-random-name').addEventListener('click',()=>pickRandomNickname($('profile-theme').value,$('profile-nickname'),$('profile-random-name')));
  $('wizard-random-name').addEventListener('click',()=>pickRandomNickname(wizard?.theme||$('wizard-theme').value,$('wizard-nickname'),$('wizard-random-name')));
  const roleHelp=id=>({administrator:'Guardian: administers the shared shelf, profiles, and permissions.',adult:'Adult: browse and personalize the shelf, with Guardian approval for administration.',child:'Child: enjoy the allowed games without changing shared administration.'}[id]||'Custom role. Its permissions combine when multiple roles are enabled.');
@@ -27,12 +64,23 @@
  function roleColor(id){return id==='administrator'?palette.administrator:management?.roles?.[id]?.color||state.roleColors?.[id]||palette[roleTone(id)]||'#70b8ff';}
  function colorInput(kind,item,fallback){const input=$(kind+'-color');input.value=item?.color||fallback;input.dataset.initial=input.value;input.disabled=item?.id==='administrator';$(kind+'-color-field').dataset.tooltip=input.disabled?'GameShelf Guardians always use the Guardian gold color.':'Choose a '+kind+' color';}
  function chosenColor(kind,item){const input=$(kind+'-color');return input.disabled?'':input.value===input.dataset.initial?item?.color||'':input.value;}
- function roleBadge(id){const span=document.createElement('span');span.className='gs-role-badge';span.dataset.role=roleTone(id)||id;span.dataset.roleId=id;span.textContent=roleName(id);const color=management?.roles?.[id]?.color||state.roleColors?.[id];if(color&&id!=='administrator'){span.style.setProperty('--role-color',color);span.dataset.customColor='true';}span.dataset.tooltip=roleHelp(id);return span;}
+ // Retain the chosen ink. Add backing only on surfaces where it can disappear.
+ function roleHighlight(color){
+  const [r,g,b]=color.slice(1).match(/../g).map(hex=>{
+   const channel=parseInt(hex,16)/255;
+   return channel<=.04045?channel/12.92:Math.pow((channel+.055)/1.055,2.4);
+  });
+  const luminance=.2126*r+.7152*g+.0722*b;
+  if(luminance>.4)return 'light-dark(#101622, transparent)';
+  if(luminance<.08)return 'light-dark(transparent, #f4f7fb)';
+  return luminance>.179?'#000':'#fff';
+ }
+ function roleBadge(id){const span=document.createElement('span');span.className='gs-role-badge';span.dataset.role=roleTone(id)||id;span.dataset.roleId=id;span.textContent=roleName(id);const color=management?.roles?.[id]?.color||state.roleColors?.[id];if(/^#[0-9a-f]{6}$/i.test(color)&&id!=='administrator'){span.style.setProperty('--role-color',color,'important');span.style.setProperty('--role-highlight',roleHighlight(color));span.dataset.customColor='true';}span.dataset.tooltip=roleHelp(id);return span;}
  function roleBadges(roles,profile){const area=document.createElement('div');area.className='gs-profile-badges';for(const id of roles||[]){const badge=roleBadge(id);if(id==='administrator'&&profile?.usesGuardianPIN)badge.prepend(guardianMark(profile));area.append(badge);}return area;}
  function choice(text,value,checked){const label=document.createElement('label'),input=document.createElement('input');label.className='gs-profile-choice';input.type='checkbox';input.value=value;input.checked=checked;label.append(input,document.createTextNode(text));return label;}
  function clearIdentityState(){window.GameShelfLibraryView?.clear();if(document.body.classList.contains('gs-needs-setup'))return;if(typeof gamesCache!=='undefined')gamesCache=[];document.querySelectorAll('.gs-card').forEach(card=>card.remove());document.body.classList.add('gs-profile-required');}
  function persistIdentity(profile){const previous=localStorage.getItem('gameshelf:active-profile')||'',next=profile?.id||'';if(previous!==next){localStorage.setItem('gameshelf:playlist-profile:'+previous,localStorage.getItem('gameshelf:cart')||'[]');localStorage.setItem('gameshelf:cart',localStorage.getItem('gameshelf:playlist-profile:'+next)||'[]');for(const key of preferenceKeys)localStorage.removeItem('gameshelf:'+key);}if(profile)importPreferences(profile.preferences||{});localStorage.setItem('gameshelf:active-profile',next);sessionStorage.setItem('gameshelf:profile-context',next);}
- const genericUser='<svg viewBox="0 0 100 100" aria-hidden="true"><circle cx="50" cy="33" r="14.5"/><path d="M21 100V83c0-17 12.5-31 29-31s29 14 29 31v17Z"/></svg>';
+ const genericUser='<svg viewBox="0 0 100 100" aria-hidden="true"><circle cx="50" cy="33" r="14.5"/><path d="M13 100V83c0-17 16-31 37-31s37 14 37 31v17Z"/></svg>';
  function avatarImage(value){if(!value){const placeholder=document.createElement('span');placeholder.className='gs-profile-placeholder';placeholder.innerHTML=genericUser;return placeholder;}const img=document.createElement('img');img.alt='';img.loading='lazy';img.addEventListener('error',()=>{if(img.isConnected)img.replaceWith(avatarImage(''));},{once:true});img.src=GameShelfAvatars.url(value);return img;}
  function editorPhoto(value){const button=$('profile-photo'),img=$('profile-photo-image'),hasPhoto=!!value;button.classList.toggle('has-photo',hasPhoto);img.hidden=!hasPhoto;if(hasPhoto)img.src=GameShelfAvatars.url(value);else img.removeAttribute('src');}
  function selfPhoto(value){const button=$('profile-self-photo'),img=$('profile-self-image'),hasPhoto=!!value;button.classList.toggle('has-photo',hasPhoto);img.hidden=!hasPhoto;button.querySelector('.gs-profile-placeholder')?.remove();if(hasPhoto)img.src=GameShelfAvatars.url(value);else {img.removeAttribute('src');button.prepend(avatarImage(''));}}
@@ -65,12 +113,10 @@
   const borderV=(parseFloat(style.borderTopWidth)||0)+(parseFloat(style.borderBottomWidth)||0);
   const padding=parseFloat(style.paddingLeft)+parseFloat(style.paddingRight)+borderH;
   const padV=parseFloat(style.paddingTop)+parseFloat(style.paddingBottom)+borderV;
-  const headerEl=dialog.querySelector('.gs-settings-header'),footerEl=dialog.querySelector('.gs-profile-picker-footer');
+  const headerEl=dialog.querySelector('.gs-settings-header');
   const headerH=dialog.open?(headerEl?.getBoundingClientRect().height/scale||36):36;
-  const footerH=dialog.open?(footerEl?.getBoundingClientRect().height/scale||44):44;
   const headerMB=headerEl?(parseFloat(getComputedStyle(headerEl).marginBottom)||0):16;
-  const footerMT=footerEl?(parseFloat(getComputedStyle(footerEl).marginTop)||0):22;
-  const chrome=Math.ceil(padV+headerH+headerMB+footerH+footerMT);
+  const chrome=Math.ceil(padV+headerH+headerMB);
   const maxDialogH=(innerHeight-24)/scale;
   const width=Math.max(130,innerWidth/scale-32-padding),availHeight=Math.max(72,Math.floor(maxDialogH-chrome)),gap=12,count=Math.max(1,state.profiles.length);
   const minTile=Math.min(130,availHeight);
@@ -109,7 +155,7 @@
  function renderPicker(canClose=false){
   window.GameShelfTheme?.setSignedOut?.(state.enabled&&!state.active);
   $('profile-picker-list').replaceChildren();$('profile-picker-close').hidden=!canClose;$('profile-sign-out').hidden=!state.active;
-  for(const profile of state.profiles){const item=button('',async()=>{if(profile.pinRequired===false)await loginProfile(profile,'');else await GameShelfAccess.promptPIN(profile.nickname,pin=>loginProfile(profile,pin));});item.classList.add('gs-profile-tile');item.setAttribute('aria-label',profile.nickname);const caption=document.createElement('div'),name=document.createElement('span');caption.className='gs-profile-caption';name.className='gs-profile-name';name.textContent=profile.nickname;caption.append(name,roleBadges(profile.roles,profile));item.append(avatarImage(profile.avatar),caption);$('profile-picker-list').append(item);}
+  for(const profile of state.profiles){const item=button('',async()=>{if(profile.pinRequired===false)await loginProfile(profile,'');else await GameShelfAccess.promptPIN(profile.nickname,pin=>loginProfile(profile,pin));});item.className='gs-profile-tile';item.autofocus=!$('profile-picker-list').children.length;item.setAttribute('aria-label',profile.nickname);const caption=document.createElement('div'),name=document.createElement('span');caption.className='gs-profile-caption';name.className='gs-profile-name';name.textContent=profile.nickname;caption.append(name,roleBadges(profile.roles,profile));item.append(avatarImage(profile.avatar),caption);$('profile-picker-list').append(item);}
   if(!state.profiles.length){const p=document.createElement('p');p.textContent='Ask a Guardian to add a profile.';$('profile-picker-list').append(p);}layoutPicker();if(!$('profile-picker').open)openModal($('profile-picker'));requestAnimationFrame(layoutPicker);
  }
 
@@ -191,13 +237,27 @@
   selfOpenVersion++;
   try{await request('/api/profiles/logout',{method:'POST'});clearIdentityState();sessionStorage.removeItem('gameshelf:profile-context');localStorage.setItem('gameshelf:profile-change',String(Date.now()));location.reload();}catch(error){notifyError(error);}
  }
+ // Re-enabling profiles revokes the shared shelf immediately. Finish the
+ // current settings visit before asking for a new identity.
+ let pickerPending=false;
+ function inProfileSettings(){return $('settings-dialog').open||$('family-controls-dialog').open||$('profiles-dialog').open;}
+ $('settings-dialog').addEventListener('close',()=>{
+  if(pickerPending&&!inProfileSettings())initialize().catch(notifyError);
+ });
  async function initialize(refresh=false){if(initializing){const ready=await initializing;if(!refresh)return ready;}initializing=(async()=>{state=await request('/api/profiles');if(typeof state.enabled!=='boolean')return true;$('profile-switcher').hidden=!state.enabled;
-  if(!state.enabled){closeProfileMenu(false);state.active=null;required=false;$('profile-picker').close();document.body.classList.remove('gs-profile-required');}
+  if(!state.enabled){pickerPending=false;closeProfileMenu(false);state.active=null;required=false;$('profile-picker').close();document.body.classList.remove('gs-profile-required');}
   window.GameShelfTheme?.setSignedOut?.(state.enabled&&!state.active);
   switcherPhoto(state.active?.avatar||'');
   if(state.active){const old=sessionStorage.getItem('gameshelf:profile-context'),changed=old!==state.active.id||Object.entries(state.active.preferences||{}).some(([key,value])=>preferenceKeys.includes(key)&&localStorage.getItem('gameshelf:'+key)!==value);persistIdentity(state.active);if(changed){location.reload();return false;}syncSwitcherLabel(state.active);}
   else {closeProfileMenu(false);syncSwitcherLabel(null);if(!state.enabled&&localStorage.getItem('gameshelf:active-profile'))persistIdentity(null);}
-  if(state.enabled&&state.needsProfile){closeProfileMenu(false);required=true;clearIdentityState();document.body.classList.remove('gs-booting');renderPicker();return false;}document.body.classList.remove('gs-profile-required');required=false;return true;
+  if(state.enabled&&state.needsProfile){
+   closeProfileMenu(false);required=true;clearIdentityState();document.body.classList.remove('gs-booting');
+   if(pickerPending&&inProfileSettings())return false;
+   pickerPending=false;
+   renderPicker();return false;
+  }
+  pickerPending=false;
+  document.body.classList.remove('gs-profile-required');required=false;return true;
  })();try{return await initializing;}finally{initializing=null;}}
  function offerTour(){if(!document.body.classList.contains('gs-needs-setup')&&state.active&&sessionStorage.getItem('gameshelf:profile-tour')===state.active.id){sessionStorage.removeItem('gameshelf:profile-tour');GameShelfTour.prepare();GameShelfTour.offer();}}
  $('profile-switcher').addEventListener('click',async event=>{
@@ -267,7 +327,7 @@
  $('profile-sign-out').addEventListener('click',signOutProfile);
  $('profile-guardian').addEventListener('click',()=>GameShelfAccess.openFamily().catch(notifyError));
  addEventListener('storage',event=>{if(event.key==='gameshelf:profile-change'){clearIdentityState();location.reload();}});
- addEventListener('focus',async()=>{if(!state.enabled||management)return;try{const next=await request('/api/profiles');if(next.needsProfile||next.active?.id!==state.active?.id){clearIdentityState();location.reload();}}catch{}});
+ addEventListener('focus',async()=>{if(!state.enabled||management||(pickerPending&&inProfileSettings()))return;try{const next=await request('/api/profiles');if(next.needsProfile||next.active?.id!==state.active?.id){clearIdentityState();location.reload();}}catch{}});
  function setFamilyActions(enabled){
   for(const id of ['family-open-profiles','family-configure']){
    const button=$(id),row=button.closest('.gs-settings-backup');
@@ -457,7 +517,14 @@
    if(!enabled&&!await confirmDisableProfiles())return;
    if(!enabled&&!await GameShelfAccess.fresh(['admin']))return;
    await request('/api/profiles',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({operation:'configure',enabled})});
-   if(enabled)clearIdentityState();state.enabled=enabled;enabledDraft=enabled;if(!enabled){persistIdentity(null);await initialize(true);await GameShelfAccess.refresh();await loadServerSettings();await loadGames();}
+   state.enabled=enabled;enabledDraft=enabled;if(management)management.enabled=enabled;
+   pickerPending=enabled&&!document.body.classList.contains('gs-needs-setup');
+   if(enabled){
+    clearIdentityState();
+    if(pickerPending&&!inProfileSettings())await initialize(true);
+   }else{
+    persistIdentity(null);await initialize(true);await GameShelfAccess.refresh();await loadServerSettings();await loadGames();
+   }
    showNotification(enabled?'Family Profiles enabled.':'Family Profiles turned off.');
   }catch(error){notifyError(error);}finally{try{await refreshControls();}catch(error){input.checked=state.enabled;setFamilyActions(state.enabled);notifyError(error);}input.disabled=false;}
  });
