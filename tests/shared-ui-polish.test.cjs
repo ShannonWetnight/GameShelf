@@ -636,3 +636,152 @@ test('profile picker stays within viewport vertically and keeps tiles/header act
   assert.equal(r.lastReachable,true,JSON.stringify({width,height,scale,count,r}));
  }
 });
+
+test('seasonal themes maintain contrast, non-blocking overlays, reduced-motion compliance, and short-landscape/zoom usability',()=>{
+ const r=fullUI(`
+  window.libraryViewGames=Array.from({length:6},(_,i)=>({id:'s'+i,name:'Season Game '+(i+1),hasCover:false,favorite:i===0,path:'/library/S'+i,fileCount:1,sizeBytes:1024*(i+1)}));
+  await loadGames();await pause(60);
+  const parseRGB=s=>{const m=s.match(/rgba?\\((\\d+),\\s*(\\d+),\\s*(\\d+)(?:,\\s*([\\d.]+))?\\)/);return m?{r:+m[1],g:+m[2],b:+m[3],a:m[4]===undefined?1:+m[4]}:null;};
+  const lum=c=>{const f=v=>{v/=255;return v<=0.03928?v/12.92:((v+0.055)/1.055)**2.4;};return 0.2126*f(c.r)+0.7152*f(c.g)+0.0722*f(c.b);};
+  const ratio=(a,b)=>{const l1=lum(a),l2=lum(b);return +((Math.max(l1,l2)+0.05)/(Math.min(l1,l2)+0.05)).toFixed(2);};
+  const tokenColor=v=>{const s=document.createElement('span');s.style.color='var('+v+')';document.body.append(s);const c=parseRGB(getComputedStyle(s).color);s.remove();return c;};
+  const hitOk=el=>{const b=el.getBoundingClientRect();const h=document.elementFromPoint(b.left+b.width/2,b.top+b.height/2);return Boolean(h&&(h===el||el.contains(h)));};
+  result.themes=[];
+  for(const theme of ['spring','summer','winter']){
+   document.documentElement.dataset.theme=theme;document.body.dataset.theme=theme;
+   window.GameShelfSeasons?.setTheme(theme,()=>animationSpeed);
+   await pause(50);
+   if(theme==='winter')GameShelfSeasons.triggerSantaFlyby();
+   await pause(40);
+   const canvas=document.querySelector('.gs-season-canvas'),strand=document.querySelector('.gs-winter-strand');
+   const bg=parseRGB(getComputedStyle(document.body).backgroundColor);
+   const bgElev=parseRGB(getComputedStyle($('settings-dialog')).backgroundColor);
+   const cardBg=parseRGB(getComputedStyle(document.querySelector('.gs-card')).backgroundColor);
+   const text=parseRGB(getComputedStyle(document.body).color);
+   const muted=tokenColor('--text-muted'),accent=tokenColor('--accent'),danger=tokenColor('--danger');
+   const headerOk=['gs-home-trigger','search-input','sort-button','view-toggle','random-game','open-cart','build-info'].every(id=>hitOk($(id)));
+   const cardInfo=document.querySelector('.gs-card .gs-card-info');
+   cardInfo.focus();await pause(260);
+   const movingNormal=GameShelfSeasons.moving;
+   const sp=$('animation-speed');sp.value='0';sp.dispatchEvent(new Event('change'));await pause(40);
+   const movingOff=GameShelfSeasons.moving,flybyOff=theme==='winter'?GameShelfSeasons.triggerSantaFlyby():false;
+   sp.value='1';sp.dispatchEvent(new Event('change'));await pause(40);
+   result.themes.push({
+    theme,
+    canvasOk:Boolean(canvas)&&getComputedStyle(canvas).pointerEvents==='none'&&canvas.getAttribute('aria-hidden')==='true',
+    strandOk:theme!=='winter'||(Boolean(strand)&&getComputedStyle(strand).pointerEvents==='none'&&strand.getAttribute('aria-hidden')==='true'),
+    overflowX:Math.max(0,document.documentElement.scrollWidth-innerWidth),
+    headerOk,
+    cardInfoOk:hitOk(cardInfo),
+    movingNormal,movingOff,flybyOff,
+    contrasts:{textOnBg:ratio(text,bg),textOnElev:ratio(text,bgElev),mutedOnElev:ratio(muted,bgElev),mutedOnCard:ratio(muted,cardBg),accentOnElev:ratio(accent,bgElev),dangerOnElev:ratio(danger,bgElev)}
+   });
+  }
+  document.documentElement.dataset.theme='classic';document.body.dataset.theme='classic';
+  window.GameShelfSeasons?.setTheme('classic',()=>animationSpeed);await pause(30);
+  result.cleaned=document.querySelectorAll('.gs-season-canvas,.gs-winter-strand').length===0&&!GameShelfSeasons.moving;
+ `,{width:1280,height:900,live:true,motion:1});
+ for(const t of r.themes){
+  assert.equal(t.canvasOk,true,JSON.stringify(t));
+  assert.equal(t.strandOk,true,JSON.stringify(t));
+  assert.equal(t.overflowX,0,JSON.stringify(t));
+  assert.equal(t.headerOk,true,JSON.stringify(t));
+  assert.equal(t.cardInfoOk,true,JSON.stringify(t));
+  assert.equal(t.movingNormal,true,JSON.stringify(t));
+  assert.equal(t.movingOff,false,JSON.stringify(t));
+  assert.equal(t.flybyOff,false,JSON.stringify(t));
+  for(const [k,v] of Object.entries(t.contrasts))assert.ok(v>=4.5,`${t.theme}.${k}=${v}`);
+ }
+ assert.equal(r.cleaned,true);
+
+ for(const [width,height,scale] of [[667,375,1],[568,320,1],[640,360,1.25]]){
+  const vp=fullUI(`
+   window.libraryViewGames=Array.from({length:4},(_,i)=>({id:'g'+i,name:'Game '+(i+1),hasCover:false,favorite:i===0,path:'/library/G'+i,fileCount:1,sizeBytes:1024}));
+   await loadGames();await pause(60);
+   dynamicScale=false;uiScale=${scale};applyUIScale();
+   document.documentElement.dataset.theme='winter';document.body.dataset.theme='winter';
+   window.GameShelfSeasons?.setTheme('winter',()=>animationSpeed);await pause(40);
+   $('random-game').click();await pause(80);
+   const inView=el=>{const b=el.getBoundingClientRect();return b.left>=-1&&b.right<=innerWidth+1&&b.top>=-1&&b.bottom<=innerHeight+1;};
+   result.spotlightOk=['roll-options','reroll-game','return-library'].every(id=>inView($(id)));
+   $('roll-options').click();await pause(60);
+   result.rollPanelOk=inView($('roll-panel'))&&$('roll-panel').scrollWidth<=$('roll-panel').clientWidth+2;
+   $('return-library').click();await pause(40);
+   result.pageOverflowX=Math.max(0,document.documentElement.scrollWidth-innerWidth);
+  `,{width,height,withProfiles:true,configured:false,live:true,motion:0});
+  assert.equal(vp.spotlightOk,true,JSON.stringify({width,height,scale,vp}));
+  assert.equal(vp.rollPanelOk,true,JSON.stringify({width,height,scale,vp}));
+  assert.ok(vp.pageOverflowX<=1,JSON.stringify({width,height,scale,vp}));
+ }
+});
+
+test('Role Editor keeps Downloads and Save reachable at short landscape scales and desktop',()=>{
+ for(const [width,height,scale] of [[667,375,1],[568,320,1],[640,360,1.25],[640,360,1.5],[1280,900,1]]){
+  const vp=fullUI(`
+   dynamicScale=false;uiScale=${scale};applyUIScale();
+   document.documentElement.dataset.theme='winter';document.body.dataset.theme='winter';
+   window.GameShelfSeasons?.setTheme('winter',()=>animationSpeed);await pause(40);
+   await GameShelfProfiles.open();await waitForUI(()=>$('profiles-dialog').open,'profiles');
+   $('roles-manage').click();await waitForUI(()=>$('roles-manager-dialog').open,'roles');
+   $('role-add').click();await waitForUI(()=>$('role-editor-dialog').open,'role editor');
+   const re=$('role-editor-dialog');
+   result.roleOverflowY=getComputedStyle(re).overflowY;
+   const rules=$('role-rules'),columns=rules.querySelector('.gs-role-columns');
+   const reachable=el=>{
+    el.scrollIntoView({block:'center'});
+    const b=el.getBoundingClientRect();
+    return b.left>=-1&&b.right<=innerWidth+1&&b.top>=-1&&b.bottom<=innerHeight+1&&
+     el.contains(document.elementFromPoint(b.left+b.width/2,b.top+b.height/2));
+   };
+   result.downloadsHit=reachable(rules.querySelector('[aria-label="Show Downloads controls"]'));
+   result.rulesFit=rules.scrollWidth<=rules.clientWidth&&re.scrollWidth<=re.clientWidth;
+   result.columns=getComputedStyle(columns).display;
+   result.sticky=Math.abs(columns.getBoundingClientRect().top-rules.getBoundingClientRect().top)<=1;
+   result.roleSaveHit=reachable($('role-editor-save'));
+   result.pageOverflowX=Math.max(0,document.documentElement.scrollWidth-innerWidth);
+  `,{width,height,withProfiles:true,configured:false,live:true,motion:0});
+  assert.equal(vp.roleOverflowY,'auto',JSON.stringify({width,height,scale,vp}));
+  assert.equal(vp.rulesFit,true,JSON.stringify({width,height,scale,vp}));
+  assert.equal(vp.downloadsHit,true,JSON.stringify({width,height,scale,vp}));
+  if(scale===1.5)assert.equal(vp.columns,'none');
+  if(width===1280){assert.equal(vp.columns,'grid');assert.equal(vp.sticky,true);}
+  assert.equal(vp.roleSaveHit,true,JSON.stringify({width,height,scale,vp}));
+  assert.ok(vp.pageOverflowX<=1,JSON.stringify({width,height,scale,vp}));
+ }
+});
+
+test('nested dialog Escape closes only the topmost modal and restores focus one level at a time across motion modes',()=>{
+ for(const motion of [0,1]){
+  const r=fullUI(`
+   profileState.profiles=[{id:'p1',nickname:'Jamie',roles:['child'],pinRequired:true,hasSavedPIN:true,allLibraries:true,allGames:true}];
+   await GameShelfProfiles.open();
+   await waitForUI(()=>$('profiles-dialog').open,'profiles');
+   $('roles-manage').focus();$('roles-manage').click();
+   await waitForUI(()=>$('roles-manager-dialog').open,'roles');
+   $('role-add').focus();$('role-add').click();
+   await waitForUI(()=>$('role-editor-dialog').open,'role editor');
+   const mode=$('role-rules').querySelector('.gs-role-mode');
+   mode.value='disable';mode.dispatchEvent(new Event('change',{bubbles:true}));
+   const tpl=$('role-template');
+   tpl.focus();tpl.value='adult';tpl.dispatchEvent(new Event('change',{bubbles:true}));
+   await waitForUI(()=>$('role-template-confirm-dialog').open,'template confirm');
+   document.activeElement.dispatchEvent(new KeyboardEvent('keydown',{key:'Escape',bubbles:true,cancelable:true}));
+   await waitForUI(()=>!$('role-template-confirm-dialog').open,'template confirm closed');await pause(20);
+   result.afterTplEsc={confirmOpen:$('role-template-confirm-dialog').open,editorOpen:$('role-editor-dialog').open,rolesOpen:$('roles-manager-dialog').open,profilesOpen:$('profiles-dialog').open,focus:document.activeElement?.id,tplReverted:tpl.value};
+   document.activeElement.dispatchEvent(new KeyboardEvent('keydown',{key:'Escape',bubbles:true,cancelable:true}));
+   await waitForUI(()=>!$('role-editor-dialog').open,'role editor closed');await pause(20);
+   result.afterRoleEsc={editorOpen:$('role-editor-dialog').open,rolesOpen:$('roles-manager-dialog').open,focus:document.activeElement?.id};
+   $('roles-manager-close').click();
+   await waitForUI(()=>!$('roles-manager-dialog').open,'roles manager closed');await pause(20);
+   const remBtn=$('profiles-list').querySelector('[aria-label="Remove Jamie"]');
+   remBtn.focus();remBtn.click();
+   await waitForUI(()=>$('profile-remove-dialog').open,'remove dialog');
+   document.activeElement.dispatchEvent(new KeyboardEvent('keydown',{key:'Escape',bubbles:true,cancelable:true}));
+   await waitForUI(()=>!$('profile-remove-dialog').open,'remove dialog closed');await pause(20);
+   result.afterRemEsc={removeOpen:$('profile-remove-dialog').open,profilesOpen:$('profiles-dialog').open,focus:document.activeElement?.getAttribute?.('aria-label')||document.activeElement?.id};
+  `,{withProfiles:true,configured:false,live:true,motion});
+  assert.deepEqual(r.afterTplEsc,{confirmOpen:false,editorOpen:true,rolesOpen:true,profilesOpen:true,focus:'role-template',tplReverted:'child'},`motion=${motion}`);
+  assert.deepEqual(r.afterRoleEsc,{editorOpen:false,rolesOpen:true,focus:'role-add'},`motion=${motion}`);
+  assert.deepEqual(r.afterRemEsc,{removeOpen:false,profilesOpen:true,focus:'Remove Jamie'},`motion=${motion}`);
+ }
+});

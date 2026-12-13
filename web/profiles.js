@@ -144,7 +144,7 @@
  function renderPicker(canClose=false){
   window.GameShelfTheme?.setSignedOut?.(state.enabled&&!state.active);
   $('profile-picker-list').replaceChildren();$('profile-picker-close').hidden=!canClose;$('profile-sign-out').hidden=!state.active;
-  for(const profile of state.profiles){const item=button('',async()=>{if(profile.pinRequired===false)await loginProfile(profile,'');else await GameShelfAccess.promptPIN(profile.nickname,pin=>loginProfile(profile,pin));});item.className='gs-profile-tile';item.autofocus=!$('profile-picker-list').children.length;item.setAttribute('aria-label',profile.nickname);const caption=document.createElement('div'),name=document.createElement('span');caption.className='gs-profile-caption';name.className='gs-profile-name';name.textContent=profile.nickname;caption.append(name,roleBadges(profile.roles,profile));item.append(avatarImage(profile.avatar),caption);$('profile-picker-list').append(item);}
+  for(const profile of state.profiles){const item=button('',async()=>{if(profile.pinRequired===false)await loginProfile(profile,'');else await GameShelfAccess.promptPIN(profile.nickname,pin=>loginProfile(profile,pin));});item.className='gs-profile-tile';item.autofocus=!$('profile-picker-list').children.length;item.setAttribute('aria-label',profile.nickname);const caption=document.createElement('div'),name=document.createElement('span'),badges=roleBadges(profile.roles,profile),badge=badges.querySelector('.gs-role-badge');if(badge){badge.id='profile-tile-role-'+$('profile-picker-list').children.length;item.setAttribute('aria-describedby',badge.id);}caption.className='gs-profile-caption';name.className='gs-profile-name';name.textContent=profile.nickname;caption.append(name,badges);item.append(avatarImage(profile.avatar),caption);$('profile-picker-list').append(item);}
   if(!state.profiles.length){const p=document.createElement('p');p.textContent='Ask a Guardian to add a profile.';$('profile-picker-list').append(p);}layoutPicker();if(!$('profile-picker').open)openModal($('profile-picker'));requestAnimationFrame(layoutPicker);
  }
 
@@ -531,7 +531,30 @@
  }
  $('wizard-photo-image').addEventListener('error',()=>{const img=$('wizard-photo-image');if(!img.getAttribute('src'))return;wizardPhoto('');});
  function restoreWizardTheme(){if(!wizardThemePreviewed)return Promise.resolve();wizardThemePreviewed=false;return window.GameShelfTheme?.restore();}
- function setWizardError(message=''){ $('wizard-status').textContent=message; }
+ function syncInvalidFields(allIds,statusId,message='',targets=[]){
+  const status=statusId?$(statusId):null;
+  if(status)status.textContent=message;
+  const active=new Set(targets.filter(Boolean));
+  for(const id of allIds){
+   const el=$(id);
+   if(!el)continue;
+   const describedBy=(el.getAttribute('aria-describedby')||'').split(/\s+/).filter(token=>token&&token!==statusId);
+   if(message&&active.has(el)){
+    el.setAttribute('aria-invalid','true');
+    if(statusId){
+     el.setAttribute('aria-errormessage',statusId);
+     el.setAttribute('aria-describedby',[statusId,...describedBy].join(' '));
+    }
+   }else{
+    el.removeAttribute('aria-invalid');
+    el.removeAttribute('aria-errormessage');
+    if(describedBy.length)el.setAttribute('aria-describedby',describedBy.join(' '));
+    else el.removeAttribute('aria-describedby');
+   }
+  }
+ }
+ const wizardInvalidIds=['wizard-nickname','wizard-role-choices','wizard-new-pin','wizard-confirm-pin'];
+ function setWizardError(message='',targets=[]){ syncInvalidFields(wizardInvalidIds,'wizard-status',message,targets); }
  function resetWizardActionState(){
   $('wizard-create').disabled=false;$('wizard-create').removeAttribute('aria-busy');$('wizard-back').disabled=false;
  }
@@ -817,11 +840,11 @@
   if(wizard.step===0){
    wizard.nickname=$('wizard-nickname').value.trim();
    wizard.theme=$('wizard-theme').value;
-   if(!wizard.nickname){setWizardError('Choose a nickname.');showNotification('Choose a nickname.','error');$('wizard-nickname').focus();return;}
+   if(!wizard.nickname){setWizardError('Choose a nickname.',[$('wizard-nickname')]);showNotification('Choose a nickname.','error');$('wizard-nickname').focus();return;}
   }
   if(wizard.step===1){
-   if(!wizard.role||!management?.roles?.[wizard.role]){setWizardError('Choose a role.');showNotification('Choose a role.','error');$('wizard-role-choices').querySelector('input:not(:disabled)')?.focus();return;}
-   if(wizard.role==='administrator'&&!wizard.bootstrapFirstGuardian&&!wizard.linkGuardianID&&!canAssignGuardian()){setWizardError('Both Guardian slots are already linked to profiles.');showNotification('Both Guardian slots are already linked to profiles.','error');$('wizard-role-choices').querySelector('input:not(:disabled)')?.focus();return;}
+   if(!wizard.role||!management?.roles?.[wizard.role]){setWizardError('Choose a role.',[$('wizard-role-choices')]);showNotification('Choose a role.','error');$('wizard-role-choices').querySelector('input:not(:disabled)')?.focus();return;}
+   if(wizard.role==='administrator'&&!wizard.bootstrapFirstGuardian&&!wizard.linkGuardianID&&!canAssignGuardian()){setWizardError('Both Guardian slots are already linked to profiles.',[$('wizard-role-choices')]);showNotification('Both Guardian slots are already linked to profiles.','error');$('wizard-role-choices').querySelector('input:not(:disabled)')?.focus();return;}
    if(wizard.role!=='administrator'&&wizard.avatar==='builtin:ember-knight')wizard.avatar='';
   }
   if(wizard.step<2){wizard.step++;renderWizardStep(true);}
@@ -839,11 +862,11 @@
   if(createBtn.disabled)return;
   const isGuardian=wizard.role==='administrator',linkingExisting=wizardIsLinkingExisting();
   wizard.nickname=wizard.nickname.trim();
-  if(!wizard.nickname){wizard.step=0;renderWizardStep(true);setWizardError('Choose a nickname.');return;}
+  if(!wizard.nickname){wizard.step=0;renderWizardStep(true);setWizardError('Choose a nickname.',[$('wizard-nickname')]);return;}
   if(!isGuardian&&wizard.pinRequired||isGuardian&&!linkingExisting){
    wizard.pin=$('wizard-new-pin').value;wizard.confirmPIN=$('wizard-confirm-pin').value;
    if(!/^\d{4}$/.test(wizard.pin)||wizard.pin!==wizard.confirmPIN){
-    setWizardError('Enter the same 4-digit PIN twice.');
+    setWizardError('Enter the same 4-digit PIN twice.',[$('wizard-new-pin'),$('wizard-confirm-pin')]);
     showNotification('Enter the same 4-digit PIN twice.','error');
     focusWhenDialogTop($('profile-wizard-dialog'),$('wizard-new-pin'));
     return;
@@ -963,12 +986,14 @@
  });
 
  /* Promote an existing ordinary profile to Guardian from Edit Profile. */
+ const promoteInvalidIds=['guardian-promote-pin','guardian-promote-confirm'];
+ function setPromoteError(message='',targets=[]){ syncInvalidFields(promoteInvalidIds,'guardian-promote-status',message,targets); }
  function syncPromoteDialog(){
   const mode=$('guardian-promote-slot').value||'';
   const isNew=mode.startsWith('new:');
   $('guardian-promote-pin-fields').hidden=!isNew;
   $('guardian-promote-pin').disabled=!isNew;$('guardian-promote-confirm').disabled=!isNew;
-  $('guardian-promote-status').textContent='';
+  setPromoteError('');
   if(isNew){
    $('guardian-promote-intro').textContent='Promote '+(editing?.nickname||'this profile')+' to GameShelf Guardian. Choose a 4-digit Guardian PIN; its personal PIN will be replaced and it will receive full administrative access.';
   }else{
@@ -989,7 +1014,8 @@
  }
  $('guardian-promote-slot').addEventListener('change',syncPromoteDialog);
  for(const id of ['guardian-promote-close','guardian-promote-cancel'])$(id).addEventListener('click',()=>$('guardian-promote-dialog').close());
- $('guardian-promote-dialog').addEventListener('close',()=>{if($('guardian-promote-dialog').open)return;$('guardian-promote-pin').value='';$('guardian-promote-confirm').value='';$('guardian-promote-status').textContent='';});
+ for(const id of promoteInvalidIds)$(id).addEventListener('input',()=>setPromoteError(''));
+ $('guardian-promote-dialog').addEventListener('close',()=>{if($('guardian-promote-dialog').open)return;$('guardian-promote-pin').value='';$('guardian-promote-confirm').value='';setPromoteError('');});
  closeOnBackdropClick($('guardian-promote-dialog'));
  $('guardian-promote-confirm-btn').addEventListener('click',async()=>{
   const btn=$('guardian-promote-confirm-btn');if(btn.disabled||!editing?.id)return;
@@ -998,7 +1024,7 @@
   const slot=mode.slice(isNew?4:5);
   const pin=$('guardian-promote-pin').value,confirmPIN=$('guardian-promote-confirm').value;
   if(isNew&&(!/^\d{4}$/.test(pin)||pin!==confirmPIN)){
-   $('guardian-promote-status').textContent='Enter the same 4-digit PIN twice.';
+   setPromoteError('Enter the same 4-digit PIN twice.',[$('guardian-promote-pin'),$('guardian-promote-confirm')]);
    showNotification('Enter the same 4-digit PIN twice.','error');
    $('guardian-promote-pin').focus();
    return;
@@ -1116,7 +1142,8 @@
   $('profile-guardian-select-field').hidden=true;$('profile-remove-pin').hidden=linked||!editing.hasSavedPIN;$('profile-remove-pin').textContent=linked?'Remove Guardian':'Remove PIN';$('profile-reset-pin').hidden=linked||!editing.hasSavedPIN;$('profile-remove-pin').disabled=false;
   $('profile-force-pin').disabled=!checkbox.checked;if(!checkbox.checked)$('profile-force-pin').checked=false;
   $('profile-require-pin-option').querySelector('span').dataset.tooltip='Ask for a 4-digit PIN when opening this profile.';
-  const expanded=checkbox.checked&&!linked,area=$('profile-pin-fields');area.classList.toggle('is-expanded',expanded);area.inert=!expanded;area.setAttribute('aria-hidden',String(!expanded));if(!expanded){$('profile-new-pin').value='';$('profile-confirm-pin').value='';}
+  const expanded=checkbox.checked&&!linked,area=$('profile-pin-fields');area.classList.toggle('is-expanded',expanded);area.inert=!expanded;area.setAttribute('aria-hidden',String(!expanded));
+  if(!expanded){$('profile-new-pin').value='';$('profile-confirm-pin').value='';clearEditPINInvalid();}
   if(linked){$('profile-all-libraries').checked=true;$('profile-all-games').checked=true;syncAssignments();}
   const accessNote=$('profile-guardian-access-note');if(accessNote)accessNote.hidden=!linked;
   for(const id of ['profile-all-libraries','profile-all-games']){$(id).disabled=linked;if(linked&&accessNote)$(id).setAttribute('aria-describedby','profile-guardian-access-note');else $(id).removeAttribute('aria-describedby');}
@@ -1131,15 +1158,21 @@
  $('profile-photo').addEventListener('click',async()=>{if(!editing||$('profile-editor-save').disabled)return;const version=editVersion;const chosen=await GameShelfAvatars.choose(editing.avatar,{guardian:selectedRole()==='administrator'});if(chosen===null||!editing||version!==editVersion||!$('profile-editor-dialog').open)return;editing.avatar=chosen;editing.clearAvatar=chosen==='';editorPhoto(chosen);showNotification(chosen?'Profile photo selected. Save the profile to apply.':'Profile photo cleared. Save the profile to apply.');});
  function restoreProfileTheme(){if(!themePreviewed)return Promise.resolve();themePreviewed=false;return window.GameShelfTheme?.restore();}
  $('profile-theme').addEventListener('change',()=>{themePreviewed=true;window.GameShelfTheme?.preview($('profile-theme').value);});
+ const editPINIds=['profile-new-pin','profile-confirm-pin'];
+ const editInvalidIds=['profile-nickname',...editPINIds];
+ function clearEditPINInvalid(){for(const id of editPINIds)$(id).removeAttribute('aria-invalid');}
+ $('profile-nickname').addEventListener('input',()=>$('profile-nickname').removeAttribute('aria-invalid'));
+ for(const id of editPINIds)$(id).addEventListener('input',clearEditPINInvalid);
  async function saveEditedProfile(skipWarning=false){
   const save=$('profile-editor-save');if(save.disabled||!editing)return;
+  for(const id of editInvalidIds)$(id).removeAttribute('aria-invalid');
   const nickname=$('profile-nickname').value.trim(),role=selectedRole();
-  if(!nickname&&!role){showNotification('Choose a nickname and at least one role.','error');$('profile-nickname').focus();return;}
-  if(!nickname){showNotification('Choose a nickname.','error');$('profile-nickname').focus();return;}
+  if(!nickname&&!role){$('profile-nickname').setAttribute('aria-invalid','true');showNotification('Choose a nickname and at least one role.','error');$('profile-nickname').focus();return;}
+  if(!nickname){$('profile-nickname').setAttribute('aria-invalid','true');showNotification('Choose a nickname.','error');$('profile-nickname').focus();return;}
   if(!role){showNotification('Choose at least one role.','error');$('profile-role-choices').querySelector('input:not(:disabled)')?.focus();return;}
   if(skipWarning)editing.libraryApproved=true;if(!editing.libraryApproved&&!$('profile-all-libraries').checked&&!editing.selectedLibraries.size){openModal($('profile-no-library-dialog'));return;}
   const linked=$('profile-guardian-pin').checked,needsPIN=$('profile-require-pin').checked,pin=$('profile-new-pin').value;
-  if(needsPIN&&!linked&&(!editing.hasSavedPIN||editing.resetPIN||pin)&&(!/^\d{4}$/.test(pin)||pin!==$('profile-confirm-pin').value)){showNotification('Enter the same 4-digit PIN twice.','error');$('profile-new-pin').focus();return;}
+  if(needsPIN&&!linked&&(!editing.hasSavedPIN||editing.resetPIN||pin)&&(!/^\d{4}$/.test(pin)||pin!==$('profile-confirm-pin').value)){$('profile-new-pin').setAttribute('aria-invalid','true');$('profile-confirm-pin').setAttribute('aria-invalid','true');showNotification('Enter the same 4-digit PIN twice.','error');$('profile-new-pin').focus();return;}
   if(roleGrantsAdmin(role)&&!needsPIN&&!editing.adminApproved){adminWarningOwner='editor';openModal($('profile-admin-warning'));return;}
   const version=editVersion;
   save.disabled=true;save.setAttribute('aria-busy','true');
@@ -1158,7 +1191,7 @@
  }
  $('profile-editor-save').addEventListener('click',()=>saveEditedProfile());
  $('profile-no-library-save').addEventListener('click',()=>{$('profile-no-library-dialog').close();saveEditedProfile(true);});for(const id of ['profile-no-library-close','profile-no-library-back'])$(id).addEventListener('click',()=>$('profile-no-library-dialog').close());closeOnBackdropClick($('profile-no-library-dialog'));
- for(const id of ['profile-editor-close','profile-editor-cancel'])$(id).addEventListener('click',()=>$('profile-editor-dialog').close());$('profile-editor-dialog').addEventListener('close',()=>{if($('profile-editor-dialog').open)return;editVersion++;editing=null;$('profile-new-pin').value='';$('profile-confirm-pin').value='';restoreProfileTheme();});
+ for(const id of ['profile-editor-close','profile-editor-cancel'])$(id).addEventListener('click',()=>$('profile-editor-dialog').close());$('profile-editor-dialog').addEventListener('close',()=>{if($('profile-editor-dialog').open)return;editVersion++;editing=null;for(const id of editInvalidIds)$(id).removeAttribute('aria-invalid');$('profile-new-pin').value='';$('profile-confirm-pin').value='';restoreProfileTheme();});
   function renderRoleRules(rules = {}, target = 'role-rules') {
     GameShelfAccess.renderRules(target, {
       actions: management.actions,
@@ -1205,7 +1238,7 @@
     $('role-name').dataset.tooltip=locked?'Guardian permissions are fixed. You can change its display name.':'';
   }
   function syncRoleReset(){const defaults=management.roleDefaults?.[editingRole?.id];const changed=defaults&&($('role-name').value!==defaults.name||chosenColor('role',editingRole)!==(defaults.color||'')||[...$('role-rules').querySelectorAll('[data-action]')].some(row=>{const rule=defaults.rules[row.dataset.action]||{};return row.querySelector('.gs-role-mode').value!==(rule.mode||'allow')||row.querySelector('.gs-role-visible').checked===!!rule.hidden||(row.querySelector('.gs-role-level')?.value||'')!==(rule.level||management.levels?.[row.dataset.action]||'');}));showReset('role-reset',!!changed);}
-  $('role-color').addEventListener('input',()=>{syncRoleReset();});$('role-name').addEventListener('input',syncRoleReset);$('role-rules').addEventListener('change',()=>{roleRulesDirty=true;syncRoleReset();});
+  $('role-color').addEventListener('input',()=>{syncRoleReset();});$('role-name').addEventListener('input',()=>{$('role-name').removeAttribute('aria-invalid');syncRoleReset();});$('role-rules').addEventListener('change',()=>{roleRulesDirty=true;syncRoleReset();});
   function syncTemplateColor(){const selected=$('role-template').selectedOptions[0];if(selected?.dataset.role)$('role-template').dataset.role=selected.dataset.role;else delete $('role-template').dataset.role;}
   function applyRoleTemplate(templateID){
     roleTemplatePrev=templateID;
@@ -1228,6 +1261,7 @@
       pendingRoleTemplate=next;
       $('role-template-confirm-text').textContent='Copying '+roleName(next)+' will replace your unsaved permission changes.';
       openModal($('role-template-confirm-dialog'));
+      $('role-template-confirm-dialog')._returnFocus=$('role-template');
       return;
     }
     applyRoleTemplate(next);
@@ -1242,10 +1276,12 @@
     if (save.disabled) return;
     const name = $('role-name').value.trim();
     if (!name) {
+      $('role-name').setAttribute('aria-invalid', 'true');
       showNotification('Choose a role name.', 'error');
       $('role-name').focus();
       return;
     }
+    $('role-name').removeAttribute('aria-invalid');
     const version = roleEditVersion;
     save.disabled = true;
     save.setAttribute('aria-busy', 'true');
@@ -1280,7 +1316,7 @@
   });
   $('role-reset').addEventListener('click',()=>confirmRemove('Reset '+editingRole.name+' to its original defaults?',{operation:'resetRole',role:{id:editingRole.id}}));
   for(const id of ['role-editor-close','role-editor-cancel'])$(id).addEventListener('click',()=>$('role-editor-dialog').close());
-  $('role-editor-dialog').addEventListener('close',()=>{if($('role-editor-dialog').open)return;roleEditVersion++;roleRulesDirty=false;pendingRoleTemplate='';});
+  $('role-editor-dialog').addEventListener('close',()=>{if($('role-editor-dialog').open)return;$('role-name').removeAttribute('aria-invalid');roleEditVersion++;roleRulesDirty=false;pendingRoleTemplate='';});
   let guardianRemoval=null;
   function updateGuardianAcknowledgement(){
    const select=$('guardian-replacement-role'),option=select.selectedOptions[0],text=$('guardian-unlink-ack-text');
@@ -1336,6 +1372,9 @@
   for(const id of ['profile-admin-close','profile-admin-cancel'])$(id).addEventListener('click',()=>$('profile-admin-warning').close());closeOnBackdropClick($('profile-admin-warning'));
  $('profile-remove-pin').addEventListener('click',()=>{if($('profile-guardian-pin').checked){openGuardianRemoval(false,editing.guardianID);return;}editing.hasSavedPIN=false;editing.pinPreference=false;$('profile-require-pin').checked=false;syncProfilePIN();});$('profile-reset-pin').addEventListener('click',()=>{if($('profile-guardian-pin').checked){openGuardianPINSettings($('profile-guardian-select').value).catch(notifyError);return;}editing.resetPIN=true;editing.pinPreference=true;syncProfilePIN();$('profile-new-pin').focus({preventScroll:true});});
  let selfEditing=null,selfThemePreviewed=false,selfOpenVersion=0;
+ const selfInvalidIds=['profile-self-name','profile-self-current-pin','profile-self-pin','profile-self-confirm'];
+ function setSelfError(message='',targets=[]){ syncInvalidFields(selfInvalidIds,'profile-self-status',message,targets); }
+ for(const id of selfInvalidIds)$(id).addEventListener('input',()=>setSelfError(''));
  function restoreSelfTheme(){if(!selfThemePreviewed)return Promise.resolve();selfThemePreviewed=false;return window.GameShelfTheme?.restore();}
  async function openSelfEditor(profile,forcedChange=false,providedVersion=null){
   const version=providedVersion??++selfOpenVersion;
@@ -1381,6 +1420,7 @@
    $('profile-self-current-pin').value='';
    $('profile-self-pin').value='';
    $('profile-self-confirm').value='';
+   setSelfError('');
    selfThemePreviewed=false;
    openModal($('profile-self-dialog'));
   }catch(error){
@@ -1412,6 +1452,7 @@
   const section=$('profile-self-pin-section'),toggle=$('profile-self-toggle-pin');
   section.hidden=!section.hidden;
   toggle.setAttribute('aria-expanded',String(!section.hidden));
+  setSelfError('');
   if(section.hidden){
    for(const input of section.querySelectorAll('input'))input.value='';
   }else $('profile-self-current-pin').focus();
@@ -1419,20 +1460,21 @@
  $('profile-self-save').addEventListener('click',async()=>{
   const save=$('profile-self-save'),pinToggle=$('profile-self-toggle-pin');
   if(save.disabled||!selfEditing)return;
+  setSelfError('');
   const changeOnly=!!selfEditing.changeOnly;
   const changingPIN=!$('profile-self-pin-section').hidden;
   const currentPIN=changingPIN?$('profile-self-current-pin').value:'',pin=changingPIN?$('profile-self-pin').value:'',confirmPIN=changingPIN?$('profile-self-confirm').value:'';
   if(!changeOnly){
    const nickname=$('profile-self-name').value.trim();
-   if(!nickname){showNotification('Choose a nickname.','error');$('profile-self-name').focus();return;}
+   if(!nickname){setSelfError('Choose a nickname.',[$('profile-self-name')]);showNotification('Choose a nickname.','error');$('profile-self-name').focus();return;}
    if(pin||confirmPIN||currentPIN){
-    if(!selfEditing.pinConfigured){showNotification('This profile does not have a PIN configured.','error');return;}
-    if(!pin&&!confirmPIN){showNotification('Enter a new 4-digit PIN twice.','error');$('profile-self-pin').focus();return;}
-    if(!/^\d{4}$/.test(currentPIN)){showNotification(selfEditing.usesGuardianPIN?'Enter your current 4-digit Guardian PIN to change it.':'Enter your current 4-digit PIN to change it.','error');$('profile-self-current-pin').focus();return;}
-    if(!/^\d{4}$/.test(pin)||pin!==confirmPIN){showNotification('Enter the same 4-digit PIN twice.','error');$('profile-self-pin').focus();return;}
+    if(!selfEditing.pinConfigured){setSelfError('This profile does not have a PIN configured.');showNotification('This profile does not have a PIN configured.','error');return;}
+    if(!pin&&!confirmPIN){setSelfError('Enter a new 4-digit PIN twice.',[$('profile-self-pin'),$('profile-self-confirm')]);showNotification('Enter a new 4-digit PIN twice.','error');$('profile-self-pin').focus();return;}
+    if(!/^\d{4}$/.test(currentPIN)){const msg=selfEditing.usesGuardianPIN?'Enter your current 4-digit Guardian PIN to change it.':'Enter your current 4-digit PIN to change it.';setSelfError(msg,[$('profile-self-current-pin')]);showNotification(msg,'error');$('profile-self-current-pin').focus();return;}
+    if(!/^\d{4}$/.test(pin)||pin!==confirmPIN){setSelfError('Enter the same 4-digit PIN twice.',[$('profile-self-pin'),$('profile-self-confirm')]);showNotification('Enter the same 4-digit PIN twice.','error');$('profile-self-pin').focus();return;}
    }
   }else if(!/^\d{4}$/.test(pin)||pin!==confirmPIN){
-   showNotification('Enter the same 4-digit PIN twice.','error');$('profile-self-pin').focus();return;
+   setSelfError('Enter the same 4-digit PIN twice.',[$('profile-self-pin'),$('profile-self-confirm')]);showNotification('Enter the same 4-digit PIN twice.','error');$('profile-self-pin').focus();return;
   }
   const payload=changeOnly
    ?{newPIN:pin,confirmPIN}
@@ -1483,8 +1525,11 @@
    showNotification('My Profile saved.');
   }catch(error){
    if(version===selfOpenVersion){
+    const msg=error.message||'Could not save My Profile.';
+    const currentPinErr=/current pin/i.test(msg);
+    setSelfError(msg,currentPinErr?[$('profile-self-current-pin')]:[]);
     notifyError(error);
-    if(/current pin/i.test(error.message||''))$('profile-self-current-pin').focus();
+    if(currentPinErr)$('profile-self-current-pin').focus();
    }
   }finally{
    save.disabled=false;save.removeAttribute('aria-busy');pinToggle.disabled=false;
@@ -1499,7 +1544,7 @@
  }
  for(const id of ['profile-self-close','profile-self-cancel'])$(id).addEventListener('click',()=>{cancelSelfEditor();$('profile-self-dialog').close();});
  $('profile-self-dialog').addEventListener('cancel',cancelSelfEditor);
- $('profile-self-dialog').addEventListener('close',()=>{if($('profile-self-dialog').open)return;$('profile-self-current-pin').value='';$('profile-self-pin').value='';$('profile-self-confirm').value='';if(selfEditing||selfThemePreviewed)cancelSelfEditor();});
+ $('profile-self-dialog').addEventListener('close',()=>{if($('profile-self-dialog').open)return;setSelfError('');$('profile-self-current-pin').value='';$('profile-self-pin').value='';$('profile-self-confirm').value='';if(selfEditing||selfThemePreviewed)cancelSelfEditor();});
  closeOnBackdropClick($('profile-self-dialog'),()=>{cancelSelfEditor();$('profile-self-dialog').close();});
   window.GameShelfHTTP.use({
     name: 'profiles',

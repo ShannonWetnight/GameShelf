@@ -2087,7 +2087,7 @@ dialog.gs-settings-dialog, dialog.gs-list-image-dialog { animation: none; }
 .gs-grid.gs-spotlight {
   position: relative;
   isolation: isolate;
-  --pick-width: min(74%, clamp(186px, 35dvh, 320px));
+  --pick-width: min(74%, clamp(112px, calc(35dvh / var(--ui-scale, 1)), 320px));
   background: radial-gradient(ellipse closest-side, var(--accent-soft), transparent);
 }
 .gs-grid.gs-spotlight .gs-card { width: var(--pick-width); }
@@ -2781,18 +2781,15 @@ body{min-height:calc(100dvh / var(--ui-scale));}
   color: var(--text-muted);
   transition: color .14s ease;
 }
-.gs-cover-source-item:not([aria-disabled="true"]):is(:hover, :focus-visible),
-.gs-cover-source-menu:has(#cover-editor-file:focus-visible) .gs-cover-preview-upload {
+.gs-cover-source-item:not([aria-disabled="true"]):is(:hover, :focus-visible) {
   background: var(--accent-soft);
   color: var(--text);
   border-color: transparent;
 }
-.gs-cover-source-item:not([aria-disabled="true"]):is(:hover, :focus-visible) svg,
-.gs-cover-source-menu:has(#cover-editor-file:focus-visible) .gs-cover-preview-upload svg {
+.gs-cover-source-item:not([aria-disabled="true"]):is(:hover, :focus-visible) svg {
   color: var(--accent);
 }
-.gs-cover-source-item:focus-visible,
-.gs-cover-source-menu:has(#cover-editor-file:focus-visible) .gs-cover-preview-upload {
+.gs-cover-source-item:focus-visible {
   outline: 2px solid var(--accent);
   outline-offset: -2px;
 }

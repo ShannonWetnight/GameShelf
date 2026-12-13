@@ -60,8 +60,8 @@ const assert=require('node:assert/strict'),{spawn}=require('node:child_process')
   await key('Escape');await waitFor("!document.querySelector('#game-files-dialog').open");assert.equal(await evaluate("document.activeElement.id"),'game-details-download-summary');
   await click('#edit-game-cover');await waitFor("!document.querySelector('#cover-editor-save').disabled");await matrix('cover-editor-dialog','editor');
   await click('#cover-source-trigger');await waitFor("!document.querySelector('#cover-source-menu').hidden");
-  await evaluate("document.querySelector('#cover-editor-file').focus()");
-  assert.equal(await evaluate("document.activeElement.id"),'cover-editor-file');
+  await evaluate("document.querySelector('#cover-editor-upload').focus()");
+  assert.equal(await evaluate("document.activeElement.id"),'cover-editor-upload');
   assert.equal(await evaluate("getComputedStyle(document.querySelector('.gs-cover-preview-upload')).outlineStyle"),'solid');await shot('editor-upload-focus');
   await click('#cover-editor-folder');await waitFor("document.querySelectorAll('#cover-folder-list input').length===2");
   await click('#cover-folder-list input[value="alternate.png"]');await click('#cover-folder-save');await waitFor("!document.querySelector('#cover-folder-dialog').open");

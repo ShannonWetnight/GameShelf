@@ -943,7 +943,11 @@ test('unified Guardian flows support second-slot creation, ordinary profile prom
   $('profile-promote-guardian').click();
   await waitForUI(()=>$('guardian-promote-dialog').open,'Guardian promotion dialog');
   result.promoteOpen=$('guardian-promote-dialog').open;
-  $('guardian-promote-pin').value='8642';$('guardian-promote-confirm').value='8642';
+  const promotePINs=[$('guardian-promote-pin'),$('guardian-promote-confirm')];
+  promotePINs[0].value='8642';promotePINs[1].value='9999';$('guardian-promote-confirm-btn').click();
+  result.promoteMismatch=promotePINs.map(el=>el.getAttribute('aria-invalid'));
+  promotePINs[1].value='8642';promotePINs[1].dispatchEvent(new Event('input',{bubbles:true}));
+  result.promoteClear=promotePINs.map(el=>el.getAttribute('aria-invalid'));
   $('guardian-promote-cancel').click();
   await waitForUI(()=>!$('guardian-promote-dialog').open,'cancelled promotion dialog');
   result.cancelUnchanged=!profileState.profiles.find(p=>p.id==='ord').usesGuardianPIN;
@@ -975,6 +979,8 @@ test('unified Guardian flows support second-slot creation, ordinary profile prom
   await waitForUI(()=>$('profile-wizard-dialog').open,'replacement Guardian walkthrough');
   result.replacementOpensWizard=$('profile-wizard-dialog').open&&$('profile-wizard-title').textContent==='Add Second Guardian';
  `,{withProfiles:true,configured:false,live:true});
+ assert.deepEqual(r.promoteMismatch,['true','true']);
+ assert.deepEqual(r.promoteClear,[null,null]);
  assert.equal(r.promoteVisible,true);assert.equal(r.promoteOpen,true);assert.equal(r.cancelUnchanged,true);assert.equal(r.promoted,true);
  assert.equal(r.guardianCapDisabled,true);assert.equal(r.demotedBack,true);assert.equal(r.lastOffersReplacement,true);assert.equal(r.replacementOpensWizard,true);
 });
@@ -1533,7 +1539,7 @@ test('Edit Profile keeps section help on title text and uses one radio group',()
  `,{withProfiles:true,configured:false,live:true});
  assert.equal(r.single,true);assert.equal(r.empty,false);assert.equal(r.icons,true);
  assert.deepEqual(r.cursors,['default','default','pointer','pointer']);
- assert.deepEqual(r.help,['Profile Options','Roles','Library Access','Game Access'].map(t=>[t,0,'help',true]));
+ assert.deepEqual(r.help,['Profile Options','Role','Library Access','Game Access'].map(t=>[t,0,'help',true]));
 });
 
 for(const width of [390,1280])test('Category dashes follow the permission column at '+width+'px',()=>{
@@ -1545,4 +1551,151 @@ for(const width of [390,1280])test('Category dashes follow the permission column
   result.aligned=notes.length>0&&notes.every(n=>innerWidth<600?!n.getClientRects().length:Math.abs(center(n)-center(title))<1&&Math.abs(center(n)-center(select))<1);
  `,{width,withProfiles:true,configured:false,live:true});
  assert.equal(r.aligned,true);
+});
+
+test('Add Profile, My Profile, Edit Profile, Role Editor, and confirmation dialogs preserve screen-reader ARIA semantics',()=>{
+ const r=fullUI(`
+  profileState.profiles=[
+   {id:'g1',nickname:'Alex Guardian',avatar:'builtin:ember-knight',roles:['administrator'],usesGuardianPIN:true,guardianID:'guardian-1',pinRequired:true,hasSavedPIN:true,allLibraries:true,allGames:true,preferences:{}},
+   {id:'p1',nickname:'Jamie',avatar:'builtin:star-pilot',roles:['child'],pinRequired:true,hasSavedPIN:true,allLibraries:true,allGames:true,preferences:{}}
+  ];
+  profileState.active=profileState.profiles[0];
+  sessionStorage.setItem('gameshelf:profile-context','g1');
+  localStorage.setItem('gameshelf:active-profile','g1');
+  await GameShelfProfiles.initialize(true);
+
+  await GameShelfProfiles.open();
+  await waitForUI(()=>$('profiles-dialog').open&&$('profile-add'),'profiles');
+  $('profile-add').click();
+  await waitForUI(()=>$('profile-wizard-dialog').open,'wizard');
+  $('wizard-next').click();
+  await waitForUI(()=>$('wizard-status').textContent.includes('nickname'),'step 1 err');
+  const wn=$('wizard-nickname');
+  result.wizStep1Err={invalid:wn.getAttribute('aria-invalid'),errMsg:wn.getAttribute('aria-errormessage'),desc:wn.getAttribute('aria-describedby')};
+  wn.value='Morgan';wn.dispatchEvent(new Event('input',{bubbles:true}));
+  result.wizStep1Clear={invalid:wn.getAttribute('aria-invalid'),desc:wn.getAttribute('aria-describedby')};
+  $('wizard-next').click();await waitForUI(()=>!$('wizard-step-1').hidden,'step 2');
+  $('wizard-next').click();await waitForUI(()=>!$('wizard-step-2').hidden,'step 3');
+  $('wizard-new-pin').value='1234';$('wizard-confirm-pin').value='9999';
+  $('wizard-create').click();
+  await waitForUI(()=>$('wizard-status').textContent.includes('4-digit PIN'),'step 3 err');
+  result.wizStep3Err={p1Inv:$('wizard-new-pin').getAttribute('aria-invalid'),p1Desc:$('wizard-new-pin').getAttribute('aria-describedby'),p2Inv:$('wizard-confirm-pin').getAttribute('aria-invalid')};
+  $('wizard-new-pin').dispatchEvent(new Event('input',{bubbles:true}));
+  result.wizStep3Clear={p1Inv:$('wizard-new-pin').getAttribute('aria-invalid'),p2Inv:$('wizard-confirm-pin').getAttribute('aria-invalid')};
+  $('wizard-cancel').click();await waitForUI(()=>!$('profile-wizard-dialog').open,'wizard closed');
+
+  $('profiles-list').querySelector('[aria-label="Edit Jamie"]').click();
+  await waitForUI(()=>$('profile-editor-dialog').open,'edit profile');
+  result.editRoleGroup={role:$('profile-role-choices').getAttribute('role'),labelledby:$('profile-role-choices').getAttribute('aria-labelledby')};
+  $('profile-nickname').value='';$('profile-editor-save').click();
+  result.editNameInvalid=$('profile-nickname').getAttribute('aria-invalid');
+  $('profile-nickname').value='Jamie';$('profile-nickname').dispatchEvent(new Event('input',{bubbles:true}));
+  result.editNameCleared=$('profile-nickname').getAttribute('aria-invalid');
+  const pin=$('profile-new-pin'),confirm=$('profile-confirm-pin');
+  const invalidPINs=()=>[pin,confirm].map(el=>el.getAttribute('aria-invalid'));
+  pin.value='1234';confirm.value='9999';$('profile-editor-save').click();
+  result.editMismatch=invalidPINs();
+  confirm.value='1234';confirm.dispatchEvent(new Event('input',{bubbles:true}));
+  result.editCorrected=invalidPINs();
+  confirm.value='9999';$('profile-editor-save').click();
+  result.editMismatchAgain=invalidPINs();
+  $('profile-require-pin').click();$('profile-require-pin').click();
+  result.editReset=invalidPINs();
+  $('profile-editor-cancel').click();await waitForUI(()=>!$('profile-editor-dialog').open,'edit profile closed');
+
+  $('roles-manage').click();await waitForUI(()=>$('roles-manager-dialog').open,'roles');
+  $('role-add').click();await waitForUI(()=>$('role-editor-dialog').open,'role editor');
+  $('role-name').value='';$('role-editor-save').click();
+  result.roleNameInvalid=$('role-name').getAttribute('aria-invalid');
+  $('role-name').value='Guest';$('role-name').dispatchEvent(new Event('input',{bubbles:true}));
+  result.roleNameCleared=$('role-name').getAttribute('aria-invalid');
+  const notes=[...document.querySelectorAll('#role-rules .gs-role-category-note')];
+  const unavail=[...document.querySelectorAll('#role-rules .gs-role-field-unavailable')];
+  result.categoryDashesOk=notes.length>0&&notes.every(n=>n.querySelector('[aria-hidden="true"]')?.textContent==='—'&&n.querySelector('.gs-sr-only')?.textContent==='Not applicable');
+  result.unavailDivOnly=unavail.length>0&&unavail.every(el=>el.tagName==='DIV')&&document.querySelectorAll('#role-rules label.gs-role-field-unavailable').length===0;
+
+  const firstRuleMode=$('role-rules').querySelector('.gs-role-mode');
+  firstRuleMode.value='disable';firstRuleMode.dispatchEvent(new Event('change',{bubbles:true}));
+  const tpl=$('role-template');
+  tpl.focus();
+  tpl.dispatchEvent(new KeyboardEvent('keydown',{key:'ArrowDown',bubbles:true,cancelable:true}));
+  await waitForUI(()=>$('gs-select-menu').matches(':popover-open'),'role template menu');
+  $('gs-select-menu').dispatchEvent(new KeyboardEvent('keydown',{key:'ArrowDown',bubbles:true,cancelable:true}));
+  $('gs-select-menu').dispatchEvent(new KeyboardEvent('keydown',{key:'Enter',bubbles:true,cancelable:true}));
+  await waitForUI(()=>$('role-template-confirm-dialog').open,'role template confirm via GameShelfSelect');
+  document.activeElement.dispatchEvent(new KeyboardEvent('keydown',{key:'Escape',bubbles:true,cancelable:true}));
+  await waitForUI(()=>!$('role-template-confirm-dialog').open,'role template confirm closed');await pause(20);
+  result.templateConfirmFocus=document.activeElement?.id;
+
+  $('role-editor-cancel').click();await waitForUI(()=>!$('role-editor-dialog').open,'role editor closed');
+  $('roles-manager-close').click();await waitForUI(()=>!$('roles-manager-dialog').open,'roles closed');
+  $('profiles-close').click();await waitForUI(()=>!$('profiles-dialog').open,'profiles closed');
+
+  $('profile-switcher').focus();$('profile-switcher').click();await pause(40);
+  $('profile-menu-preferences').click();await waitForUI(()=>$('profile-self-dialog').open,'my profile');
+  $('profile-self-name').value='';$('profile-self-save').click();
+  await waitForUI(()=>$('profile-self-status').textContent.includes('nickname'),'self name err');
+  result.selfNameErr={invalid:$('profile-self-name').getAttribute('aria-invalid'),desc:$('profile-self-name').getAttribute('aria-describedby'),role:$('profile-self-status').getAttribute('role'),live:$('profile-self-status').getAttribute('aria-live')};
+  $('profile-self-name').value='Alex Guardian';$('profile-self-name').dispatchEvent(new Event('input',{bubbles:true}));
+  $('profile-self-toggle-pin').click();
+  $('profile-self-current-pin').value='2468';$('profile-self-pin').value='1111';$('profile-self-confirm').value='2222';
+  $('profile-self-save').click();
+  await waitForUI(()=>$('profile-self-status').textContent.includes('4-digit PIN'),'self pin err');
+  result.selfPinErr={p1Inv:$('profile-self-pin').getAttribute('aria-invalid'),p2Inv:$('profile-self-confirm').getAttribute('aria-invalid'),desc:$('profile-self-pin').getAttribute('aria-describedby')};
+  $('profile-self-confirm').value='1111';$('profile-self-confirm').dispatchEvent(new Event('input',{bubbles:true}));
+  result.selfClear=[$('profile-self-pin'),$('profile-self-confirm')].map(el=>el.getAttribute('aria-invalid'));
+  document.activeElement.dispatchEvent(new KeyboardEvent('keydown',{key:'Escape',bubbles:true,cancelable:true}));
+  await waitForUI(()=>!$('profile-self-dialog').open&&document.activeElement?.id==='profile-switcher','my profile closed and focus returned');
+  result.selfEscFocus=document.activeElement?.id;
+
+  $('profile-switcher').click();await pause(30);
+  $('profile-menu-switch').click();await waitForUI(()=>$('profile-picker').open,'whose shelf picker');
+  const jamieTile=$('profile-picker-list').querySelector('.gs-profile-tile[aria-label="Jamie"]');
+  result.pickerTileAria={label:jamieTile?.getAttribute('aria-label'),describedRole:$(jamieTile?.getAttribute('aria-describedby'))?.textContent};
+  $('profile-picker-close').click();await waitForUI(()=>!$('profile-picker').open,'picker closed');
+
+  const pinPrompt=GameShelfAccess.promptPIN('Jamie',async()=>{throw new Error('Incorrect PIN.');});
+  await waitForUI(()=>$('pin-dialog').open,'pin prompt');
+  $('pin-entry').value='12';
+  $('pin-form').dispatchEvent(new Event('submit',{cancelable:true}));
+  await pause(20);
+  result.pinFormatErr={invalid:$('pin-entry').getAttribute('aria-invalid'),desc:$('pin-entry').getAttribute('aria-describedby'),status:$('pin-status').textContent,bannerLive:$('notification-banner').getAttribute('aria-live')};
+  $('pin-entry').value='1234';$('pin-entry').dispatchEvent(new Event('input',{bubbles:true}));
+  result.pinInputClear={invalid:$('pin-entry').getAttribute('aria-invalid'),desc:$('pin-entry').getAttribute('aria-describedby'),status:$('pin-status').textContent};
+  $('pin-form').dispatchEvent(new Event('submit',{cancelable:true}));
+  await waitForUI(()=>$('pin-status').textContent==='Incorrect PIN.','wrong pin status');
+  result.pinWrongErr={invalid:$('pin-entry').getAttribute('aria-invalid'),desc:$('pin-entry').getAttribute('aria-describedby'),status:$('pin-status').textContent};
+  $('pin-cancel').click();await pinPrompt;
+  result.pinCloseClear={invalid:$('pin-entry').getAttribute('aria-invalid'),desc:$('pin-entry').getAttribute('aria-describedby'),status:$('pin-status').textContent};
+
+  const confirmIds=['role-template-confirm-dialog','profile-remove-dialog','guardian-second-dialog','guardian-last-dialog','profiles-disable-dialog','guardian-unlink-dialog','profile-no-library-dialog','profile-admin-warning','reset-confirm-dialog'];
+  result.confirmAria=confirmIds.map(id=>{
+   const d=$(id),lb=d.getAttribute('aria-labelledby'),db=d.getAttribute('aria-describedby');
+   return {id,lbOk:Boolean(lb&&$(lb)),dbOk:Boolean(db&&$(db))};
+  });
+ `,{withProfiles:true,configured:false,live:true,motion:0});
+ assert.deepEqual(r.wizStep1Err,{invalid:'true',errMsg:'wizard-status',desc:'wizard-status'});
+ assert.deepEqual(r.wizStep1Clear,{invalid:null,desc:null});
+ assert.deepEqual(r.wizStep3Err,{p1Inv:'true',p1Desc:'wizard-status',p2Inv:'true'});
+ assert.deepEqual(r.wizStep3Clear,{p1Inv:null,p2Inv:null});
+ assert.deepEqual(r.editRoleGroup,{role:'radiogroup',labelledby:'profile-role-legend'});
+ assert.equal(r.editNameInvalid,'true');assert.equal(r.editNameCleared,null);
+ assert.deepEqual(r.editMismatch,['true','true']);
+ assert.deepEqual(r.editCorrected,[null,null]);
+ assert.deepEqual(r.editMismatchAgain,['true','true']);
+ assert.deepEqual(r.editReset,[null,null]);
+ assert.equal(r.roleNameInvalid,'true');assert.equal(r.roleNameCleared,null);
+ assert.equal(r.categoryDashesOk,true);
+ assert.equal(r.unavailDivOnly,true);
+ assert.equal(r.templateConfirmFocus,'role-template');
+ assert.deepEqual(r.selfNameErr,{invalid:'true',desc:'profile-self-status',role:'alert',live:'assertive'});
+ assert.deepEqual(r.selfPinErr,{p1Inv:'true',p2Inv:'true',desc:'profile-self-status'});
+ assert.deepEqual(r.selfClear,[null,null]);
+ assert.equal(r.selfEscFocus,'profile-switcher');
+ assert.deepEqual(r.pickerTileAria,{label:'Jamie',describedRole:'Child'});
+ assert.deepEqual(r.pinFormatErr,{invalid:'true',desc:'pin-status',status:'Enter a 4-digit PIN.',bannerLive:'assertive'});
+ assert.deepEqual(r.pinInputClear,{invalid:null,desc:null,status:''});
+ assert.deepEqual(r.pinWrongErr,{invalid:'true',desc:'pin-status',status:'Incorrect PIN.'});
+ assert.deepEqual(r.pinCloseClear,{invalid:null,desc:null,status:''});
+ for(const c of r.confirmAria)assert.ok(c.lbOk&&c.dbOk,JSON.stringify(c));
 });
