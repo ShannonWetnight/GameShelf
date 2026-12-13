@@ -47,7 +47,7 @@ for(const width of [320,390,1280])test(`library file targets and cover upload fo
  const r=fullUI(`
   document.querySelector('.gs-card-info').click();$('edit-game-cover').click();await pause();
   $('cover-source-trigger').click();await pause();
-  $('cover-editor-file').focus();result.focus=getComputedStyle(document.querySelector('.gs-cover-preview-upload')).outlineStyle;
+  $('cover-editor-upload').focus();result.focus=getComputedStyle(document.querySelector('.gs-cover-preview-upload')).outlineStyle;
   result.editorOverflow=$('cover-editor-dialog').scrollWidth>$('cover-editor-dialog').clientWidth+1;
   $('cover-editor-cancel').click();await pause();
   window.mockGameFiles={'*':{files:[{path:'Install/a-long-example-name.txt',sizeBytes:41},{path:'a.zip',sizeBytes:1234567890}]}};
@@ -403,6 +403,15 @@ for(const width of [320,1280])test(`cover source menu shows Upload and disabled 
   const dlg=$('cover-editor-dialog').getBoundingClientRect(),box=menu.getBoundingClientRect();
   result.opened=!menu.hidden&&trigger.getAttribute('aria-expanded')==='true';
   result.items=[...menu.querySelectorAll('.gs-cover-source-item')].map(el=>el.textContent.trim());
+  result.cleanMenuChildren=[...menu.children].every(el=>el.tagName==='BUTTON'&&el.getAttribute('role')==='menuitem')&&!menu.contains($('cover-editor-file'))&&$('cover-editor-file').hidden;
+  trigger.focus();
+  trigger.dispatchEvent(new KeyboardEvent('keydown',{key:'ArrowDown',bubbles:true,cancelable:true}));
+  const firstFocus=document.activeElement?.id;
+  menu.dispatchEvent(new KeyboardEvent('keydown',{key:'ArrowDown',bubbles:true,cancelable:true}));
+  const secondFocus=document.activeElement?.id;
+  menu.dispatchEvent(new KeyboardEvent('keydown',{key:'ArrowUp',bubbles:true,cancelable:true}));
+  const backFocus=document.activeElement?.id;
+  result.menuKeys=[firstFocus,secondFocus,backFocus];
   result.menuInside=box.left>=dlg.left-1&&box.right<=dlg.right+1&&box.top>=dlg.top-1&&box.bottom<=dlg.bottom+1;
   result.overflow=$('cover-editor-dialog').scrollWidth>$('cover-editor-dialog').clientWidth+1;
   result.folderAriaDisabled=folder.getAttribute('aria-disabled');
@@ -421,6 +430,8 @@ for(const width of [320,1280])test(`cover source menu shows Upload and disabled 
  assert.equal(r.initialClosed,true);
  assert.equal(r.opened,true);
  assert.deepEqual(r.items,['Upload cover image','From game folder']);
+ assert.equal(r.cleanMenuChildren,true);
+ assert.deepEqual(r.menuKeys,['cover-editor-upload','cover-editor-folder','cover-editor-upload']);
  assert.equal(r.menuInside,true,JSON.stringify(r));
  assert.equal(r.overflow,false);
  assert.equal(r.folderAriaDisabled,'true');
@@ -444,7 +455,8 @@ test('cover source menu enables From game folder when folder covers are detected
   result.menuClosed=$('cover-source-menu').hidden;
   result.folderDialogOpen=$('cover-folder-dialog').open;
   result.listed=[...document.querySelectorAll('#cover-folder-list input')].map(el=>el.value);
-  $('cover-folder-close').click();await pause();
+  $('cover-folder-close').click();await waitForUI(()=>!$('cover-folder-dialog').open,'cover folder closed');await pause(20);
+  result.folderReturnFocus=document.activeElement?.id;
   const art=document.createElement('canvas');art.width=600;art.height=900;
   editorImage=new Image();const loaded=new Promise(resolve=>editorImage.onload=resolve);editorImage.src=art.toDataURL();await loaded;
   drawCoverEditor();
@@ -458,6 +470,7 @@ test('cover source menu enables From game folder when folder covers are detected
  assert.equal(r.menuClosed,true);
  assert.equal(r.folderDialogOpen,true);
  assert.deepEqual(r.listed,['cover.png','extras/poster.webp']);
+ assert.equal(r.folderReturnFocus,'cover-source-trigger');
  assert.equal(r.triggerUpdated,'Change cover image');
  assert.equal(r.wheelZoom,'110%');
  assert.equal(r.stretch,'true');
@@ -512,4 +525,125 @@ for(const width of [320,390,1280])test('metadata reset spacing and disabled help
   input.click();result.again=next.disabled&&!!next.dataset.tooltip;
  `,{width,height:width===320?568:844,live:true});
  assert.deepEqual(r.failures,[]);assert.equal(r.disabled,true);assert.equal(r.enabled,true);assert.equal(r.again,true);
+});
+
+test('Dice Shuffle pawn popover, finish flag, Cover Editor, and Reset Metadata preserve ARIA state and nested Escape focus',()=>{
+ const r=fullUI(`
+  window.libraryViewGames=[
+   {id:'g1',name:'Aurora Circuit',hasCover:false,favorite:true,path:'/library/Aurora',fileCount:2,sizeBytes:1024},
+   {id:'g2',name:'Beta Run',hasCover:false,favorite:false,path:'/library/Beta',fileCount:1,sizeBytes:512}
+  ];
+  await loadGames();await pause(50);
+  $('random-game').focus();$('random-game').click();await pause(60);
+  const pawn=$('roll-options'),panel=$('roll-panel');
+  result.initial={controls:pawn.getAttribute('aria-controls'),expanded:pawn.getAttribute('aria-expanded'),focus:document.activeElement?.id,statusLive:$('suggestion-status').getAttribute('aria-live')};
+  pawn.focus();pawn.click();await pause(50);
+  result.opened={open:panel.matches(':popover-open'),expanded:pawn.getAttribute('aria-expanded')};
+  document.dispatchEvent(new KeyboardEvent('keydown',{key:'Escape',bubbles:true,cancelable:true}));await pause(40);
+  result.afterEsc={open:panel.matches(':popover-open'),expanded:pawn.getAttribute('aria-expanded'),spotlightActive:suggestedGameId!==null,focus:document.activeElement?.id};
+  pawn.click();await pause(40);
+  $('return-library').click();await pause(40);
+  result.afterFlag={open:panel.matches(':popover-open'),suggested:suggestedGameId,focus:document.activeElement?.id};
+
+  document.querySelector('.gs-card-info').click();await waitForUI(()=>$('game-details-dialog').open,'details');
+  $('reset-game-metadata').focus();$('reset-game-metadata').click();await waitForUI(()=>$('reset-metadata-dialog').open,'reset metadata');
+  document.querySelector('#reset-metadata-options input').click();
+  $('reset-metadata-next').focus();$('reset-metadata-next').click();await waitForUI(()=>$('reset-confirm-dialog').open,'reset confirm');
+  result.resetConfirmDesc=$('reset-confirm-dialog').getAttribute('aria-describedby');
+  document.activeElement.dispatchEvent(new KeyboardEvent('keydown',{key:'Escape',bubbles:true,cancelable:true}));
+  await waitForUI(()=>!$('reset-confirm-dialog').open,'reset confirm closed');await pause(20);
+  result.afterResetEsc={confirmOpen:$('reset-confirm-dialog').open,detailsOpen:$('game-details-dialog').open,focus:document.activeElement?.id};
+
+  showNotification('Test error','error');
+  result.errorBanner={role:$('notification-banner').getAttribute('role'),live:$('notification-banner').getAttribute('aria-live')};
+  showNotification('Test ok','success');
+  result.okBanner={role:$('notification-banner').getAttribute('role'),live:$('notification-banner').getAttribute('aria-live')};
+ `,{live:true,motion:0});
+ assert.deepEqual(r.initial,{controls:'roll-panel',expanded:'false',focus:'reroll-game',statusLive:'polite'});
+ assert.deepEqual(r.opened,{open:true,expanded:'true'});
+ assert.deepEqual(r.afterEsc,{open:false,expanded:'false',spotlightActive:true,focus:'roll-options'});
+ assert.deepEqual(r.afterFlag,{open:false,suggested:null,focus:'random-game'});
+ assert.equal(r.resetConfirmDesc,'reset-confirm-question');
+ assert.deepEqual(r.afterResetEsc,{confirmOpen:false,detailsOpen:true,focus:'reset-game-metadata'});
+ assert.deepEqual(r.errorBanner,{role:'alert',live:'assertive'});
+ assert.deepEqual(r.okBanner,{role:'status',live:'polite'});
+
+ const animated=fullUI(`
+  window.mockGameFiles={game:{files:[{path:'cover.png',sizeBytes:1024}],truncated:false}};
+  document.querySelector('.gs-card-info').click();await waitForUI(()=>$('game-details-dialog').open,'details');
+  $('edit-game-cover').click();await waitForUI(()=>$('cover-editor-dialog').open,'cover editor');
+  await pause(80);
+  $('cover-source-trigger').focus();$('cover-source-trigger').click();await pause(30);
+  $('cover-editor-folder').click();await waitForUI(()=>$('cover-folder-dialog').open,'cover folder');
+  document.activeElement.dispatchEvent(new KeyboardEvent('keydown',{key:'Escape',bubbles:true,cancelable:true}));
+  await waitForUI(()=>!$('cover-folder-dialog').open,'cover folder closed');await pause(30);
+  result.folderEscFocus=document.activeElement?.id;
+  $('cover-editor-cancel').click();await waitForUI(()=>!$('cover-editor-dialog').open,'cover editor closed');
+  $('reset-game-metadata').focus();$('reset-game-metadata').click();await waitForUI(()=>$('reset-metadata-dialog').open,'reset metadata');
+  document.querySelector('#reset-metadata-options input').click();
+  $('reset-metadata-next').focus();$('reset-metadata-next').click();await waitForUI(()=>$('reset-confirm-dialog').open,'reset confirm');
+  document.activeElement.dispatchEvent(new KeyboardEvent('keydown',{key:'Escape',bubbles:true,cancelable:true}));
+  await waitForUI(()=>!$('reset-confirm-dialog').open,'reset confirm closed');await pause(30);
+  result.resetConfirmEscFocus=document.activeElement?.id;
+ `,{live:true,motion:1});
+ assert.equal(animated.folderEscFocus,'cover-source-trigger');
+ assert.equal(animated.resetConfirmEscFocus,'reset-game-metadata');
+});
+
+test('500-game large library keeps Grid/List switches, search, Playlist, and deferred covers responsive in classic and winter themes',()=>{
+ const r=fullUI(`
+  window.libraryViewGames=Array.from({length:500},(_,i)=>({
+   id:'g'+String(i+1).padStart(3,'0'),
+   name:(i%25===0?'Zelda Chronicle ':'Arcade Title ')+String(i+1).padStart(3,'0'),
+   hasCover:i%10!==4,
+   favorite:i%30===0,
+   path:'/library/Game '+(i+1),
+   fileCount:2,
+   sizeBytes:1048576*((i%10)+1)
+  }));
+  const nextPaint=()=>new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve)));
+  result.runs={};
+  for(const theme of ['classic','winter']){
+   document.documentElement.dataset.theme=theme;document.body.dataset.theme=theme;
+   window.GameShelfSeasons?.setTheme(theme,()=>animationSpeed);
+   await nextPaint();
+   const t0=performance.now();
+   await loadGames();await nextPaint();
+   const renderMs=+(performance.now()-t0).toFixed(1);
+   const cards=[...document.querySelectorAll('.gs-card')];
+   const eager=cards.filter(c=>c.querySelector('.gs-cover-image').loading==='eager').length;
+   const lazy=cards.filter(c=>c.querySelector('.gs-cover-image').loading==='lazy').length;
+   const listLazy=cards.filter(c=>c.querySelector('.gs-list-image').loading==='lazy').length;
+   const toggle=$('view-toggle');
+   const tG2L=performance.now();toggle.click();await nextPaint();const gridToListMs=+(performance.now()-tG2L).toFixed(1);
+   const tL2G=performance.now();toggle.click();await nextPaint();const listToGridMs=+(performance.now()-tL2G).toFixed(1);
+   const search=$('search-input');
+   const tSearch=performance.now();search.value='Zelda';search.dispatchEvent(new Event('input',{bubbles:true}));await nextPaint();
+   const searchMs=+(performance.now()-tSearch).toFixed(1);
+   const matched=cards.filter(c=>c.style.display!=='none').length;
+   search.value='';search.dispatchEvent(new Event('input',{bubbles:true}));await nextPaint();
+   const restored=cards.filter(c=>c.style.display!=='none').length;
+   for(let i=0;i<10;i++)toggleCart(gamesCache[i].id);
+   $('open-cart').click();await nextPaint();
+   const cartCount=$('cart-items').children.length;
+   $('cart-close').click();
+   for(let i=0;i<10;i++)toggleCart(gamesCache[i].id);
+   result.runs[theme]={total:cards.length,renderMs,gridToListMs,listToGridMs,searchMs,matched,restored,cartCount,eager,lazy,listLazy,moving:GameShelfSeasons.moving};
+  }
+  const sp=$('animation-speed');sp.value='0';sp.dispatchEvent(new Event('change'));await pause(30);
+  result.winterStopped=!GameShelfSeasons.moving;
+ `,{width:1280,height:800,live:true,motion:1});
+ for(const theme of ['classic','winter']){
+  const run=r.runs[theme];
+  assert.equal(run.total,500,JSON.stringify(run));
+  assert.equal(run.eager,14,JSON.stringify(run));
+  assert.equal(run.lazy,486,JSON.stringify(run));
+  assert.equal(run.listLazy,500,JSON.stringify(run));
+  assert.equal(run.matched,20,JSON.stringify(run));
+  assert.equal(run.restored,500,JSON.stringify(run));
+  assert.equal(run.cartCount,10,JSON.stringify(run));
+  assert.ok(run.gridToListMs<2000&&run.listToGridMs<2000&&run.searchMs<1000,JSON.stringify(run));
+  assert.equal(run.moving,theme==='winter',JSON.stringify(run));
+ }
+ assert.equal(r.winterStopped,true);
 });

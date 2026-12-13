@@ -127,7 +127,21 @@ function applyTargetMotionSpeed(event) {
   if (!target?.getAnimations) return;
   for (const animation of target.getAnimations()) syncAnimationSpeed(animation);
 }
+let dialogCancelGuardInstalled = false;
+function ensureDialogCancelGuard() {
+  if (dialogCancelGuardInstalled || typeof document === 'undefined' || !document.addEventListener) return;
+  dialogCancelGuardInstalled = true;
+  document.addEventListener('keydown', event => {
+    if (event.key !== 'Escape' || event.defaultPrevented || event.isComposing || !openDialogs.size) return;
+    if (document.querySelector?.('[popover]:popover-open:not(#notification-banner):not(#app-tooltip)')) return;
+    const top = [...openDialogs].filter(item => item.open && !item.dataset.closing).at(-1);
+    if (!top) return;
+    event.preventDefault();
+    top.dispatchEvent(new Event('cancel', { cancelable: true }));
+  });
+}
 function openModal(dialog) {
+  ensureDialogCancelGuard();
   if (!openDialogs.size) modalScrollPosition = { top: window.scrollY || 0, left: window.scrollX || 0 };
   if (!observedDialogs.has(dialog)) {
     dialog.addEventListener('close', () => {
@@ -187,7 +201,8 @@ function openModal(dialog) {
 
 function showNotification(message, variant = 'success') {
   const banner = document.getElementById('notification-banner');
-  banner.classList.toggle('gs-notification-warning',variant==='warning');banner.classList.toggle('gs-notification-error',variant==='error');banner.setAttribute('role',variant==='error'||variant==='warning'?'alert':'status');const mark=banner.querySelector?.('.gs-notification-check');if(mark)mark.innerHTML=variant==='error'?'<svg viewBox="0 0 20 20" aria-hidden="true"><path d="m6 6 8 8m0-8-8 8"/></svg>':variant==='warning'?'<svg viewBox="0 0 20 20" aria-hidden="true"><path d="M10 4v7m0 4h.01"/></svg>':'<svg viewBox="0 0 20 20" aria-hidden="true"><path d="m5 10 3 3 7-7"/></svg>';
+  const urgent = variant === 'error' || variant === 'warning';
+  banner.classList.toggle('gs-notification-warning',variant==='warning');banner.classList.toggle('gs-notification-error',variant==='error');banner.setAttribute('role',urgent?'alert':'status');banner.setAttribute('aria-live',urgent?'assertive':'polite');const mark=banner.querySelector?.('.gs-notification-check');if(mark)mark.innerHTML=variant==='error'?'<svg viewBox="0 0 20 20" aria-hidden="true"><path d="m6 6 8 8m0-8-8 8"/></svg>':variant==='warning'?'<svg viewBox="0 0 20 20" aria-hidden="true"><path d="M10 4v7m0 4h.01"/></svg>':'<svg viewBox="0 0 20 20" aria-hidden="true"><path d="m5 10 3 3 7-7"/></svg>';
   const visibleDialog = [...openDialogs].filter(dialog => dialog.open && !dialog.dataset.closing).at(-1);
   const host = visibleDialog || document.body;
   if (banner.hidePopover && banner.matches?.(':popover-open')) banner.hidePopover();
@@ -1232,6 +1247,7 @@ function bindCoverEditor() {
   const sourceAnchor = document.getElementById('cover-source-anchor');
   const sourceTrigger = document.getElementById('cover-source-trigger');
   const sourceMenu = document.getElementById('cover-source-menu');
+  const uploadButton = document.getElementById('cover-editor-upload');
   const fileInput = document.getElementById('cover-editor-file');
   const folderButton = document.getElementById('cover-editor-folder');
   const populateFolderList = (images, truncated) => {
@@ -1261,12 +1277,12 @@ function bindCoverEditor() {
   document.getElementById('cover-editor-close').addEventListener('click', () => dialog.close());
   sourceTrigger.addEventListener('click', event => {
     if (!sourceMenu.hidden) closeCoverSourceMenu(false);
-    else openCoverSourceMenu(event.detail === 0 ? fileInput : null);
+    else openCoverSourceMenu(event.detail === 0 ? uploadButton : null);
   });
   sourceTrigger.addEventListener('keydown', event => {
     if (event.key === 'ArrowDown') {
       event.preventDefault();
-      openCoverSourceMenu(fileInput);
+      openCoverSourceMenu(uploadButton);
     } else if (event.key === 'ArrowUp') {
       event.preventDefault();
       openCoverSourceMenu(folderButton);
@@ -1277,7 +1293,7 @@ function bindCoverEditor() {
     }
   });
   sourceMenu.addEventListener('keydown', event => {
-    const items = [fileInput, folderButton];
+    const items = [uploadButton, folderButton];
     const index = items.indexOf(document.activeElement);
     if (event.key === 'Escape') {
       event.preventDefault();
@@ -1299,6 +1315,10 @@ function bindCoverEditor() {
       closeCoverSourceMenu(false);
     }
   });
+  uploadButton.addEventListener('click', () => {
+    closeCoverSourceMenu(false);
+    fileInput.click();
+  });
   dialog.addEventListener('pointerdown', event => {
     if (!sourceMenu.hidden && !sourceAnchor.contains(event.target)) closeCoverSourceMenu(false);
   });
@@ -1317,12 +1337,14 @@ function bindCoverEditor() {
     if (Array.isArray(editorFolderImages)) {
       populateFolderList(editorFolderImages, editorFolderTruncated);
       openModal(folderDialog);
+      folderDialog._returnFocus = sourceTrigger;
       return;
     }
     folderList.replaceChildren();
     folderSave.disabled = true;
     folderStatus.textContent = 'Looking for images…';
     openModal(folderDialog);
+    folderDialog._returnFocus = sourceTrigger;
     try {
       const response = await fetch(`/api/game-files/${encodeURIComponent(gameId)}`);
       if (!response.ok) throw new Error(`HTTP ${response.status}`);
@@ -1718,6 +1740,8 @@ function clearSuggestion(keepSession = false) {
   diceButton.dataset.tooltip = 'Suggest a random game';
   document.getElementById('games-container').classList.remove('gs-spotlight');
   document.getElementById('library-stage').classList.remove('gs-spotlight-stage');
+  const rollPanel = document.getElementById('roll-panel');
+  if (rollPanel?.matches?.(':popover-open')) rollPanel.hidePopover();
   const returnActions = document.getElementById('spotlight-actions');
   returnActions.classList.add('hidden');
   returnActions.classList.remove('gs-return-visible');
@@ -2003,7 +2027,7 @@ document.addEventListener('DOMContentLoaded', () => {
   const searchInput = document.getElementById('search-input');
   if (searchInput) {
     searchInput.addEventListener('input', e => {
-      clearSuggestion();
+      if (suggestedGameId || isShuffling) clearSuggestion();
       currentSearch = e.target.value.trim().toLowerCase();
       searchInput.classList.toggle('is-filtering', currentSearch.length > 0);
       applySearchFilter();
@@ -2172,7 +2196,9 @@ document.addEventListener('DOMContentLoaded', () => {
     requestAnimationFrame(positionRollPanel);
   });
   panel.addEventListener('toggle', event => {
-    if (event.newState === 'open') {
+    const open = event.newState === 'open';
+    pawn.setAttribute('aria-expanded', String(open));
+    if (open) {
       window.addEventListener('resize', positionRollPanel);
       window.addEventListener('scroll', positionRollPanel);
     } else {
@@ -2848,8 +2874,10 @@ document.addEventListener('DOMContentLoaded', () => {
     const game = gamesCache.find(item => item.id === detailsGameId);
     document.getElementById('reset-confirm-question').textContent = `The following items for “${game?.name || 'this game'}” will be reset: ${inputs.map(input => input.parentElement?.textContent?.trim() || input.value).join(', ')}. Are you sure?`;
     document.getElementById('reset-confirm-status').textContent = '';
+    const origin = resetDialog._returnFocus || document.getElementById('reset-game-metadata');
     resetDialog.close();
     openModal(resetConfirm);
+    resetConfirm._returnFocus = origin;
   });
   document.getElementById('reset-confirm-save').addEventListener('click', async () => {
     const game = gamesCache.find(item => item.id === detailsGameId);

@@ -24,12 +24,14 @@
   if(actions.includes('wipe')&&!window.GameShelfProfiles?.isEnabled?.())return [];
   if(actions.includes('revert')&&window.GameShelfProfiles?.isEnabled?.()===false)return [];
   return actions.filter(action=>['pin','guardian'].includes(mode(action))&&!unlocked(action));}
- function closePrompt(approved){const resolve=promptResolve;promptResolve=null;promptPromise=null;pinHandler=null;$('pin-dialog').close();$('pin-entry').value='';resolve?.(approved);}
+ function clearPinError(){$('pin-status').textContent='';$('pin-entry').removeAttribute('aria-invalid');$('pin-entry').removeAttribute('aria-describedby');}
+ function setPinError(message){$('pin-status').textContent=message;$('pin-entry').setAttribute('aria-invalid','true');$('pin-entry').setAttribute('aria-describedby','pin-status');}
+ function closePrompt(approved){const resolve=promptResolve;promptResolve=null;promptPromise=null;pinHandler=null;clearPinError();$('pin-dialog').close();$('pin-entry').value='';resolve?.(approved);}
  async function ask(actions,force=false){
   actions=[...new Set(actions)];if(promptPromise){const prior=await promptPromise;return prior?ask(actions,force):false;}
   const required=force?actions:locked(actions);if(!required.length)return true;
   if(!state.configured){showNotification('An item requiring a PIN has been selected, but no PIN has been set.','error');return false;}
-  pinHandler=null;promptActions=required;$('pin-entry').setAttribute('aria-label',state.personalPIN&&!required.some(a=>mode(a)==='guardian')?'4-digit profile PIN':'4-digit Guardian PIN');const remembrance=state.policy.remember||{enabled:true,minutes:5};const defaultRemember=!force&&remembrance.enabled&&!!state.sessionPIN&&!required.some(a=>a==='wipe'||a==='admin'||mode(a)==='guardian');$('pin-remember-option').hidden=force||!remembrance.enabled;$('pin-remember').checked=defaultRemember;$('pin-remember').disabled=!remembrance.enabled;$('pin-remember-label').textContent='Remember me for '+remembrance.minutes+' minute'+(remembrance.minutes===1?'':'s')+'.';$('pin-action-label').textContent=required.map(action=>action==='admin'?'Family Controls':labels()[action]||action).join(', ');$('pin-status').textContent='';$('pin-entry').value='';
+  pinHandler=null;promptActions=required;$('pin-entry').setAttribute('aria-label',state.personalPIN&&!required.some(a=>mode(a)==='guardian')?'4-digit profile PIN':'4-digit Guardian PIN');const remembrance=state.policy.remember||{enabled:true,minutes:5};const defaultRemember=!force&&remembrance.enabled&&!!state.sessionPIN&&!required.some(a=>a==='wipe'||a==='admin'||mode(a)==='guardian');$('pin-remember-option').hidden=force||!remembrance.enabled;$('pin-remember').checked=defaultRemember;$('pin-remember').disabled=!remembrance.enabled;$('pin-remember-label').textContent='Remember me for '+remembrance.minutes+' minute'+(remembrance.minutes===1?'':'s')+'.';$('pin-action-label').textContent=required.map(action=>action==='admin'?'Family Controls':labels()[action]||action).join(', ');clearPinError();$('pin-entry').value='';
   promptPromise=new Promise(resolve=>promptResolve=resolve);openModal($('pin-dialog'));setTimeout(()=>$('pin-entry').focus({preventScroll:true}),100);return promptPromise;
  }
  function isProtectedPath(ctx) {
@@ -144,12 +146,13 @@
   if(await ask(actions)){refreshUI();const scope=element.dataset.menuScope;if(scope&&!await enter(scope))return;if(event.type==='click'&&target){replaying.add(target);target.click();replaying.delete(target);}else if(target?.matches('select')&&window.GameShelfSelect)window.GameShelfSelect.open(target,event.type==='keydown');else target?.focus({preventScroll:true});}
  }
  document.addEventListener('click',intercept,true);document.addEventListener('pointerdown',intercept,true);document.addEventListener('keydown',intercept,true);
+ $('pin-entry').addEventListener('input',clearPinError);
  $('pin-form').addEventListener('submit',async event=>{
-  event.preventDefault();const button=$('pin-submit');if(button.disabled)return;button.disabled=true;if(!/^\d{4}$/.test($('pin-entry').value)){button.disabled=false;showNotification('Enter a 4-digit PIN.','error');return;}
+  event.preventDefault();const button=$('pin-submit');if(button.disabled)return;button.disabled=true;if(!/^\d{4}$/.test($('pin-entry').value)){button.disabled=false;setPinError('Enter a 4-digit PIN.');showNotification('Enter a 4-digit PIN.','error');$('pin-entry').focus();return;}
   try{if(pinHandler){const handler=pinHandler;await handler($('pin-entry').value);closePrompt(true);return;}const response=await http.raw('/api/access/unlock',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({pin:$('pin-entry').value,actions:promptActions,remember:$('pin-remember').checked&&!$('pin-remember-option').hidden})});const result=await http.readJSON(response);if(!response.ok)throw new Error(result?.message||'Could not unlock. Try again.');if(result.token)permit={token:result.token,actions:result.unlocked,until:result.expiresAt};else for(const action of result.unlocked)state.grants[action]=result.expiresAt;refreshUI();closePrompt(true);}
-  catch(error){showNotification(error.message,'error');$('pin-entry').value='';$('pin-entry').focus();}finally{button.disabled=false;}
+  catch(error){const message=error.message||'Could not unlock. Try again.';setPinError(message);showNotification(message,'error');$('pin-entry').value='';$('pin-entry').focus();}finally{button.disabled=false;}
  });
- for(const id of ['pin-close','pin-cancel'])$(id).addEventListener('click',()=>closePrompt(false));$('pin-dialog').addEventListener('cancel',event=>{event.preventDefault();closePrompt(false);});$('pin-dialog').addEventListener('close',()=>{if(!$('pin-dialog').open&&promptResolve){const resolve=promptResolve;promptResolve=null;promptPromise=null;resolve(false);}});
+ for(const id of ['pin-close','pin-cancel'])$(id).addEventListener('click',()=>closePrompt(false));$('pin-dialog').addEventListener('cancel',event=>{event.preventDefault();closePrompt(false);});$('pin-dialog').addEventListener('close',()=>{if(!$('pin-dialog').open){clearPinError();if(promptResolve){const resolve=promptResolve;promptResolve=null;promptPromise=null;resolve(false);}}});
  $('family-remember-enabled').addEventListener('change',()=>{$('family-remember-minutes').disabled=!$('family-remember-enabled').checked;});
  document.addEventListener('click',event=>{if(event.target.closest?.('a[href^="/download"],a[href^="/api/game-file/"]')&&permit)setTimeout(()=>{permit=null;},0);});
  function controlHelp(action){
@@ -253,7 +256,13 @@
        category = document.createElement('span');
        category.className = isFamily ? 'gs-family-category-note' : 'gs-role-category-note';
        if (isFamily) category.dataset.kind = managerTools.has(action) ? 'manager' : 'none';
-       category.textContent = '—';
+       const dash = document.createElement('span');
+       dash.setAttribute('aria-hidden', 'true');
+       dash.textContent = '—';
+       const srText = document.createElement('span');
+       srText.className = 'gs-sr-only';
+       srText.textContent = 'Not applicable';
+       category.append(dash, srText);
      }
 
      const visible = document.createElement('input');
@@ -267,11 +276,11 @@
        row.append(name, select, category, visible);
      } else {
        const field = (caption, control) => {
-         const wrapper = document.createElement('label');
+         const unavailable = control.matches('span');
+         const wrapper = document.createElement(unavailable ? 'div' : 'label');
          const text = document.createElement('span');
-         wrapper.className = 'gs-role-field';
+         wrapper.className = unavailable ? 'gs-role-field gs-role-field-unavailable' : 'gs-role-field';
          text.textContent = caption;
-         if (control.matches('span')) wrapper.classList.add('gs-role-field-unavailable');
          wrapper.append(text, control);
          return wrapper;
        };
@@ -456,7 +465,7 @@
  for(const [id,scope,dialog]of [['open-reset-settings','wipe','reset-settings-dialog'],['open-server-settings','sources','server-settings-dialog'],['open-refresh-settings','refresh','refresh-settings-dialog'],['configure-logs','logging','log-config-dialog'],['view-logs','logs','logs-dialog'],['open-library-health','healthView','health-dialog'],['health-configure','health','health-config-dialog'],['export-library-data','export','export-dialog'],['open-library-restore','restore','restore-dialog'],['edit-game-cover','covers','cover-editor-dialog'],['open-recent-settings','recentRange','recent-settings-dialog']]){if($(id))$(id).dataset.menuScope=scope;if($(dialog)&&scope!=='wipe')$(dialog).addEventListener('close',()=>leave(scope).catch(()=>{}));}
  for(const id of ['reset-settings-dialog','wipe-final-dialog'])$(id).addEventListener('close',()=>setTimeout(()=>{if(!$('reset-settings-dialog').open&&!$('wipe-final-dialog').open)leave('wipe').catch(()=>{});},0));
  $('family-dialog').addEventListener('close',()=>refresh().catch(()=>{}));
- async function promptPIN(label,handler){if(promptPromise)await promptPromise;pinHandler=handler;promptActions=[];$('pin-title').textContent='PIN Required';$('pin-action-label').textContent=label;$('pin-entry').setAttribute('aria-label','PIN for '+label);$('pin-remember-option').hidden=true;$('pin-entry').value='';promptPromise=new Promise(resolve=>promptResolve=resolve);openModal($('pin-dialog'));setTimeout(()=>$('pin-entry').focus({preventScroll:true}),100);return promptPromise;}
+ async function promptPIN(label,handler){if(promptPromise)await promptPromise;pinHandler=handler;promptActions=[];$('pin-title').textContent='PIN Required';$('pin-action-label').textContent=label;$('pin-entry').setAttribute('aria-label','PIN for '+label);$('pin-remember-option').hidden=true;clearPinError();$('pin-entry').value='';promptPromise=new Promise(resolve=>promptResolve=resolve);openModal($('pin-dialog'));setTimeout(()=>$('pin-entry').focus({preventScroll:true}),100);return promptPromise;}
  window.GameShelfAccess = {
    fresh: async actions => { await refresh(); return ask([...new Set(actions)], true); },
    actionsFor,
