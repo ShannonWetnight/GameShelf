@@ -81,3 +81,14 @@ jobs:
           CHANNEL: stable
           VERSION: ${{ inputs.version }}
         run: bash .github/scripts/publish.sh
+  sync-demo:
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    needs: public-files
+    permissions:
+      contents: write
+      actions: read
+    uses: ShannonWetnight/GameShelf/.github/workflows/demo-deploy.yml@edge
+    with:
+      source_ref: main
+    secrets:
+      DEMO_PAGES_TOKEN: ${{ secrets.DEMO_PAGES_TOKEN }}
