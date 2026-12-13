@@ -453,6 +453,9 @@ func accessRequestActions(r *http.Request, body []byte) []string {
 		old := configuredSettings
 		settingsMu.RUnlock()
 		actions := []string{}
+		if old.SetupCompleted != value.SetupCompleted || old.SetupStatus != value.SetupStatus {
+			actions = append(actions, "setup")
+		}
 		if !sourcesEqual(old.Sources, value.Sources) || !reflect.DeepEqual(libraryRoots(old), libraryRoots(value)) {
 			actions = append(actions, "sources")
 		}
@@ -520,12 +523,12 @@ func accessRequestActions(r *http.Request, body []byte) []string {
 	case strings.HasPrefix(path, "/api/health"):
 		return []string{"healthView"}
 	case path == "/api/setup" && r.Method == "POST":
-		return []string{"setup", "sources", "storage", "refresh"}
+		return []string{"admin", "setup", "sources", "storage", "refresh"}
 	case path == "/api/setup/restart":
 		return []string{"setup"}
 	case path == "/api/network-test" || path == "/api/library-folders":
 		return []string{"sources"}
-	case strings.HasPrefix(path, "/api/covers/") || strings.HasPrefix(path, "/api/cover-fit/"):
+	case strings.HasPrefix(path, "/api/covers/") || strings.HasPrefix(path, "/api/cover-source/") || strings.HasPrefix(path, "/api/cover-fit/"):
 		return []string{"covers"}
 	case strings.HasPrefix(path, "/api/game-title/"):
 		return []string{"titles"}

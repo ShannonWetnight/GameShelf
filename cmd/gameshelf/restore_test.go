@@ -4,6 +4,7 @@ import (
 	"archive/zip"
 	"bytes"
 	"crypto/sha256"
+	"encoding/base64"
 	"encoding/hex"
 	"encoding/json"
 	"image"
@@ -140,5 +141,69 @@ func TestAtomicFileWriteCleansTempFilesAndPreservesDataOnError(t *testing.T) {
 	leftovers, err := filepath.Glob(filepath.Join(dir, ".*.tmp"))
 	if err != nil || len(leftovers) != 0 {
 		t.Fatalf("leaked temp files after error: %v (%v)", leftovers, err)
+	}
+}
+
+func TestLibraryRestoreProfilesClearsProfileEditsAndSessions(t *testing.T) {
+	setupFreshServer(t)
+	profileMu.Lock()
+	previousAttempts := profileAttempts
+	profileAttempts = map[string]pinBudget{}
+	profileMu.Unlock()
+	t.Cleanup(func() {
+		profileMu.Lock()
+		profileAttempts = previousAttempts
+		profileMu.Unlock()
+	})
+
+	p := createProfileForTest(t, "RestoreEdit", []string{"child"})
+	fc := familyCreate(t, nil)
+	if w := familyUnlock(t, "7392", []string{"admin"}, fc); w.Code != http.StatusOK {
+		t.Fatalf("admin unlock: %d %s", w.Code, w.Body.String())
+	}
+	enableProfilesForTest(t)
+	pc := profileLoginTest(t, p.ID, nil)
+
+	selfGate := profileGate(http.HandlerFunc(handleProfileSelf))
+	opened := profileTestCall(t, selfGate, http.MethodPost, "/api/profiles/self/open", map[string]string{"id": p.ID, "pin": "2468"}, []*http.Cookie{pc}, nil)
+	if opened.Code != http.StatusOK {
+		t.Fatalf("open profile edit: %d %s", opened.Code, opened.Body.String())
+	}
+	editCookie := cookieNamed(t, opened, "gameshelf-profile-edit")
+
+	profileMu.Lock()
+	beforeSessions, beforeEdits := len(profileSessions), len(profileEdits)
+	profileMu.Unlock()
+	if beforeSessions == 0 || beforeEdits == 0 {
+		t.Fatalf("expected active profile session and edit session before restore: sessions=%d edits=%d", beforeSessions, beforeEdits)
+	}
+
+	key := base64.StdEncoding.EncodeToString([]byte("RestoreProfileEditKey7!"))
+	encoded, err := encodeProfilesBackup(key)
+	if err != nil {
+		t.Fatal(err)
+	}
+	backup := restoreZIP(t, map[string][]byte{"family-profiles.enc.json": encoded})
+	digest := sha256.Sum256(backup)
+
+	req := httptest.NewRequest(http.MethodPost, "/api/library-restore?apply=1&profiles=1", bytes.NewReader(backup))
+	req.Header.Set("X-Preview-SHA256", hex.EncodeToString(digest[:]))
+	req.Header.Set("X-GameShelf-Backup-Key", key)
+	req.AddCookie(fc)
+	apply := httptest.NewRecorder()
+	handleLibraryRestore(apply, req)
+	if apply.Code != http.StatusOK {
+		t.Fatalf("restore profiles: %d %s", apply.Code, apply.Body.String())
+	}
+
+	profileMu.Lock()
+	afterSessions, afterEdits := len(profileSessions), len(profileEdits)
+	profileMu.Unlock()
+	if afterSessions != 0 || afterEdits != 0 {
+		t.Fatalf("profile restore retained stale sessions: sessions=%d edits=%d", afterSessions, afterEdits)
+	}
+
+	if w := profileTestCall(t, http.HandlerFunc(handleProfileSelf), http.MethodGet, "/api/profiles/self", nil, []*http.Cookie{pc, editCookie}, nil); w.Code != http.StatusUnauthorized {
+		t.Fatalf("stale profile edit cookie survived restore: got %d %s", w.Code, w.Body.String())
 	}
 }

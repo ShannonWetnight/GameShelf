@@ -90,6 +90,8 @@
 
 ## Security
 
+- Preserve server-owned setup status and global preferences against non-Guardian `PUT /api/server-settings` requests, and require Guardian approval for `POST /api/setup` when a Guardian PIN is configured.
+- Enforce `covers` authorization on `GET /api/cover-source/`, enforce rate limiting and explicit body caps on profile login/edit payloads, and clear active profile edit sessions on profile restore.
 - Updated the runtime and network connector dependencies to address published security advisories.
 - Personal profile editing requires the active profile's session and PIN approval; switching profiles revokes edit access, and Whose shelf? only selects profiles.
 - Network locations pause until their server-side library boundary and link policy are confirmed in Library Sources; restored settings require fresh confirmation.

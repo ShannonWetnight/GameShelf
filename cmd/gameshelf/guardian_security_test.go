@@ -1768,3 +1768,108 @@ func TestDefaultExportRestoreWipeLockedToGuardiansWhenProfilesEnabled(t *testing
 		t.Fatalf("disabled-profiles wipe reset failed: %d %s", w.Code, w.Body.String())
 	}
 }
+
+func TestAdultServerSettingsCannotDowngradeSetupOrOverwriteGlobalPreferences(t *testing.T) {
+	root, data := setupFreshServer(t)
+	profileMu.Lock()
+	previousAttempts := profileAttempts
+	profileAttempts = map[string]pinBudget{}
+	profileMu.Unlock()
+	accessMu.Lock()
+	previousBudgets := accessBudgets
+	accessBudgets = map[string]pinBudget{}
+	accessMu.Unlock()
+	t.Cleanup(func() {
+		profileMu.Lock()
+		profileAttempts = previousAttempts
+		profileMu.Unlock()
+		accessMu.Lock()
+		accessBudgets = previousBudgets
+		accessMu.Unlock()
+	})
+
+	initial := serverSettings{
+		RootDir:         root,
+		RootDirs:        []string{root},
+		DataDir:         data,
+		RefreshInterval: "168h",
+		SetupCompleted:  true,
+		SetupStatus:     "complete",
+		Preferences:     map[string]string{"theme": "classic", "view": "grid"},
+	}
+	if err := saveServerSettings(initial); err != nil {
+		t.Fatal(err)
+	}
+	setupRequired.Store(false)
+
+	adult := createProfileForTest(t, "Adult Member", []string{"adult"})
+	fc := familyCreate(t, nil)
+	enableProfilesForTest(t)
+	pc := profileLoginTest(t, adult.ID, nil)
+
+	mux := http.NewServeMux()
+	registerAppRoutes(mux)
+	handler := setupGate(profileGate(accessGate(mux)))
+
+	// 1) Signed-in default adult attempting to downgrade setup state is rejected at accessGate.
+	settingsMu.RLock()
+	downgrade := configuredSettings
+	settingsMu.RUnlock()
+	downgrade.SetupCompleted = false
+	downgrade.SetupStatus = "pending"
+	if w := profileTestCall(t, handler, "PUT", "/api/server-settings", downgrade, []*http.Cookie{pc}, nil); w.Code != 423 || !strings.Contains(w.Body.String(), `"setup"`) {
+		t.Fatalf("adult setup downgrade via PUT /api/server-settings: got %d %s, want 423 requiring setup", w.Code, w.Body.String())
+	}
+	settingsMu.RLock()
+	stillCompleted := configuredSettings.SetupCompleted
+	stillStatus := configuredSettings.SetupStatus
+	settingsMu.RUnlock()
+	if !stillCompleted || stillStatus != "complete" {
+		t.Fatalf("setup state was altered: completed=%v status=%q", stillCompleted, stillStatus)
+	}
+
+	// 2) Even reaching handleServerSettings directly under a non-Guardian profile preserves
+	//    server-owned SetupCompleted/SetupStatus and shared global Preferences.
+	tamper := downgrade
+	tamper.Preferences = map[string]string{"theme": "neon", "view": "list"}
+	direct := profileGate(http.HandlerFunc(handleServerSettings))
+	if w := profileTestCall(t, direct, "PUT", "/api/server-settings", tamper, []*http.Cookie{pc}, nil); w.Code != 200 {
+		t.Fatalf("direct PUT /api/server-settings: got %d %s", w.Code, w.Body.String())
+	}
+	settingsMu.RLock()
+	after := configuredSettings
+	settingsMu.RUnlock()
+	if !after.SetupCompleted || after.SetupStatus != "complete" {
+		t.Fatalf("handleServerSettings allowed setup downgrade: completed=%v status=%q", after.SetupCompleted, after.SetupStatus)
+	}
+	if after.Preferences["theme"] != "classic" || after.Preferences["view"] != "grid" {
+		t.Fatalf("non-Guardian profile overwrote global preferences: %#v", after.Preferences)
+	}
+
+	// Setup cannot be reopened via /api/setup/restart because setup remains complete.
+	if w := familyUnlock(t, "7392", []string{"setup", "settings", "admin"}, fc); w.Code != 200 {
+		t.Fatalf("guardian unlock: %d %s", w.Code, w.Body.String())
+	}
+	if w := profileTestCall(t, handler, "POST", "/api/setup/restart", nil, []*http.Cookie{fc}, nil); w.Code != 409 {
+		t.Fatalf("completed setup reopened: got %d %s, want 409", w.Code, w.Body.String())
+	}
+
+	// 3) When a Guardian PIN is configured and setup is pending, unauthenticated callers
+	//    cannot overwrite or skip setup via POST /api/setup, while an approved Guardian can.
+	setupRequired.Store(true)
+	if w := profileTestCall(t, handler, "POST", "/api/setup?skip=1", nil, nil, nil); w.Code != 423 || !setupRequired.Load() {
+		t.Fatalf("unauthenticated POST /api/setup?skip=1 with active Guardian PIN: got %d %s (required=%v)", w.Code, w.Body.String(), setupRequired.Load())
+	}
+	if w := profileTestCall(t, handler, "POST", "/api/setup", initial, nil, nil); w.Code != 423 || !setupRequired.Load() {
+		t.Fatalf("unauthenticated POST /api/setup with active Guardian PIN: got %d %s (required=%v)", w.Code, w.Body.String(), setupRequired.Load())
+	}
+	if w := familyCall(t, handleSetup, "POST", "/api/setup?skip=1", nil, nil); w.Code != 423 || !setupRequired.Load() {
+		t.Fatalf("direct unauthenticated handleSetup with active Guardian PIN: got %d %s", w.Code, w.Body.String())
+	}
+	if w := familyUnlock(t, "7392", []string{"admin", "setup", "sources", "storage", "refresh", "libraryManager"}, fc); w.Code != 200 {
+		t.Fatalf("guardian setup unlock: %d %s", w.Code, w.Body.String())
+	}
+	if w := profileTestCall(t, handler, "POST", "/api/setup", initial, []*http.Cookie{fc}, nil); w.Code != 200 || setupRequired.Load() || !configuredSettings.SetupCompleted {
+		t.Fatalf("authorized Guardian POST /api/setup failed: %d %s (required=%v)", w.Code, w.Body.String(), setupRequired.Load())
+	}
+}

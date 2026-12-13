@@ -135,7 +135,7 @@ func handleProfileSelf(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 		var value struct{ ID, PIN string }
-		if !decodeProfileBody(w, r, &value) {
+		if !decodeProfileBody(w, r, maxProfileAuthBody, &value) {
 			return
 		}
 		sessionToken := profileCookie(r)
@@ -234,7 +234,7 @@ func handleProfileSelf(w http.ResponseWriter, r *http.Request) {
 		NewPIN      string            `json:"newPIN"`
 		ConfirmPIN  string            `json:"confirmPIN"`
 	}
-	if !decodeProfileBody(w, r, &value) {
+	if !decodeProfileBody(w, r, maxProfileSelfBody, &value) {
 		return
 	}
 	if changeOnly && value.NewPIN == "" {

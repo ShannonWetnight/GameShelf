@@ -1,6 +1,7 @@
 package main
 
 import (
+	"bytes"
 	"context"
 	"crypto/pbkdf2"
 	"crypto/sha256"
@@ -704,16 +705,33 @@ func profileReply(w http.ResponseWriter, value any) {
 	w.Header().Set("Cache-Control", "no-store")
 	json.NewEncoder(w).Encode(value)
 }
-func decodeProfileBody(w http.ResponseWriter, r *http.Request, value any) bool {
-	data, err := io.ReadAll(io.LimitReader(r.Body, maxProfileData+1))
-	if err != nil || len(data) > maxProfileData || !json.Valid(data) {
-		http.Error(w, "Send one valid profile document.", 400)
+const (
+	maxProfileAuthBody   int64 = 4096
+	maxProfileSelfBody   int64 = 256 << 10
+	maxProfileManageBody int64 = 512 << 10
+)
+
+func decodeProfileBody(w http.ResponseWriter, r *http.Request, limit int64, value any) bool {
+	if limit <= 0 || limit > maxProfileData {
+		limit = maxProfileManageBody
+	}
+	data, err := io.ReadAll(io.LimitReader(r.Body, limit+1))
+	if err != nil {
+		http.Error(w, "Send one valid profile document.", http.StatusBadRequest)
 		return false
 	}
-	decoder := json.NewDecoder(strings.NewReader(string(data)))
+	if int64(len(data)) > limit {
+		http.Error(w, "Profile request body exceeds limit.", http.StatusRequestEntityTooLarge)
+		return false
+	}
+	if !json.Valid(data) {
+		http.Error(w, "Send one valid profile document.", http.StatusBadRequest)
+		return false
+	}
+	decoder := json.NewDecoder(bytes.NewReader(data))
 	decoder.DisallowUnknownFields()
 	if decoder.Decode(value) != nil {
-		http.Error(w, "Invalid profile options.", 400)
+		http.Error(w, "Invalid profile options.", http.StatusBadRequest)
 		return false
 	}
 	return true
@@ -806,7 +824,7 @@ func handleProfiles(w http.ResponseWriter, r *http.Request) {
 		AcknowledgeAdmin bool
 		Enabled          *bool
 	}
-	if !decodeProfileBody(w, r, &body) {
+	if !decodeProfileBody(w, r, maxProfileManageBody, &body) {
 		return
 	}
 	copy := cloneProfileDB(db)
@@ -1208,8 +1226,16 @@ func handleProfileLogin(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, "method not allowed", 405)
 		return
 	}
+	profileMu.Lock()
+	allowed := allowProfileAttempt(r)
+	profileMu.Unlock()
+	if !allowed {
+		w.Header().Set("Retry-After", "60")
+		http.Error(w, "Too many attempts. Wait one minute.", 429)
+		return
+	}
 	var value struct{ ID, PIN string }
-	if !decodeProfileBody(w, r, &value) {
+	if !decodeProfileBody(w, r, maxProfileAuthBody, &value) {
 		return
 	}
 
@@ -1217,11 +1243,6 @@ func handleProfileLogin(w http.ResponseWriter, r *http.Request) {
 	defer accessConfigMu.Unlock()
 	profileMu.Lock()
 	defer profileMu.Unlock()
-	if !allowProfileAttempt(r) {
-		w.Header().Set("Retry-After", "60")
-		http.Error(w, "Too many attempts. Wait one minute.", 429)
-		return
-	}
 	db, err := readProfileDBLocked()
 	if err != nil {
 		http.Error(w, "Family profiles unavailable.", 503)

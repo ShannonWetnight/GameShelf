@@ -525,3 +525,56 @@ func TestCloneProfileDBDeepCopiesNestedState(t *testing.T) {
 		t.Fatal("nil clone did not return clean database")
 	}
 }
+
+func TestProfileLoginRejectsOversizedBodyAndEnforcesRateLimitFirst(t *testing.T) {
+	setupFreshServer(t)
+	profileMu.Lock()
+	previousAttempts := profileAttempts
+	profileAttempts = map[string]pinBudget{}
+	profileMu.Unlock()
+	t.Cleanup(func() {
+		profileMu.Lock()
+		profileAttempts = previousAttempts
+		profileMu.Unlock()
+	})
+
+	p := createProfileForTest(t, "Bounded", []string{"adult"})
+
+	oversized := `{"id":"` + p.ID + `","pin":"2468","pad":"` + strings.Repeat("a", 5000) + `"}`
+	req := httptest.NewRequest(http.MethodPost, "/api/profiles/login", strings.NewReader(oversized))
+	req.RemoteAddr = "127.0.0.1:4100"
+	w := httptest.NewRecorder()
+	handleProfileLogin(w, req)
+	if w.Code != http.StatusRequestEntityTooLarge {
+		t.Fatalf("oversized login body: got %d %s, want 413", w.Code, w.Body.String())
+	}
+
+	openReq := httptest.NewRequest(http.MethodPost, "/api/profiles/self/open", strings.NewReader(oversized))
+	openReq.RemoteAddr = "127.0.0.1:4101"
+	openW := httptest.NewRecorder()
+	handleProfileSelf(openW, openReq)
+	if openW.Code != http.StatusRequestEntityTooLarge {
+		t.Fatalf("oversized self/open body: got %d %s, want 413", openW.Code, openW.Body.String())
+	}
+
+	// Repeated invalid or oversized login requests must still consume the rate-limit budget.
+	profileMu.Lock()
+	profileAttempts = map[string]pinBudget{}
+	profileMu.Unlock()
+	for i := 0; i < 10; i++ {
+		r := httptest.NewRequest(http.MethodPost, "/api/profiles/login", strings.NewReader("{bad-json"))
+		r.RemoteAddr = "127.0.0.1:4102"
+		rec := httptest.NewRecorder()
+		handleProfileLogin(rec, r)
+		if rec.Code != http.StatusBadRequest {
+			t.Fatalf("malformed login %d: got %d want 400", i, rec.Code)
+		}
+	}
+	validReq := httptest.NewRequest(http.MethodPost, "/api/profiles/login", strings.NewReader(`{"id":"`+p.ID+`","pin":"2468"}`))
+	validReq.RemoteAddr = "127.0.0.1:4102"
+	throttled := httptest.NewRecorder()
+	handleProfileLogin(throttled, validReq)
+	if throttled.Code != http.StatusTooManyRequests || throttled.Header().Get("Retry-After") == "" {
+		t.Fatalf("malformed login flood bypassed rate limit: got %d retry=%q", throttled.Code, throttled.Header().Get("Retry-After"))
+	}
+}

@@ -1875,8 +1875,13 @@ func handleServerSettings(w http.ResponseWriter, r *http.Request) {
 		settingsMu.RLock()
 		old := configuredSettings
 		settingsMu.RUnlock()
-		value.Access=publicAccessPolicy(old.Access)
+		value.Access = publicAccessPolicy(old.Access)
 		value.onboarding = old.onboarding
+		value.SetupCompleted = old.SetupCompleted
+		value.SetupStatus = old.SetupStatus
+		if view := profileView(r); view != nil && !view.Profile.UsesGuardianPIN {
+			value.Preferences = old.Preferences
+		}
 		if !hasLibrary(value) && !value.SetupCompleted && !setupRequired.Load() {
 			http.Error(w, "choose at least one library folder", http.StatusBadRequest)
 			return

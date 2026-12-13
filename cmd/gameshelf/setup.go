@@ -190,6 +190,9 @@ func handleSetup(w http.ResponseWriter, r *http.Request) {
 			Settings  serverSettings `json:"settings"`
 		}{setupRequired.Load(), profileVisibleMounts(r), 8080, canResumeSetup(value), profileSafeSettings(r, publicSettings(value))})
 	case http.MethodPost:
+		if !checkAccess(w, r, []string{"admin"}) {
+			return
+		}
 		setupMu.Lock()
 		defer setupMu.Unlock()
 		if !setupRequired.Load() {
