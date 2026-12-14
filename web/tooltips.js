@@ -296,6 +296,6 @@
     if (['Escape', 'Enter', ' '].includes(event.key)) hide();
   });
   document.addEventListener('click', event => {
-    if (event.target.closest?.('#sort-button,#roll-options')) hide();
+    if (event.target.closest?.('#sort-button,#roll-options,#profile-switcher')) hide();
   }, true);
 })();

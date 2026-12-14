@@ -113,7 +113,7 @@
   for(const [id,action]of Object.entries(preferences)){const input=$(id);if(input){const row=input.closest('.gs-settings-option,.gs-settings-backup')||input;if(row.dataset.accessSetting!==action)row.dataset.accessSetting=action;}}
 
   const fixed={'source-alert-manage':'libraryManager','edit-game-cover':'covers','cover-editor-save':'covers','cover-editor-file':'covers','cover-editor-folder':'covers','cover-rotate-left':'covers','cover-mirror':'covers','cover-snap':'covers','cover-editor-reset':'covers','cover-zoom':'covers','cover-tilt':'covers','game-cover-stretch':'covers','save-game-title':'titles','reset-game-metadata':'metadata','reset-metadata-next':'metadata','favorite-confirm':'favoriteRemove','cart-clear':'playlistRemove','playlist-confirm-accept':'playlistRemove','cart-checkout':'downloads','setup-next':'setup','setup-save':'setup','setup-defer':'setup','setup-add-folder':'sources','setup-add-network':'sources','server-add-folder':'sources','server-add-network':'sources','server-settings-save':'sources','network-test':'sources','network-use':'sources','source-folder-use':'sources','source-remove-confirm':'sources','reset-settings-confirm':'wipe','restore-apply':'restore','restore-browse':'restore','export-confirm':'export','wipe-export-data':'export','logs-copy':'logs','logs-download':'logs','health-check':'healthView','health-save':'health','health-configure':'health','health-view-logs':'healthView','health-logs-copy':'healthView','health-logs-download':'healthView','open-family-controls-setup':'admin'};
-  for(const [id,action]of Object.entries(fixed))setAction($(id),action);setAction($('settings-advanced'),'advanced');if(document.body.classList.contains('gs-needs-setup')){delete $('build-info').dataset.accessAction;}else setAction($('build-info'),'settings');setAction(document.querySelector('.gs-cover-preview-upload'),'covers');
+  for(const [id,action]of Object.entries(fixed))setAction($(id),action);setAction($('settings-advanced'),'advanced');if(document.body.classList.contains('gs-needs-setup')){delete $('build-info').dataset.accessAction;}else setAction($('build-info'),'settings');setAction($('profile-menu-settings'),'settings');setAction(document.querySelector('.gs-cover-preview-upload'),'covers');
   for(const button of document.querySelectorAll('.gs-favorite-star'))setAction(button,button.closest('.gs-card')?.dataset.favorite==='true'?'favoriteRemove':'favoriteAdd');
   const game=typeof gamesCache!=='undefined'?gamesCache.find(item=>item.id===detailsGameId):null;setAction($('game-details-favorite'),game?.favorite?'favoriteRemove':'favoriteAdd');
   for(const button of document.querySelectorAll('.gs-card-cart'))setAction(button,button.classList.contains('is-added')?'playlistRemove':'playlistAdd');
@@ -138,6 +138,7 @@
    }
   }
   for(const element of document.querySelectorAll('[data-access-setting],[data-access-level-setting]')){if(!element.closest('#settings-dialog'))continue;const action=element.dataset.accessSetting||element.dataset.accessLevelSetting;const level=settingCategory(action);if(level==='advanced')element.dataset.settingLevel='advanced';else if(level==='basic')delete element.dataset.settingLevel;}
+  const profileSettings=$('profile-menu-settings');if(profileSettings)profileSettings.hidden=document.body.classList.contains('gs-member')||!!rule('settings').hidden||mode('settings')==='disable';
   accessObserver?.takeRecords();
  }
  function schedule(){if(!loaded||scheduled)return;scheduled=true;requestAnimationFrame(()=>{scheduled=false;refreshUI();});}
@@ -145,7 +146,7 @@
  accessObserver.observe(document.body,{childList:true,subtree:true,attributes:true,attributeFilter:['data-access-action','data-access-setting','data-favorite']});
  async function intercept(event){
   const element=event.target.closest?.('[data-access-action],[data-access-setting]');if(!element)return;
-  if(event.target.closest('#build-info,#settings-advanced,#open-library-manager,#open-family-controls,#open-family-controls-setup,#open-reset-settings,#reset-settings-confirm,#wipe-export-data'))return;
+  if(event.target.closest('#build-info,#profile-menu-settings,#settings-advanced,#open-library-manager,#open-family-controls,#open-family-controls-setup,#open-reset-settings,#reset-settings-confirm,#wipe-export-data'))return;
   if(event.target.closest('.gs-settings-close,.gs-cancel-action,[data-access-exempt]'))return;
   if(element.id==='cover-editor-folder'&&element.dataset.unavailable==='true'){event.preventDefault();event.stopImmediatePropagation();return;}
   const replay=event.target.closest('button,a,input,select');if(replay&&replaying.has(replay))return;

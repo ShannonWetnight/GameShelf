@@ -18,6 +18,9 @@
 
 ## Changes
 
+- Settings moves into the profile menu when Family Profiles is enabled, and Library sources expand inline within Sort by.
+- Game cards and profile tiles use softer hover and selection outlines.
+- Winter has smoother Santa movement, wider festive bows, subtle frost cracks, and gifts that settle into snow.
 - Whose shelf? shows the ambient onboarding game-card background when no profile is signed in, keeping Switch Profile over the blurred library once signed in.
 - Whose shelf? puts GameShelf Controls beside the heading and gives profile photos the same subtle hover response as the photo chooser. The chooser now keeps its Save icon in place as you browse.
 - Profile name suggestions include more choices for each theme, including Winter Frost, Spring Bloom and Summer Solstice. Custom role names use their chosen color.
@@ -56,6 +59,8 @@
 
 ## Fixed
 
+- Manage Roles stays centered without shifting section borders on hover, and Guardian removal respects custom role colors.
+- Header menus close when another menu opens or an unrelated button is clicked, while keeping page scrolling available.
 - Revert Settings no longer prompts for a profile PIN while Family Profiles are off. Turning profiles back on waits until you leave settings to show Whose shelf?
 - Dice results respect Show game titles. Profile edit, delete and role choices now indicate when they are clickable.
 - Dice roll replaces the static card backdrop with a smooth, alternating card-shuffle animation centered cleanly across desktop and mobile viewports.

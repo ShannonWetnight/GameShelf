@@ -21,7 +21,10 @@
   --radius-lg: 16px;
   --radius-sm: 8px;
   --profile-photo-radius: 12%;
-  --selection-border: color-mix(in srgb, var(--accent) 62%, var(--border-subtle));
+  --hover-border: color-mix(in srgb, var(--accent) 36%, var(--border-subtle));
+  --selection-border: color-mix(in srgb, var(--accent) 52%, var(--border-subtle));
+  --hover-ring: 0 0 3px 1px color-mix(in srgb, var(--accent) 18%, transparent), 0 0 14px color-mix(in srgb, var(--accent) 16%, transparent);
+  --selection-ring: 0 0 4px 2px color-mix(in srgb, var(--accent) 26%, transparent), 0 0 18px color-mix(in srgb, var(--accent) 22%, transparent);
   --profile-photo-background: radial-gradient(ellipse at 50% 25%, var(--accent-soft), transparent 78%), var(--input-background);
   --profile-photo-corner-shape: round;
   --shadow-soft: 0 18px 45px rgba(0, 0, 0, 0.5);
@@ -1759,8 +1762,7 @@ input[type="checkbox"]:disabled { cursor: not-allowed; }
 
 /* A modal owns scrolling until the last open dialog closes. */
 html.gs-modal-open, body.gs-modal-open { overflow: hidden; }
-html:has(#sort-menu:not(.hidden)), body:has(#sort-menu:not(.hidden)) { overflow: hidden; }
-#sort-menu { max-height: calc(100vh - 80px); overflow-y: auto; }
+#sort-menu { max-height: calc(100dvh - 80px); overflow-y: auto; }
 
 /* Card titles keep a fixed footer and clamp even for unbroken names. */
 .gs-show-game-titles .gs-card-body { flex: 0 0 54px; height: 54px; min-height: 54px; max-height: 54px; padding: .55rem .8rem; overflow: hidden; }
@@ -1777,10 +1779,10 @@ html:has(#sort-menu:not(.hidden)), body:has(#sort-menu:not(.hidden)) { overflow:
 
 /* The selected card retains its border on hover; regular cards gain it briefly. */
 .gs-grid .gs-card:not(.gs-hover-suppressed):hover,
-.gs-grid .gs-card:not(.gs-hover-suppressed):focus-within,
+.gs-grid .gs-card:not(.gs-hover-suppressed):focus-within { border-color: var(--hover-border); box-shadow: var(--hover-ring), var(--shadow-soft); }
 .gs-grid .gs-card.gs-random-selected,
 .gs-grid .gs-card.gs-random-selected:hover,
-.gs-grid .gs-card.gs-random-selected:focus-within { border-color: var(--selection-border); box-shadow: 0 0 0 1px var(--accent-soft), var(--shadow-soft); }
+.gs-grid .gs-card.gs-random-selected:focus-within { border-color: var(--selection-border); box-shadow: var(--selection-ring), var(--shadow-soft); }
 .gs-grid.list-view .gs-card:not(.gs-hover-suppressed):hover { transform: translateY(-1px); }
 .gs-grid.gs-spotlight .gs-card.gs-random-selected:hover { transform: none; }
 
@@ -2244,7 +2246,9 @@ body.gs-modal-open { overflow:visible; }
 .gs-grid.list-view .gs-card { background:color-mix(in srgb,var(--bg-elevated) var(--list-opacity,80%),transparent); }
 .gs-grid.list-view .gs-card-body { background:transparent; }
 body.gs-card-depth .gs-grid .gs-card { box-shadow:inset 0 1px 0 color-mix(in srgb,var(--text) 9%,transparent),0 2px 3px #0003,0 10px 22px #0004; }
-:root body.gs-card-depth .gs-grid .gs-card:not(.gs-hover-suppressed):is(:hover,:focus-within,.gs-random-selected) { box-shadow:inset 0 1px 0 color-mix(in srgb,var(--text) 14%,transparent),0 0 0 1px var(--accent-soft),0 4px 7px #0004,0 15px 30px #0005; }
+:root body.gs-card-depth .gs-grid .gs-card:not(.gs-hover-suppressed):is(:hover,:focus-within) { box-shadow:inset 0 1px 0 color-mix(in srgb,var(--text) 14%,transparent),var(--hover-ring),0 4px 7px #0004,0 15px 30px #0005; }
+:root body.gs-card-depth .gs-grid .gs-card.gs-random-selected,
+:root body.gs-card-depth .gs-grid .gs-card.gs-random-selected:is(:hover,:focus-within) { box-shadow:inset 0 1px 0 color-mix(in srgb,var(--text) 16%,transparent),var(--selection-ring),0 4px 7px #0004,0 15px 30px #0005; }
 .gs-rain-canvas { position:absolute;inset:0;width:100%;height:100%;pointer-events:none; }
 .gs-grid.list-view .gs-card-cover > .gs-favorite-star { inset:auto;align-self:center; }
 /* Sliders follow the same text gutter and share one full-width control layout. */
@@ -2384,8 +2388,8 @@ body.gs-card-depth .gs-grid .gs-card { box-shadow:inset 0 1px 0 color-mix(in srg
 .gs-source-icon.gs-source-remove:is(:hover,:focus-visible) { color:var(--danger); }
 .gs-source-empty { margin:0;border:1px dashed var(--border-subtle);border-radius:10px;padding:24px 12px;text-align:center;font-size:var(--type-body);color:var(--text-muted); }
 .gs-source-add { display:grid;grid-template-columns:1fr 1fr;gap:10px; }
-.gs-source-add button { display:flex;align-items:center;gap:12px;min-height:64px;text-align:left;padding:12px 14px;border:1px solid var(--border-subtle);border-radius:10px;background:var(--input-background);color:var(--text);cursor:pointer;font:600 var(--type-control) var(--font-sans);transition:border-color .15s ease,transform .15s ease; }
-.gs-source-add button:is(:hover,:focus-visible) { border-color:var(--accent);transform:translateY(-1px); }
+.gs-source-add button { display:flex;align-items:center;gap:12px;min-height:64px;text-align:left;padding:12px 14px;border:1px solid var(--border-subtle);border-radius:10px;background:var(--input-background);color:var(--text);cursor:pointer;font:600 var(--type-control) var(--font-sans);transition:border-color .16s ease,box-shadow .16s ease,transform .15s ease; }
+.gs-source-add button:is(:hover,:focus-visible) { border-color:var(--hover-border);box-shadow:var(--hover-ring);transform:translateY(-1px); }
 .gs-source-add button:active { transform:translateY(0) scale(.99); }
 .gs-source-add span { display:grid;gap:4px; }
 .gs-source-add small { font-size:var(--type-help);color:var(--text-muted);font-weight:400;line-height:1.4; }
@@ -2877,6 +2881,7 @@ body{min-height:calc(100dvh / var(--ui-scale));}
 .gs-cover-tool-row > button:not(:disabled):is(:hover, :focus-visible) {
   color: var(--accent);
   background: var(--accent-soft);
+  border-color: var(--hover-border);
   transform: none;
   filter: none;
 }
@@ -2889,7 +2894,8 @@ body{min-height:calc(100dvh / var(--ui-scale));}
 }
 .gs-cover-tool-row > button[aria-pressed="true"] {
   background: var(--accent-soft);
-  border-color: var(--accent);
+  border-color: var(--selection-border);
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--accent) 22%, transparent);
   color: var(--text);
 }
 .gs-cover-tool-row > button[aria-pressed="true"] svg {
@@ -3015,7 +3021,7 @@ body.gs-no-animations .gs-cover-tool-row > button svg { transition: none; }
 /* Keep the shared header aligned and GameShelf branding visible while a personal shelf awaits sign-in. */
 .gs-profile-required .gs-search-wrapper{visibility:hidden;}
 
-#profile-switcher[hidden],#profile-picker [hidden],#profiles-dialog [hidden],#profile-editor-dialog [hidden],#export-profile-options[hidden],#export-profile-key-field[hidden],#export-unprotected-option[hidden],#restore-profile-option[hidden],#restore-profile-key-field[hidden]{display:none!important;}
+#build-info[hidden],#profile-switcher[hidden],#profile-picker [hidden],#profiles-dialog [hidden],#profile-editor-dialog [hidden],#export-profile-options[hidden],#export-profile-key-field[hidden],#export-unprotected-option[hidden],#restore-profile-option[hidden],#restore-profile-key-field[hidden]{display:none!important;}
 #settings-dialog[data-settings-level="basic"] .gs-settings-section [data-setting-level="advanced"]{display:none;}
 .gs-source-card-content>strong{display:flex;gap:8px;align-items:center;}
 
@@ -3068,8 +3074,8 @@ body.gs-needs-setup{height:calc(100dvh / var(--ui-scale));min-height:0;overflow:
 .gs-profile-entry>img{width:90px;aspect-ratio:1;object-fit:cover;border-radius:var(--profile-photo-radius);corner-shape:var(--profile-photo-corner-shape);}
 .gs-profile-entry .gs-profile-row-actions{align-self:center;flex-wrap:wrap;justify-content:center;}
 .gs-profile-photo-field{display:flex;align-items:center;justify-content:center;gap:16px;margin-bottom:16px;}
-#profile-photo,#profile-self-photo{padding:0;width:90px;height:90px;overflow:hidden;border:1px solid var(--border-subtle);border-radius:var(--profile-photo-radius);corner-shape:var(--profile-photo-corner-shape);background:var(--input-background);cursor:pointer;}
-#profile-photo:is(:hover,:focus-visible),#profile-self-photo:is(:hover,:focus-visible){border-color:var(--selection-border);box-shadow:0 0 12px var(--accent-soft);}
+#profile-photo,#profile-self-photo{padding:0;width:90px;height:90px;overflow:hidden;border:1px solid var(--border-subtle);border-radius:var(--profile-photo-radius);corner-shape:var(--profile-photo-corner-shape);background:var(--input-background);cursor:pointer;transition:border-color .16s ease,box-shadow .16s ease;}
+#profile-photo:is(:hover,:focus-visible),#profile-self-photo:is(:hover,:focus-visible){border-color:var(--hover-border);box-shadow:var(--hover-ring);}
 #profile-photo img,#profile-self-photo img{display:block;width:100%;height:100%;object-fit:cover;border-radius:inherit;corner-shape:inherit;}
 .gs-avatar-dialog{width:min(620px,calc((100vw - 32px)/var(--ui-scale)));max-height:calc((100dvh - 32px)/var(--ui-scale));overflow-y:auto;overscroll-behavior:contain;}
 .gs-avatar-preview{width:min(180px,100%);aspect-ratio:1;margin:0 auto 14px;border:1px solid var(--border-subtle);border-radius:var(--profile-photo-radius);corner-shape:var(--profile-photo-corner-shape);overflow:hidden;background:var(--input-background);}
@@ -3080,16 +3086,21 @@ body.gs-needs-setup{height:calc(100dvh / var(--ui-scale));min-height:0;overflow:
 .gs-avatar-upload-row{display:flex;justify-content:center;margin-bottom:14px;}
 #avatar-zoom-field{display:flex;align-items:center;gap:12px;max-width:280px;margin:12px auto;}
 #avatar-zoom{width:100%;accent-color:var(--accent);}
-.gs-avatar-options{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:10px;max-height:260px;overflow-y:auto;padding:3px;}
-.gs-avatar-option{aspect-ratio:1;min-width:0;padding:3px;border:2px solid transparent;border-radius:var(--profile-photo-radius);corner-shape:var(--profile-photo-corner-shape);background:var(--input-background);cursor:pointer;}
+.gs-avatar-options{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:10px;max-height:260px;overflow-y:auto;padding:5px;}
+.gs-avatar-option{position:relative;aspect-ratio:1;min-width:0;padding:3px;border:2px solid transparent;border-radius:var(--profile-photo-radius);corner-shape:var(--profile-photo-corner-shape);background:var(--input-background);cursor:pointer;transition:border-color .16s ease,box-shadow .16s ease;}
 .gs-avatar-option img{display:block;width:100%;height:100%;object-fit:cover;border-radius:var(--profile-photo-radius);corner-shape:var(--profile-photo-corner-shape);}
-.gs-avatar-option:is(:hover,:focus-visible),.gs-avatar-option[aria-pressed="true"],.gs-profile-tile:hover{border-color:var(--selection-border);}
-.gs-avatar-option[aria-pressed="true"]{background:var(--accent-soft);}
+.gs-avatar-option:is(:hover,:focus-visible){border-color:var(--hover-border);box-shadow:var(--hover-ring);}
+.gs-avatar-option[aria-pressed="true"]{border-color:var(--selection-border);background:var(--accent-soft);box-shadow:var(--selection-ring);}
+.gs-avatar-option[aria-pressed="true"]::after{content:'✓';position:absolute;right:5px;bottom:5px;display:grid;place-items:center;width:18px;height:18px;border-radius:50%;background:var(--accent);color:var(--on-accent);font:800 11px/1 var(--font-sans);box-shadow:0 1px 4px #0006;pointer-events:none;}
+.gs-profile-tile{transition:border-color .16s ease,box-shadow .16s ease;}
+.gs-profile-tile::after{content:'';position:absolute;inset:0;z-index:2;pointer-events:none;border-radius:inherit;corner-shape:inherit;box-shadow:inset 0 0 0 1px transparent,inset 0 0 14px transparent;transition:box-shadow .16s ease;}
+.gs-profile-tile:is(:hover,:focus-visible){border-color:var(--hover-border);}
+.gs-profile-tile:is(:hover,:focus-visible)::after{box-shadow:inset 0 0 0 1.5px color-mix(in srgb,var(--accent) 42%,transparent),inset 0 0 16px color-mix(in srgb,var(--accent) 22%,transparent);}
 :is(.gs-avatar-option,.gs-profile-tile):focus-visible{outline:2px solid var(--accent);outline-offset:-3px;}
 /* Preview decoding briefly locks Save. Keep its opacity steady between choices. */
 #avatar-select:disabled{opacity:1;cursor:progress;}
 @media(prefers-reduced-motion:no-preference){
- body:not(.gs-no-animations) :is(.gs-avatar-option,.gs-profile-tile>img,.gs-profile-tile>.gs-profile-placeholder){transition:transform .2s cubic-bezier(.25,1.55,.5,1),border-color .15s;}
+ body:not(.gs-no-animations) :is(.gs-avatar-option,.gs-profile-tile>img,.gs-profile-tile>.gs-profile-placeholder){transition:transform .2s cubic-bezier(.25,1.55,.5,1),border-color .16s ease,box-shadow .16s ease;}
  body:not(.gs-no-animations) .gs-avatar-option:hover{transform:scale(1.04);}
  body:not(.gs-no-animations) .gs-profile-tile:hover>:is(img,.gs-profile-placeholder){transform:scale(1.025);}
 }
@@ -3107,15 +3118,24 @@ body.gs-needs-setup{height:calc(100dvh / var(--ui-scale));min-height:0;overflow:
 .gs-no-animations .gs-profile-pin-collapse{transition:none;}
 @media(prefers-reduced-motion:reduce){.gs-profile-pin-collapse{transition:none;}}
 
-/* The library picker sits outside the header so search and toolbar keep their layout. */
-/* A second level in the same scrollport also fits narrow and scaled toolbars. */
+/* The library picker extends Sort by inline so the main menu context stays visible. */
 .gs-sort-menu { width: min(260px, calc(100vw / var(--ui-scale, 1) - 16px)); min-width: 0; }
-.gs-sort-menu:has(#library-menu:not([hidden])) > button { display: none; }
+.gs-sort-menu-sep {
+  height: 1px;
+  margin: 4px 6px;
+  background: color-mix(in srgb, var(--border-subtle) 65%, transparent);
+  flex: none;
+}
+.gs-sort-menu-sep[hidden], #library-view[hidden], #library-menu[hidden] { display: none !important; }
 #library-view:not([hidden]) {
   display: grid;
-  grid-template-columns: 1fr auto;
+  grid-template-columns: minmax(0, 1fr) auto;
+  column-gap: 10px;
   align-items: center;
-  border-top: 1px solid var(--border-subtle);
+  border: none;
+}
+#library-view[aria-expanded="true"] {
+  background: color-mix(in srgb, var(--accent-soft) 50%, transparent);
 }
 #library-current, #library-view-select small {
   display: block;
@@ -3125,19 +3145,38 @@ body.gs-needs-setup{height:calc(100dvh / var(--ui-scale));min-height:0;overflow:
   font-weight: 400;
   overflow-wrap: anywhere;
 }
-#library-view::after, #library-back::before {
+#library-view::after {
   content: "";
   width: 7px;
   height: 7px;
   border: solid currentColor;
   border-width: 2px 2px 0 0;
   transform: rotate(45deg);
+  transition: transform .16s ease;
   grid-area: 1 / 2 / 3;
 }
-#library-back::before { display: inline-block; transform: rotate(-135deg); margin-right: 10px; }
-#library-back { position: sticky; top: -10px; z-index: 1; background: var(--bg-elevated); }
-#library-menu:not([hidden]), #library-view-select { display: grid; gap: 4px; grid-template-columns: minmax(0, 1fr); }
-#library-view-select button { position: relative; padding-right: 32px; overflow-wrap: anywhere; scroll-margin-top: 52px; }
+#library-view[aria-expanded="true"]::after {
+  transform: translateY(-2px) rotate(135deg);
+}
+.gs-no-animations #library-view::after { transition: none; }
+@media (prefers-reduced-motion: reduce) { #library-view::after { transition: none; } }
+.gs-library-extension:not([hidden]) {
+  display: grid;
+  gap: 2px;
+  grid-template-columns: minmax(0, 1fr);
+  padding: 2px 0 2px 12px;
+}
+#library-view-select {
+  display: grid;
+  gap: 2px;
+  grid-template-columns: minmax(0, 1fr);
+}
+#library-view-select button {
+  position: relative;
+  padding: 8px 32px 8px 12px;
+  overflow-wrap: anywhere;
+  scroll-margin-top: 12px;
+}
 #library-view-select button.active::after { position: absolute; right: 12px; top: 50%; transform: translateY(-50%); }
 .gs-sort-menu button:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
 #sort-button.gs-filtered { box-shadow: inset 0 -3px var(--accent); }

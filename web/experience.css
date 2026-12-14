@@ -27,9 +27,9 @@
 #roles-list{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;}
 #roles-list .gs-profile-row{margin:0;min-width:0;flex-wrap:wrap;}
 .gs-profile-roles-toolbar{display:flex;justify-content:flex-end;margin-bottom:12px;}
-:root .gs-profile-add{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;aspect-ratio:1;width:100%;height:auto;min-width:0;min-height:0;padding:14px;border:1px dashed var(--border-subtle);border-radius:var(--profile-photo-radius);corner-shape:var(--profile-photo-corner-shape);background:var(--input-background);color:var(--text-muted);cursor:pointer;}
+:root .gs-profile-add{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;aspect-ratio:1;width:100%;height:auto;min-width:0;min-height:0;padding:14px;border:1px dashed var(--border-subtle);border-radius:var(--profile-photo-radius);corner-shape:var(--profile-photo-corner-shape);background:var(--input-background);color:var(--text-muted);cursor:pointer;transition:border-color .16s ease,color .16s ease,box-shadow .16s ease;}
 .gs-profile-add svg{width:44px;height:44px;fill:none;stroke:currentColor;stroke-width:1.6;stroke-linecap:round;stroke-linejoin:round;transition:transform .18s,color .18s,filter .18s;}
-.gs-profile-add:hover{border-color:var(--accent);color:var(--accent);}
+.gs-profile-add:is(:hover,:focus-visible){border-color:var(--hover-border);color:var(--accent);box-shadow:var(--hover-ring);}
 .gs-profile-add:hover svg{transform:scale(1.07);filter:drop-shadow(0 0 5px var(--accent-soft));}
 .gs-profile-entry{min-width:0;padding:10px;gap:8px;justify-content:center;}
 .gs-profile-entry>img{width:clamp(54px,6.8vw,90px);flex:none;}
@@ -98,7 +98,8 @@
 @media(max-width:600px){#profiles-list{grid-template-columns:repeat(3,minmax(0,1fr));gap:7px;}.gs-profile-entry{padding:6px;gap:4px;}.gs-profile-entry>img{width:48px;}.gs-profile-entry .gs-profile-row-actions{flex-direction:column;gap:4px;width:100%;}.gs-profile-entry .gs-profile-row-actions button{font-size:var(--type-compact)!important;padding-inline:4px!important;}.gs-profile-entry strong{font-size:var(--type-title);}#roles-list{gap:7px;}#roles-list .gs-profile-row{padding:8px;}.gs-profile-identity{grid-template-columns:90px minmax(0,1fr);gap:12px;}:root #profile-photo{width:90px;height:90px;}.gs-profile-game-toolbar{flex-wrap:wrap;}:root #profile-game-search{width:100%;max-width:none;}#profile-game-choices{grid-template-columns:1fr;}.gs-avatar-workspace{grid-template-columns:34px minmax(0,170px) 34px;gap:10px;}.gs-avatar-side input[type="range"]{height:130px;}}
 
 /* Full-bleed square tiles on desktop and structured 44x44 action bars on narrow/touch screens. */
-:root #profiles-list .gs-profile-entry{position:relative;isolation:isolate;display:block;aspect-ratio:1;min-height:0;overflow:hidden;padding:0;border-radius:var(--profile-photo-radius);corner-shape:var(--profile-photo-corner-shape);}
+:root #profiles-list .gs-profile-entry{position:relative;isolation:isolate;display:block;aspect-ratio:1;min-height:0;overflow:hidden;padding:0;border-radius:var(--profile-photo-radius);corner-shape:var(--profile-photo-corner-shape);transition:border-color .16s ease,box-shadow .16s ease;}
+:root #profiles-list .gs-profile-entry:is(:hover,:focus-within){border-color:var(--hover-border);box-shadow:var(--hover-ring);}
 :root #profiles-list .gs-profile-media{position:absolute;inset:0;width:100%;height:100%;overflow:hidden;border-radius:inherit;corner-shape:inherit;}
 :root #profiles-list .gs-profile-media>img{position:absolute;inset:0;width:100%;height:100%;max-width:none;border-radius:inherit;corner-shape:inherit;object-fit:cover;}
 .gs-profile-summary{position:absolute;inset:auto 0 0;padding:32px 8px 10px;background:linear-gradient(transparent,#080d16d6 62%);color:#fff;pointer-events:none;}

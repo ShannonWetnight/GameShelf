@@ -10,7 +10,8 @@
 :root:is([data-theme="retro"],[data-theme="neon"],[data-theme="cartridge"],[data-theme="cosmos"],[data-theme="ion"],[data-theme="rose"],[data-theme="midnight"],[data-theme="lattice"]) .gs-logo-icon { filter:var(--brand-filter) drop-shadow(0 0 9px color-mix(in srgb,var(--accent) 28%,transparent)); }
 :root[data-theme="retro"] { --brand-filter:hue-rotate(280deg) saturate(.7); }
 :root:is([data-theme="retro"],[data-theme="neon"],[data-theme="cartridge"],[data-theme="cosmos"],[data-theme="ion"],[data-theme="rose"],[data-theme="midnight"],[data-theme="lattice"]) .gs-logo-text { color:var(--accent);text-shadow:0 0 12px var(--accent-soft); }
-:root:is([data-theme="neon"],[data-theme="cartridge"],[data-theme="cosmos"],[data-theme="ion"],[data-theme="rose"],[data-theme="midnight"],[data-theme="lattice"]) .gs-grid .gs-card:is(:hover,:focus-within,.gs-random-selected):not(.gs-hover-suppressed) { border-color:var(--selection-border);box-shadow:0 0 0 1px var(--accent-soft),0 0 24px var(--accent-soft),var(--shadow-soft); }
+:root:is([data-theme="neon"],[data-theme="cartridge"],[data-theme="cosmos"],[data-theme="ion"],[data-theme="rose"],[data-theme="midnight"],[data-theme="lattice"]) .gs-grid .gs-card:is(:hover,:focus-within):not(.gs-hover-suppressed) { border-color:var(--hover-border);box-shadow:var(--hover-ring),0 0 20px var(--accent-soft),var(--shadow-soft); }
+:root:is([data-theme="neon"],[data-theme="cartridge"],[data-theme="cosmos"],[data-theme="ion"],[data-theme="rose"],[data-theme="midnight"],[data-theme="lattice"]) .gs-grid .gs-card.gs-random-selected:not(.gs-hover-suppressed) { border-color:var(--selection-border);box-shadow:var(--selection-ring),0 0 24px var(--accent-soft),var(--shadow-soft); }
 :root[data-theme="cartridge"] .gs-card { border-radius:6px;border-color:#aaa8a4; }
 :root[data-theme="cartridge"] .gs-header { border-bottom-width:3px; }
 :root[data-theme="ion"] .gs-card { border-radius:3px 15px 3px 15px; }
@@ -61,7 +62,8 @@ body:not(.gs-show-placeholders) .gs-no-cover .gs-card-ambience .gs-card-reveal {
 :root[data-theme="autumn"] { color-scheme:dark;--bg:#211b16;--bg-elevated:#392c22;--page-background:radial-gradient(ellipse at 20% 10%,#70533477,transparent 55%),linear-gradient(#382e25,#1a1815);--card-background:#42342a;--card-footer:#2c231d;--section-background:#352a21;--input-background:#261f19;--icon-background:rgba(41,31,23,.95);--border-subtle:#75604a;--accent:#e7b779;--accent-soft:#d5a06630;--text:#f4e7d0;--text-muted:#c5b49b;--danger:#ff6b6b;--shadow-soft:0 12px 30px #100a0766;--brand-filter:sepia(.4) saturate(.7);--rain-speed:1.8s;--rain-ink:#e4c29d1c; }
 :root:is([data-theme="rain"],[data-theme="storm"],[data-theme="autumn"],[data-theme="spring"],[data-theme="summer"],[data-theme="winter"]) .gs-logo-icon { filter:var(--brand-filter) drop-shadow(0 0 9px var(--accent-soft)); }
 :root:is([data-theme="rain"],[data-theme="storm"],[data-theme="autumn"],[data-theme="spring"],[data-theme="summer"],[data-theme="winter"]) .gs-logo-text { color:var(--accent);text-shadow:0 0 10px var(--accent-soft); }
-:root:is([data-theme="rain"],[data-theme="storm"],[data-theme="autumn"],[data-theme="spring"],[data-theme="summer"],[data-theme="winter"]) .gs-grid .gs-card:not(.gs-hover-suppressed):is(:hover,:focus-within,.gs-random-selected) { border-color:var(--selection-border);box-shadow:0 0 0 1px var(--accent-soft),var(--shadow-soft); }
+:root:is([data-theme="rain"],[data-theme="storm"],[data-theme="autumn"],[data-theme="spring"],[data-theme="summer"],[data-theme="winter"]) .gs-grid .gs-card:not(.gs-hover-suppressed):is(:hover,:focus-within) { border-color:var(--hover-border);box-shadow:var(--hover-ring),var(--shadow-soft); }
+:root:is([data-theme="rain"],[data-theme="storm"],[data-theme="autumn"],[data-theme="spring"],[data-theme="summer"],[data-theme="winter"]) .gs-grid .gs-card.gs-random-selected:not(.gs-hover-suppressed) { border-color:var(--selection-border);box-shadow:var(--selection-ring),var(--shadow-soft); }
 :root[data-theme="rain"] body::after { background:radial-gradient(ellipse at 15% 45%,#a7c6de0e,transparent 55%),radial-gradient(ellipse at 85% 10%,#c7d8e818,transparent 55%);animation:gs-rain-mist 15s ease-in-out infinite alternate; }
 :root[data-theme="storm"] body::after { background:radial-gradient(ellipse at 70% 5%,#a1b7e52b,transparent 60%);animation:gs-storm-cloud 12s ease-in-out infinite; }
 :root[data-theme="autumn"] body::after { background:radial-gradient(ellipse at 20% 10%,#ad825513,transparent 60%);animation:gs-rain-mist 18s ease-in-out infinite alternate; }
@@ -72,6 +74,7 @@ body.gs-no-animations::before,body.gs-no-animations::after { animation:none !imp
 @media(prefers-reduced-motion:reduce) { body::before,body::after { animation:none !important; } }
 /* Snow, blossoms and fireflies sit behind the shelf, including its footer. */
 .gs-season-canvas { position:fixed;inset:0;width:100%;height:100%;z-index:-1;pointer-events:none; }
+.gs-winter-team { position:fixed;top:0;left:0;z-index:-1;pointer-events:none; }
 :root[data-theme="winter"] {
   color-scheme:dark;
   --bg:#091528; --bg-elevated:#162940;
@@ -119,7 +122,7 @@ body.gs-no-animations::before,body.gs-no-animations::after { animation:none !imp
 }
 .gs-needs-setup .gs-winter-strand { display:none; }
 /* Keep text readable against bright snow when list rows are transparent. */
-:root[data-theme="winter"] body:has(.gs-grid.list-view) .gs-season-canvas {
+:root[data-theme="winter"] body:has(.gs-grid.list-view) :is(.gs-season-canvas,.gs-winter-team) {
   opacity:max(.2,var(--list-opacity-factor,.8));
 }
 /* Draw on the card rim below the action trays. Mirror the whole arrangement
@@ -155,15 +158,39 @@ body.gs-no-animations::before,body.gs-no-animations::after { animation:none !imp
   background-size:48px 11px,6px 10px,6px 10px,auto,auto;
 }
 :root[data-theme="winter"] .gs-grid .gs-present::before {
-  --satin:#ffdf95,var(--silk) 14%,color-mix(in srgb,var(--silk),white 45%) 30%,var(--silk) 48% 74%,color-mix(in srgb,var(--silk),black 38%) 90%,#ffdf95;
-  background:var(--bow) right calc(var(--knot) - 30px) top calc(var(--band) - 12px) / 60px 46px no-repeat,
-    linear-gradient(90deg,var(--satin)) right calc(var(--knot) - 6px) top / 12px 100% no-repeat,
-    linear-gradient(var(--satin)) left top var(--band) / 100% 12px no-repeat;
+  --satin:var(--silk),color-mix(in srgb,var(--silk),white 40%) 23%,var(--silk) 53% 72%,color-mix(in srgb,var(--silk),black 25%);
+  background:var(--bow) right calc(var(--knot) - 37px) top calc(var(--band) - 12px) / 74px 48px no-repeat,
+    linear-gradient(90deg,var(--satin)) right calc(var(--knot) - 7px) top / 14px 100% no-repeat,
+    linear-gradient(var(--satin)) left top var(--band) / 100% 14px no-repeat;
 }
-:root[data-theme="winter"] :is(.gs-show-game-titles .gs-grid,.gs-grid.list-view) .gs-present::before,
-:root[data-theme="winter"] .gs-grid .gs-present:is(:hover,:focus-within,.gs-random-selected)::before {
-  background-position:right 0 top 0,right 2px top,left top 4px;
-  background-size:22px 17px,6px 100%,100% 6px;
+:root[data-theme="winter"] .gs-grid:not(.list-view) .gs-present:is(:hover,:focus-within,.gs-random-selected)::before {
+  background-position:right 5px top 0,right 16px top,left top 4px;
+  background-size:34px 22px,7px 100%,100% 7px;
+}
+/* Only list presents let the knot cross the rim. The satin and hover tray
+   keep their own rounded clips, below the knot and clear of the controls. */
+:root[data-theme="winter"] .gs-grid.list-view .gs-card.gs-present { overflow:clip;overflow-clip-margin:10px; }
+:root[data-theme="winter"] .gs-grid.list-view .gs-present .gs-card-actions::before { border-radius:0 17px 17px 0; }
+:root[data-theme="winter"] .gs-grid.list-view .gs-present::before {
+  background-image:linear-gradient(90deg,var(--satin)),linear-gradient(var(--satin));
+  background-position:right 2px top,left top 1px;
+  background-size:6px 100%,100% 6px;
+}
+:root[data-theme="winter"] .gs-grid.list-view .gs-present::after {
+  content:'';position:absolute;top:-11px;right:5px;width:42px;height:26px;
+  background:var(--bow) center/contain no-repeat;z-index:4;pointer-events:none;
+}
+:root[data-theme="winter"] .gs-grid.list-view .gs-present.gs-winter-left::after { left:5px;right:auto; }
+:root[data-theme="winter"] .gs-grid .gs-frost-crack {
+  position:absolute;inset:0;overflow:hidden;border-radius:inherit;z-index:5;pointer-events:none;
+}
+:root[data-theme="winter"] .gs-grid.list-view .gs-frost-crack { opacity:.74; }
+:root[data-theme="winter"] .gs-frost-crack::before {
+  content:'';position:absolute;left:var(--x);top:var(--y);width:64px;height:64px;
+  transform:translate(-50%,-50%) rotate(var(--turn));
+  background:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Cg fill='none' stroke='%23edffff' stroke-linejoin='round'%3E%3Cpath stroke-opacity='.78' d='M7 23L17 24 21 28 27 27 32 32 38 29 43 30 49 24 60 21M32 32L30 39 32 43 26 52 26 59M32 32L34 24 32 21 38 12'/%3E%3Cpath stroke-width='.65' stroke-opacity='.6' d='M21 28L13 34 8 34M43 30L49 35 55 34M32 43L37 46 40 52M34 24L27 18 26 13M30 39L26 33 27 27'/%3E%3C/g%3E%3C/svg%3E");
+  filter:drop-shadow(0 1px 0 #10325980);
+  mask-image:radial-gradient(closest-side,#000 20%,transparent);
 }
 /* The existing clipped ambience sits below the title and action trays. Keep its center clear. */
 :root:is([data-theme="winter"],[data-theme="spring"],[data-theme="summer"]) .gs-card-ambience {

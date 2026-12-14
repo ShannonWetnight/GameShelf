@@ -22,7 +22,8 @@
 
   const wrapping = ['#db3451', '#168b89', '#8353ad', '#e78832', '#3275bc'];
   const bow = new Path2D('M0 0 C-11 -12 -12 3 0 0 C12 3 11 -12 0 0 M0 0 L-4 4 M0 0 L4 4');
-  function present(ctx, x, y, size, index, angle = 0) {
+  const drift = new Path2D('M-13 0Q-10 -4 -5 -2Q-2 -1 2 -2Q8 -5 13 0Q7 2 -3 1Z');
+  function present(ctx, x, y, size, index, angle = 0, depth = 1) {
     ctx.save();
     ctx.translate(x, y);
     ctx.rotate(angle);
@@ -35,6 +36,16 @@
     ctx.fillStyle = ctx.strokeStyle = index % 3 ? '#ffda7a' : '#fff6da';
     ctx.fillRect(-2, top, 4, -top);
     ctx.fillRect(-11, top, 22, 2);
+    if (depth) {
+      ctx.save();
+      ctx.scale(1, depth);
+      ctx.fillStyle = '#93bddb';
+      ctx.fill(drift);
+      ctx.translate(0, -.7);
+      ctx.fillStyle = '#eefbff';
+      ctx.fill(drift);
+      ctx.restore();
+    }
     ctx.translate(0, top);
     ctx.lineWidth = 1.6;
     ctx.stroke(bow);
@@ -105,10 +116,11 @@
     ctx.restore();
   }
 
+  const teamScale = width => Math.min(width / 900, 1.55);
   function christmas(ctx, width, height, bulb, star, progress) {
     const size = Math.min(height * .54, width * .68, 560);
     const x = width - size * .39, base = height - size * .07;
-    const scale = Math.min(width / 900, 1.55);
+    const scale = teamScale(width);
     const slots = [-.32, .17, -.15, .31, .01, -.24, .245, -.073].map((offset, i) => ({
       x: x + offset * size, y: base + (i % 3 - 1) * size * .018,
       size: size * (.074 + (i % 3) * .012)
@@ -127,7 +139,7 @@
       // Approaching from the left, release early enough to land before exiting.
       const overTree = ((direction > 0 ? x : width - x) + 240 * scale) * 14 / distance;
       progress.flight = {start: progress.time, direction, drops: Array.from({length: Math.min(count, 3 - progress.landed)}, (_, i) => {
-        const at = Math.min(11, overTree) + (i - 1) * .42;
+        const at = Math.min(10.8, overTree) + (i - 1) * .42;
         return {at, index: 5 + progress.landed + i};
       })};
       progress.next = progress.clock + 36 + Math.random() * 16;
@@ -191,19 +203,44 @@
         present(ctx, p.x, p.y, p.size, i);
       }
       if (!flight) return;
-      const t = progress.time - flight.start, pos = route(t);
-      sleigh(ctx, pos.x, pos.y, scale, t, pos.direction);
+      const t = progress.time - flight.start;
       for (const {at, index} of flight.drops) {
         if (index < 5 + landed || t < at) continue;
         const from = route(at);
         const slot = slots[index], f = Math.min(1, (t - at) / 2.4);
-        present(ctx, from.x + (slot.x - from.x) * f, from.y + (slot.y - from.y) * f * f,
-          slot.size, index, -pos.direction * circle * f);
-        if (f === 1) progress.landed++;
+        // Contact comes just above the final slot. Ease into the powder
+        // over the next quarter second, growing the lip over the wrapping.
+        const sink = 1 - (1 - Math.max(0, Math.min(1, (t - at - 2.4) / .25))) ** 3;
+        const contact = slot.y - slot.size * .16;
+        present(ctx, from.x + (slot.x - from.x) * f,
+          from.y + (contact - from.y) * f * f + slot.size * .16 * sink,
+          slot.size, index, -flight.direction * circle * f, sink);
+        if (sink === 1) progress.landed++;
       }
       if (t >= 14) progress.flight = null;
     }
-    return {draw, launch, state() {
+    // Only the team's transform needs display-rate updates. Keep the
+    // stride and the much larger landscape on the existing paint budget.
+    function moveTeam(team, repaint) {
+      if (!progress.flight) {
+        if (team.isConnected) team.remove();
+        return;
+      }
+      const t = progress.time - progress.flight.start;
+      const {x, y, direction} = route(t);
+      const origin = direction > 0 ? 50 : 250;
+      if (repaint || !team.isConnected) {
+        const ink = team.getContext('2d');
+        ink.clearRect(0, 0, team.width, team.height);
+        const ratio = team.width / 300;
+        sleigh(ink, origin * ratio, 42 * ratio, ratio, t, direction);
+        if (!team.isConnected) ctx.canvas.after(team);
+      }
+      // Relative to the team's box so root UI zoom scales both canvases together.
+      const left = (x / scale - origin) / 300, top = (y / scale - 42) / 80;
+      team.style.transform = `translate3d(${left * 100}%,${top * 100}%,0)`;
+    }
+    return {draw, launch, moveTeam, state() {
       const {flight, landed} = progress;
       return {tree: {x, base, size}, gifts: slots.slice(0, 5 + landed).map(p => ({...p})),
         santa: flight && {...route(progress.time - flight.start), width: 284 * scale, reindeer: 9, rudolph: true},
@@ -385,7 +422,7 @@
       ctx.restore();
       holiday.draw(time, moving);
     }
-    return {paint, launch: holiday.launch, state: holiday.state};
+    return {paint, moveTeam: holiday.moveTeam, launch: holiday.launch, state: holiday.state};
   }
 
   // Share a bounded set of SVGs across the shelf, including cards built before
@@ -431,24 +468,61 @@
     const sheet = document.createElement('style');
     const rules = [];
     for (let i = 0; i < 16; i++) {
-      const color = wrapping[i % wrapping.length];
-      const angle = (i % 3 - 1) * 13;
-      const knot = trimImage(60, 46, `<g transform="rotate(${angle} 30 18)" fill="${color}" stroke="#ffe199" stroke-width="1.4">
-        <path d="M30 16L9 36 18 34 20 42 30 20 40 42 42 34 51 36Z"/>
-        <path d="M30 18C-3 -19 -9 39 30 18C69 39 63 -19 30 18Z"/>
-        <path fill="#38092277" stroke="none" d="M28 18Q-8 5 11 20ZM32 18Q68 5 49 20Z"/>
-        <rect x="25" y="12" width="10" height="12" rx="4"/>
-        <circle cx="30" cy="18" r="2" fill="${i % 2 ? '#fff9dd' : '#ffbb32'}"/></g>`);
+      const color = ['#ef1237', '#008d50', '#ffb219', '#c71039', '#00a96b'][i % 5];
+      const angle = (i % 3 - 1) * 9;
+      const knot = trimImage(74, 48, `<defs>
+        <linearGradient id="silk" x2="0" y2="1">
+          <stop stop-color="#fff0ba"/><stop offset=".17" stop-color="${color}"/>
+          <stop offset=".68" stop-color="${color}"/><stop offset="1" stop-color="#430a23" stop-opacity=".76"/>
+        </linearGradient>
+        <g id="loop" stroke-linejoin="round">
+          <path d="M37 18Q29 36 12 37L20 39 18 45Q34 40 39 20" fill="${color}"/>
+          <path d="M37 19C20 4 5 -4 5 19Q4 34 37 21Z" fill="url(#silk)"/>
+          <path d="M34 20Q6 12 9 23Q12 28 34 20" fill="#39091a" opacity=".44" stroke="none"/>
+          <path d="M13 9Q20 8 31 17" fill="none" stroke="white" stroke-opacity=".42" stroke-width="2"/>
+        </g></defs>
+        <g transform="rotate(${angle} 37 19)" stroke="#ffe39b" stroke-opacity=".65" stroke-width=".9">
+          <use href="#loop"/><use href="#loop" transform="translate(74 0) scale(-1 1)"/>
+          <rect x="31" y="12" width="12" height="14" rx="5" fill="url(#silk)"/>
+        </g>`);
       rules.push(`.gs-evergreen.gs-trim-${i}::before {
         --pine:${garland((i + 1) * 7919)};--return:${36 + i * 3}px;
       }
-      .gs-present.gs-trim-${i}::before {
-        --bow:${knot};--silk:${color};--knot:${31 + i * 3}px;--band:${13 + i % 4 * 3}px;
+      .gs-present.gs-trim-${i} {
+        --bow:${knot};--silk:${color};--knot:${38 + i * 3}px;--band:${13 + i % 4 * 3}px;
       }`);
     }
     sheet.textContent = rules.join('\n');
     document.head.appendChild(sheet);
     return sheet;
+  }
+
+  // Capture before action handlers can stop propagation or replace the card.
+  // Static hairlines also work with motion off. Keep only three shelf-wide.
+  function frostClicks(host) {
+    const marks = [];
+    function crack(event) {
+      if (!event.detail) return;
+      const card = event.target.closest('.gs-grid .gs-card');
+      if (!card) return;
+      const box = card.getBoundingClientRect();
+      if (!box.width || !box.height) return;
+      const mark = document.createElement('span');
+      mark.className = 'gs-frost-crack';
+      mark.setAttribute('aria-hidden', 'true');
+      mark.style.setProperty('--x', (event.clientX - box.left) / box.width * 100 + '%');
+      mark.style.setProperty('--y', (event.clientY - box.top) / box.height * 100 + '%');
+      mark.style.setProperty('--turn', Math.random() + 'turn');
+      // Rebuilt cards and their covers can be collected immediately.
+      if (marks.length === 3) marks.shift().deref()?.remove();
+      marks.push(new WeakRef(mark));
+      card.append(mark);
+    }
+    host.addEventListener('click', crack, true);
+    return () => {
+      host.removeEventListener('click', crack, true);
+      marks.forEach(mark => mark.deref()?.remove());
+    };
   }
 
   function start(theme, speed) {
@@ -460,7 +534,15 @@
     if (!ctx) return;
 
     const winter = theme === 'winter', summer = theme === 'summer';
+    const team = winter && document.createElement('canvas');
+    if (team) {
+      team.className = 'gs-winter-team';
+      team.setAttribute('aria-hidden', 'true');
+      team.width = 600;
+      team.height = 160;
+    }
     const trim = winter ? winterTrim() : null;
+    const clearFrost = winter ? frostClicks(host) : null;
     const progress = winter && {flight: null, clock: 0, time: 0, next: 12, landed: 0};
     const crystals = winter && [crystal(false), crystal(true)];
     const petal = theme === 'spring' && new Path2D('M0 1C-1 .38 -1 -1.45 0 -.73C1 -1.45 1 .38 0 1Z');
@@ -497,7 +579,12 @@
         lights.height = strandHeight * ratio;
         strand.scale(ratio, ratio);
       }
-      if (winter) landscape = winterScene(ctx, width, height, strand, progress);
+      if (winter) {
+        landscape = winterScene(ctx, width, height, strand, progress);
+        const scale = teamScale(width);
+        team.style.width = 300 * scale / width * 100 + '%';
+        team.style.height = 80 * scale / height * 100 + '%';
+      }
       const count = Math.round(winter ? Math.min(260, Math.max(48, width * height / 6800))
                                      : Math.min(68, Math.max(16, width * height / 27000)));
       while (particles.length < count) {
@@ -549,33 +636,42 @@
       }
     }
 
+    let lastFlightFrame = null;
     function tick(now) {
       frame = null;
       const multiplier = rate();
       // Bound both redraw cost on high-refresh displays and jumps after backgrounding.
-      if (!multiplier || last === null || now - last >= 32) {
+      const repaint = !multiplier || last === null || now - last >= 32;
+      if (winter && multiplier) {
+        const dt = Math.max(0, now - (lastFlightFrame ?? now)) / 1000;
+        progress.time += Math.min(.25, dt) * Math.max(.5, multiplier);
+        lastFlightFrame = now;
+      }
+      if (repaint) {
         if (last !== null && multiplier) {
           const seconds = Math.max(0, now - last) / 1000;
           elapsed += Math.min(.08, seconds) * multiplier;
           if (winter) {
             // Schedule visits in real seconds, even at the slowest nonzero setting.
             progress.clock += seconds;
-            progress.time += Math.min(.25, seconds) * Math.max(.5, multiplier);
           }
         }
         last = now;
         paint(multiplier > 0);
       }
+      if (winter) landscape.moveTeam(team, repaint);
       if (multiplier > 0) frame = requestAnimationFrame(tick);
     }
     function refresh() {
       if (frame !== null) cancelAnimationFrame(frame);
-      last = null;
+      last = lastFlightFrame = null;
       tick(performance.now());
     }
     function stop() {
       observer.disconnect();
+      if (team) team.remove();
       trim?.remove();
+      clearFrost?.();
       lights?.remove();
       window.removeEventListener('resize', resize);
       motion.removeEventListener('change', refresh);

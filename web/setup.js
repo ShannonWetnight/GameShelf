@@ -101,6 +101,7 @@
   function syncSetupHeader(required){
     for(const id of ['gs-home-trigger','gs-refresh-trigger'])$(id).disabled=required;
     $('gs-logo-text').textContent='GAMESHELF';$('build-info').setAttribute('aria-label',required?'Setup options':'Open settings');$('build-info').dataset.tooltip=required?'Setup options':'Settings';
+    $('build-info').hidden=!required&&Boolean(window.GameShelfProfiles?.isEnabled?.());
   }
   let centerFrame;
   function centerSetup(){cancelAnimationFrame(centerFrame);centerFrame=requestAnimationFrame(()=>{const page=$('setup-page');if(page.hidden||!document.body.classList.contains('gs-needs-setup'))return;const scale=typeof uiScale==='number'?uiScale:1,header=document.querySelector('.gs-header').getBoundingClientRect(),pageRect=page.getBoundingClientRect(),form=$('setup-form').getBoundingClientRect(),intro=form.top-pageRect.top,cap=Math.max(180,Math.floor((innerHeight-header.bottom-32-intro)/scale)),panel=$('setup-form');if(Math.abs((parseFloat(panel.style.maxHeight)||0)-cap)>1)panel.style.maxHeight=cap+'px';panel.classList.toggle('gs-setup-scrollable',!panel.querySelector('[data-details-animating]')&&panel.scrollHeight-panel.clientHeight>2);page.style.setProperty('--setup-stage-offset','0px');});}
