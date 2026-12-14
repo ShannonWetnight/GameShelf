@@ -1698,3 +1698,293 @@ test('Add Profile, My Profile, Edit Profile, Role Editor, and confirmation dialo
  assert.deepEqual(r.pinCloseClear,{invalid:null,desc:null,status:''});
  for(const c of r.confirmAria)assert.ok(c.lbOk&&c.dbOk,JSON.stringify(c));
 });
+
+test('Whose shelf? polish (#234): inline close alignment, Family Controls label, bottom-flush placeholder, balanced even rows, and visible background branding',()=>{
+ // 1, 2, 3, 5: inline header actions, Family Controls label, bottom-flush no-photo silhouette across shared surfaces, and visible GameShelf branding
+ for(const [width,height] of [[1280,900],[390,844]]){
+  const r=fullUI(`
+   profileState.enabled=true;
+   profileState.profiles=[
+    {id:'g1',nickname:'Alex',avatar:'',roles:['administrator'],usesGuardianPIN:true,guardianID:'guardian-1',pinRequired:false,allLibraries:true,allGames:true,preferences:{theme:'classic'}},
+    {id:'p1',nickname:'Jamie',avatar:'',roles:['child'],pinRequired:false,allLibraries:true,allGames:true,preferences:{theme:'classic'}}
+   ];
+   const checkFlush=(frame,svg)=>{
+    const fb=frame.getBoundingClientRect(),cs=getComputedStyle(frame),path=svg.querySelector('path'),pb=path.getBoundingClientRect();
+    const innerBottom=fb.bottom-(parseFloat(cs.borderBottomWidth)||0);
+    const innerLeft=fb.left+(parseFloat(cs.borderLeftWidth)||0),innerRight=fb.right-(parseFloat(cs.borderRightWidth)||0);
+    return {
+     bottomGap:Number(Math.abs(pb.bottom-innerBottom).toFixed(2)),
+     centerDx:Number(Math.abs(((pb.left+pb.right)/2)-((innerLeft+innerRight)/2)).toFixed(2)),
+     radius:cs.borderTopLeftRadius
+    };
+   };
+   const checkBrand=()=>{
+    const icon=$('gs-logo-icon'),text=$('gs-logo-text'),brand=document.querySelector('.gs-brand'),picker=$('profile-picker');
+    const ib=icon.getBoundingClientRect(),tb=text.getBoundingClientRect(),pb=picker.getBoundingClientRect();
+    const ics=getComputedStyle(icon),tcs=getComputedStyle(text),bcs=getComputedStyle(brand),bd=getComputedStyle(picker,'::backdrop');
+    return {
+     iconVis:ics.visibility==='visible'&&Number(ics.opacity)>=0.85&&ib.width>0&&ib.height>0,
+     textVis:tcs.visibility==='visible'&&Number(tcs.opacity)===1&&tb.width>0&&tb.height>0&&text.textContent.trim()==='GAMESHELF',
+     brandClear:bcs.filter==='none'&&pb.top>=Math.max(ib.bottom,tb.bottom)-1,
+     backdropClear:bd.backdropFilter==='none'&&bd.backgroundColor==='rgba(0, 0, 0, 0)'
+    };
+   };
+
+   // Signed-out required picker: branding visible across themes, backdrop click ignored
+   await GameShelfProfiles.initialize();
+   await waitForUI(()=>$('profile-picker').open,'required picker');
+   await pause(60);
+   result.guardianLabel=$('profile-guardian').getAttribute('aria-label');
+   result.guardianTooltip=$('profile-guardian').dataset.tooltip;
+   result.noLegacyLabel=!/GameShelf Controls/i.test($('profile-picker').innerHTML);
+   result.signedOutBrands=[];
+   for(const theme of ['classic','light','cartridge','dark','neon','winter']){
+    document.documentElement.dataset.theme=theme;
+    window.dispatchEvent(new Event('resize'));await pause(20);
+    result.signedOutBrands.push({theme,...checkBrand()});
+   }
+   document.documentElement.dataset.theme='classic';
+   window.dispatchEvent(new Event('resize'));await pause(20);
+   const reqRect=$('profile-picker').getBoundingClientRect();
+   $('profile-picker').dispatchEvent(new PointerEvent('pointerdown',{bubbles:true,clientX:4,clientY:4}));
+   $('profile-picker').dispatchEvent(new PointerEvent('pointerup',{bubbles:true,clientX:4,clientY:4}));
+   $('profile-picker').dispatchEvent(new MouseEvent('click',{bubbles:true,clientX:4,clientY:4}));
+   await pause(40);
+   result.requiredStaysOpen=$('profile-picker').open&&reqRect.height>0;
+
+   // Measure bottom-flush default avatar on Whose shelf?
+   const pickerTile=$('profile-picker-list').querySelector('.gs-profile-tile');
+   result.flushPicker=checkFlush(pickerTile,pickerTile.querySelector('.gs-profile-placeholder svg'));
+
+   // Sign in -> open Switch Profile so #profile-guardian, #profile-sign-out, and #profile-picker-close are all visible
+   profileState.active=profileState.profiles[0];
+   sessionStorage.setItem('gameshelf:profile-context','g1');
+   localStorage.setItem('gameshelf:active-profile','g1');
+   localStorage.setItem('gameshelf:theme','classic');
+   window.forceProfileNeeded=false;
+   $('profile-picker').close();
+   await GameShelfProfiles.initialize(true);
+   $('profile-switcher').click();
+   await waitForUI(()=>!$('profile-menu').classList.contains('hidden'),'profile menu');
+   result.flushMenu=checkFlush($('profile-menu-avatar'),$('profile-menu-avatar').querySelector('.gs-profile-placeholder svg'));
+   $('profile-menu-switch').click();
+   await waitForUI(()=>$('profile-picker').open&&!$('profile-picker-close').hidden,'switch picker');
+   await pause(60);
+   result.signedInBrand=checkBrand();
+   result.headerAlign=[];
+   for(const theme of ['classic','light','cartridge','dark','winter']){
+    document.documentElement.dataset.theme=theme;await pause(15);
+    const g=$('profile-guardian').getBoundingClientRect(),s=$('profile-sign-out').getBoundingClientRect(),c=$('profile-picker-close').getBoundingClientRect();
+    const cy=r=>r.top+r.height/2;
+    result.headerAlign.push({
+     theme,
+     inline:getComputedStyle($('profile-picker-close')).position!=='absolute',
+     ordered:g.right<=s.left+0.5&&s.right<=c.left+0.5,
+     alignedY:Math.abs(cy(g)-cy(s))<=1&&Math.abs(cy(s)-cy(c))<=1,
+     sameHeight:Math.abs(g.height-c.height)<=1&&Math.abs(s.height-c.height)<=1
+    });
+   }
+   document.documentElement.dataset.theme='classic';
+   // Backdrop stays inert (does not trigger background brand clicks) and inline close button dismisses non-required picker cleanly
+   const refreshBefore=requests.filter(req=>req.url.includes('forceRefresh')).length;
+   $('profile-picker').dispatchEvent(new PointerEvent('pointerdown',{bubbles:true,clientX:4,clientY:4}));
+   $('profile-picker').dispatchEvent(new PointerEvent('pointerup',{bubbles:true,clientX:4,clientY:4}));
+   $('profile-picker').dispatchEvent(new MouseEvent('click',{bubbles:true,clientX:4,clientY:4}));
+   await pause(30);
+   result.backdropInert=$('profile-picker').open&&requests.filter(req=>req.url.includes('forceRefresh')).length===refreshBefore;
+   $('profile-picker-close').click();
+   await waitForUI(()=>!$('profile-picker').open,'picker closed via inline close');
+   result.closeDismissed=!$('profile-picker').open;
+
+   // Shared no-photo avatar surfaces: My Profile, Profile Manager, Edit Profile, Add Profile wizard, Profile Photo picker
+   $('profile-switcher').click();await waitForUI(()=>!$('profile-menu').classList.contains('hidden'),'menu for self');
+   $('profile-menu-preferences').click();await waitForUI(()=>$('profile-self-dialog').open,'my profile');
+   result.flushSelf=checkFlush($('profile-self-photo'),$('profile-self-photo').querySelector('.gs-profile-placeholder svg'));
+   $('profile-self-close').click();await waitForUI(()=>!$('profile-self-dialog').open,'my profile closed');
+
+   await GameShelfProfiles.open();await waitForUI(()=>$('profiles-dialog').open,'profile manager');
+   const mgrMedia=$('profiles-list').querySelector('.gs-profile-media');
+   result.flushManager=checkFlush(mgrMedia,mgrMedia.querySelector('.gs-profile-placeholder svg'));
+   $('profiles-list').querySelector('[aria-label="Edit Alex"]').click();
+   await waitForUI(()=>$('profile-editor-dialog').open,'edit profile');
+   result.flushEditor=checkFlush($('profile-photo'),$('profile-photo').querySelector('.gs-profile-photo-empty svg'));
+   $('profile-photo').click();await waitForUI(()=>$('avatar-dialog').open,'avatar dialog');
+   result.flushAvatar=checkFlush(document.querySelector('.gs-avatar-preview'),$('avatar-empty').querySelector('svg'));
+   $('avatar-close').click();await waitForUI(()=>!$('avatar-dialog').open,'avatar closed');
+   $('profile-editor-close').click();await waitForUI(()=>!$('profile-editor-dialog').open,'editor closed');
+   $('profile-add').click();await waitForUI(()=>$('profile-wizard-dialog').open,'wizard');
+   result.flushWizard=checkFlush($('wizard-photo'),$('wizard-photo').querySelector('.gs-profile-photo-empty svg'));
+  `,{withProfiles:true,configured:false,profileNeeded:true,width,height,live:true,motion:0});
+
+  assert.equal(r.guardianLabel,'Family Controls');
+  assert.equal(r.guardianTooltip,'Family Controls');
+  assert.equal(r.noLegacyLabel,true);
+  for(const b of r.signedOutBrands){
+   assert.equal(b.iconVis,true,JSON.stringify({width,b}));
+   assert.equal(b.textVis,true,JSON.stringify({width,b}));
+   assert.equal(b.brandClear,true,JSON.stringify({width,b}));
+   assert.equal(b.backdropClear,true,JSON.stringify({width,b}));
+  }
+  assert.equal(r.requiredStaysOpen,true);
+  assert.equal(r.signedInBrand.iconVis,true,JSON.stringify({width,b:r.signedInBrand}));
+  assert.equal(r.signedInBrand.textVis,true,JSON.stringify({width,b:r.signedInBrand}));
+  assert.equal(r.signedInBrand.brandClear,true,JSON.stringify({width,b:r.signedInBrand}));
+  assert.equal(r.signedInBrand.backdropClear,true,JSON.stringify({width,b:r.signedInBrand}));
+  assert.equal(r.backdropInert,true);
+  assert.equal(r.closeDismissed,true);
+  for(const a of r.headerAlign){
+   assert.equal(a.inline,true,JSON.stringify({width,a}));
+   assert.equal(a.ordered,true,JSON.stringify({width,a}));
+   assert.equal(a.alignedY,true,JSON.stringify({width,a}));
+   assert.equal(a.sameHeight,true,JSON.stringify({width,a}));
+  }
+  for(const [name,m] of Object.entries({picker:r.flushPicker,menu:r.flushMenu,self:r.flushSelf,manager:r.flushManager,editor:r.flushEditor,avatar:r.flushAvatar,wizard:r.flushWizard})){
+   assert.ok(m.bottomGap<=1.5,JSON.stringify({width,name,m}));
+   assert.ok(m.centerDx<=1.5,JSON.stringify({width,name,m}));
+   assert.notEqual(m.radius,'0px',JSON.stringify({width,name,m}));
+  }
+ }
+
+ // 4: Dynamic balanced row layout for even counts > 6 on desktop + narrow viewport safety
+ const desktopCases=[[6,6],[7,6],[8,4],[10,5],[12,6],[14,5],[16,4],[18,6],[20,5],[24,6]];
+ const desk=fullUI(`
+  profileState.enabled=true;
+  result.cases=[];
+  for(const [count,expected] of ${JSON.stringify(desktopCases)}){
+   profileState.profiles=Array.from({length:count},(_,i)=>({id:'p'+i,nickname:'Player '+(i+1),roles:['child'],pinRequired:false}));
+   await GameShelfProfiles.initialize(true);
+   await waitForUI(()=>$('profile-picker').open&&$('profile-picker-list').children.length===count,'picker '+count);
+   await pause(30);
+   const dlg=$('profile-picker'),list=$('profile-picker-list'),tiles=[...list.querySelectorAll('.gs-profile-tile')].map(t=>t.getBoundingClientRect());
+   const cols=getComputedStyle(list).gridTemplateColumns.split(' ').length;
+   let overlap=false;
+   for(let i=cols;i<tiles.length;i++){if(tiles[i].top<tiles[i-cols].bottom-1)overlap=true;}
+   const db=dlg.getBoundingClientRect(),brand=document.querySelector('.gs-brand').getBoundingClientRect();
+   result.cases.push({count,expected,cols,overlap,inBounds:db.left>=-1&&db.right<=innerWidth+1&&db.top>=brand.bottom-1&&db.bottom<=innerHeight+1,overflowX:Math.max(0,Math.round(list.scrollWidth-list.clientWidth))});
+  }
+ `,{withProfiles:true,configured:false,profileNeeded:true,width:1280,height:900,live:true,motion:0});
+ for(const c of desk.cases){
+  assert.equal(c.cols,c.expected,JSON.stringify(c));
+  assert.equal(c.overlap,false,JSON.stringify(c));
+  assert.equal(c.inBounds,true,JSON.stringify(c));
+  assert.ok(c.overflowX<=1,JSON.stringify(c));
+ }
+
+ for(const [width,height] of [[390,844],[320,480]]){
+  const narrow=fullUI(`
+   profileState.enabled=true;
+   result.cases=[];
+   for(const count of [8,10,12,16]){
+    profileState.profiles=Array.from({length:count},(_,i)=>({id:'p'+i,nickname:'Player '+(i+1),roles:['child'],pinRequired:false}));
+    await GameShelfProfiles.initialize(true);
+    await waitForUI(()=>$('profile-picker').open&&$('profile-picker-list').children.length===count,'narrow '+count);
+    await pause(30);
+    const dlg=$('profile-picker'),list=$('profile-picker-list'),db=dlg.getBoundingClientRect();
+    const tiles=[...list.querySelectorAll('.gs-profile-tile')].map(t=>t.getBoundingClientRect());
+    const cols=getComputedStyle(list).gridTemplateColumns.split(' ').length;
+    result.cases.push({count,cols,inX:db.left>=-1&&db.right<=innerWidth+1,inY:db.top>=-1&&db.bottom<=innerHeight+1,overflowX:Math.max(0,Math.round(dlg.scrollWidth-dlg.clientWidth)),listOverflowX:Math.max(0,Math.round(list.scrollWidth-list.clientWidth)),square:Math.abs(tiles[0].width-tiles[0].height)<=1.5});
+   }
+  `,{withProfiles:true,configured:false,profileNeeded:true,width,height,live:true,motion:0});
+  for(const c of narrow.cases){
+   assert.equal(c.inX,true,JSON.stringify({width,height,c}));
+   assert.equal(c.inY,true,JSON.stringify({width,height,c}));
+   assert.ok(c.overflowX<=1&&c.listOverflowX<=1,JSON.stringify({width,height,c}));
+   assert.equal(c.square,true,JSON.stringify({width,height,c}));
+  }
+ }
+
+ // 5: Short/narrow scaled viewport (320x480 at 125% and 150% UI scale) keeps branding clear and list usable/hit-testable
+ const scaledShort=fullUI(`
+  profileState.enabled=true;
+  profileState.profiles=Array.from({length:8},(_,i)=>({id:'p'+i,nickname:'Player '+(i+1),roles:['child'],pinRequired:false}));
+  const themes=['classic','light','dark','retro','neon','cartridge','cosmos','ion','rose','midnight','lattice','rain','storm','autumn','spring','summer','winter'];
+  const hitCheck=tile=>{
+   tile.scrollIntoView({block:'center'});
+   const r=tile.getBoundingClientRect();
+   const hit=document.elementFromPoint(r.left+r.width/2,r.top+r.height/2);
+   return Boolean(hit&&(hit===tile||tile.contains(hit)));
+  };
+  result.checks=[];
+  for(const pct of [125,150]){
+   dynamicScale=false;
+   uiScale=pct/100;
+   localStorage.setItem('gameshelf:dynamic-scale','0');
+   localStorage.setItem('gameshelf:ui-scale',String(uiScale));
+   applyUIScale();
+   // Signed-out short/scaled branding + list check
+   profileState.active=null;
+   window.forceProfileNeeded=true;
+   await GameShelfProfiles.initialize(true);
+   await waitForUI(()=>$('profile-picker').open&&$('profile-picker-list').children.length===8,'signed-out '+pct);
+   await pause(30);
+   for(const theme of (pct===150?themes:['classic','light','cartridge'])){
+    document.documentElement.dataset.theme=theme;
+    window.dispatchEvent(new Event('resize'));
+    await pause(15);
+    const dlg=$('profile-picker'),list=$('profile-picker-list'),db=dlg.getBoundingClientRect();
+    const icon=$('gs-logo-icon').getBoundingClientRect(),text=$('gs-logo-text').getBoundingClientRect();
+    const tiles=[...list.querySelectorAll('.gs-profile-tile')];
+    result.checks.push({
+     mode:'signed-out',pct,theme,
+     listHeight:list.clientHeight,
+     brandClear:db.top>=Math.max(icon.bottom,text.bottom)-1,
+     inY:db.bottom<=innerHeight+1,
+     overflowX:Math.max(0,Math.round(dlg.scrollWidth-dlg.clientWidth)),
+     firstHit:hitCheck(tiles[0]),
+     lastHit:hitCheck(tiles[tiles.length-1])
+    });
+   }
+   // Signed-in Switch Profile short/scaled check (all 3 inline header actions visible)
+   profileState.active=profileState.profiles[0];
+   sessionStorage.setItem('gameshelf:profile-context','p0');
+   localStorage.setItem('gameshelf:active-profile','p0');
+   window.forceProfileNeeded=false;
+   $('profile-picker').close();
+   document.documentElement.dataset.theme='classic';
+   await GameShelfProfiles.initialize(true);
+   await waitForUI(()=>$('profile-picker').open===false,'closed signed-in '+pct);
+   $('profile-switcher').click();
+   await waitForUI(()=>!$('profile-menu').classList.contains('hidden'),'menu '+pct);
+   $('profile-menu-switch').click();
+   await waitForUI(()=>$('profile-picker').open&&!$('profile-picker-close').hidden,'switch '+pct);
+   await pause(30);
+   for(const theme of (pct===150?themes:['classic','light','cartridge'])){
+    document.documentElement.dataset.theme=theme;
+    window.dispatchEvent(new Event('resize'));
+    await pause(15);
+    const dlg=$('profile-picker'),list=$('profile-picker-list'),db=dlg.getBoundingClientRect();
+    const title=$('profile-picker-title').getBoundingClientRect();
+    const g=$('profile-guardian').getBoundingClientRect(),s=$('profile-sign-out').getBoundingClientRect(),c=$('profile-picker-close').getBoundingClientRect();
+    const cy=r=>r.top+r.height/2;
+    const icon=$('gs-logo-icon').getBoundingClientRect(),text=$('gs-logo-text').getBoundingClientRect();
+    const tiles=[...list.querySelectorAll('.gs-profile-tile')];
+    result.checks.push({
+     mode:'signed-in',pct,theme,
+     titleWidth:Math.round(title.width),
+     titleHeight:Math.round(title.height),
+     listHeight:list.clientHeight,
+     actionsInline:g.right<=s.left+0.5&&s.right<=c.left+0.5&&Math.abs(cy(g)-cy(s))<=1&&Math.abs(cy(s)-cy(c))<=1,
+     brandClear:db.top>=Math.max(icon.bottom,text.bottom)-1,
+     inY:db.bottom<=innerHeight+1,
+     overflowX:Math.max(0,Math.round(dlg.scrollWidth-dlg.clientWidth)),
+     firstHit:hitCheck(tiles[0]),
+     lastHit:hitCheck(tiles[tiles.length-1])
+    });
+   }
+   $('profile-picker-close').click();
+   await waitForUI(()=>!$('profile-picker').open,'close switch '+pct);
+  }
+ `,{withProfiles:true,configured:false,profileNeeded:true,width:320,height:480,live:true,motion:0});
+ for(const c of scaledShort.checks){
+  assert.ok(c.listHeight>=70,JSON.stringify(c));
+  assert.equal(c.brandClear,true,JSON.stringify(c));
+  assert.equal(c.inY,true,JSON.stringify(c));
+  assert.ok(c.overflowX<=1,JSON.stringify(c));
+  assert.equal(c.firstHit,true,JSON.stringify(c));
+  assert.equal(c.lastHit,true,JSON.stringify(c));
+  if(c.mode==='signed-in'){
+   assert.ok(c.titleWidth>=80&&c.titleHeight<=90,JSON.stringify(c));
+   assert.equal(c.actionsInline,true,JSON.stringify(c));
+  }
+ }
+});

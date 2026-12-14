@@ -590,6 +590,163 @@ test('Dice Shuffle pawn popover, finish flag, Cover Editor, and Reset Metadata p
  assert.equal(animated.resetConfirmEscFocus,'reset-game-metadata');
 });
 
+test('Dice Shuffle Rules menu rename, open/close transitions, and graceful finish-flag return respect motion settings',()=>{
+ const animated=fullUI(`
+  window.libraryViewGames=[
+   {id:'g1',name:'Aurora Circuit',hasCover:false,favorite:true,path:'/library/Aurora',fileCount:2,sizeBytes:1024},
+   {id:'g2',name:'Beta Run',hasCover:false,favorite:false,path:'/library/Beta',fileCount:1,sizeBytes:512}
+  ];
+  await loadGames();await pause(50);
+  $('random-game').focus();$('random-game').click();
+  await waitForUI(()=>suggestedGameId!==null,'spotlight ready');
+  const pawn=$('roll-options'),panel=$('roll-panel'),flag=$('return-library'),stage=$('library-stage');
+  result.labels={tooltip:pawn.dataset.tooltip,aria:pawn.getAttribute('aria-label'),heading:$('roll-heading').textContent.trim()};
+
+  pawn.dispatchEvent(new PointerEvent('pointerover',{bubbles:true}));
+  await pause(230);
+  result.hoverTooltip={open:$('app-tooltip').matches(':popover-open'),text:$('app-tooltip').textContent};
+
+  pawn.click();
+  await new Promise(res=>requestAnimationFrame(res));
+  const openAnims=panel.getAnimations();
+  await Promise.all(openAnims.map(a=>a.ready));
+  const box=panel.getBoundingClientRect();
+  result.open={
+   expanded:pawn.getAttribute('aria-expanded'),
+   tooltipHidden:$('app-tooltip').hidden||!$('app-tooltip').matches(':popover-open'),
+   placed:Boolean(panel.style.left&&panel.style.top)&&box.left>=0&&box.right<=innerWidth+1&&box.top>=0&&box.bottom<=innerHeight+1,
+   props:openAnims.map(a=>a.transitionProperty).sort(),
+   rates:openAnims.map(a=>a.playbackRate),
+   focusValue:document.activeElement?.value||null
+  };
+  await Promise.all(openAnims.map(a=>a.finished.catch(()=>{})));
+
+  document.dispatchEvent(new KeyboardEvent('keydown',{key:'Escape',bubbles:true,cancelable:true}));
+  await new Promise(res=>requestAnimationFrame(res));
+  const escAnims=panel.getAnimations();
+  await Promise.all(escAnims.map(a=>a.ready));
+  result.escClose={
+   popoverOpen:panel.matches(':popover-open'),
+   expanded:pawn.getAttribute('aria-expanded'),
+   spotlightActive:suggestedGameId!==null,
+   focus:document.activeElement?.id,
+   closingDisplay:getComputedStyle(panel).display,
+   props:escAnims.map(a=>a.transitionProperty).sort(),
+   rates:escAnims.map(a=>a.playbackRate)
+  };
+  await Promise.all(escAnims.map(a=>a.finished.catch(()=>{})));
+  result.escClosedDisplay=getComputedStyle(panel).display;
+
+  pawn.click();
+  await Promise.all(panel.getAnimations().map(a=>a.finished.catch(()=>{})));
+  pawn.click();
+  await new Promise(res=>requestAnimationFrame(res));
+  pawn.click();
+  await new Promise(res=>requestAnimationFrame(res));
+  await Promise.all(panel.getAnimations().map(a=>a.finished.catch(()=>{})));
+  result.interruptedReopen={open:panel.matches(':popover-open'),expanded:pawn.getAttribute('aria-expanded'),opacity:getComputedStyle(panel).opacity};
+
+  flag.click();
+  const stageAnims=stage.getAnimations();
+  await Promise.all(stageAnims.map(a=>a.ready));
+  result.flagReturn={
+   panelOpen:panel.matches(':popover-open'),
+   suggested:suggestedGameId,
+   visibleCount:[...cardMap.values()].filter(c=>c.style.display!=='none').length,
+   focus:document.activeElement?.id,
+   stageClass:stage.classList.contains('gs-home-enter'),
+   animNames:stageAnims.map(a=>a.animationName),
+   rates:stageAnims.map(a=>a.playbackRate)
+  };
+  await Promise.all(stageAnims.map(a=>a.finished.catch(()=>{})));
+  await pause(25);
+  result.flagReturnCleaned=!stage.classList.contains('gs-home-enter');
+ `,{live:true,motion:0.5});
+
+ assert.deepEqual(animated.labels,{tooltip:'Rules',aria:'Rules',heading:'Rules'});
+ assert.deepEqual(animated.hoverTooltip,{open:true,text:'Rules'});
+ assert.equal(animated.open.expanded,'true');
+ assert.equal(animated.open.tooltipHidden,true);
+ assert.equal(animated.open.placed,true);
+ assert.deepEqual(animated.open.props,['opacity','transform']);
+ assert.deepEqual(animated.open.rates,[0.5,0.5]);
+ assert.equal(animated.open.focusValue,'all');
+ assert.equal(animated.escClose.popoverOpen,false);
+ assert.equal(animated.escClose.expanded,'false');
+ assert.equal(animated.escClose.spotlightActive,true);
+ assert.equal(animated.escClose.focus,'roll-options');
+ assert.equal(animated.escClose.closingDisplay,'block');
+ assert.deepEqual(animated.escClose.props,['display','opacity','overlay','transform']);
+ assert.deepEqual(animated.escClose.rates,[0.5,0.5,0.5,0.5]);
+ assert.equal(animated.escClosedDisplay,'none');
+ assert.deepEqual(animated.interruptedReopen,{open:true,expanded:'true',opacity:'1'});
+ assert.deepEqual(animated.flagReturn,{panelOpen:false,suggested:null,visibleCount:2,focus:'random-game',stageClass:true,animNames:['gs-home-enter'],rates:[0.5]});
+ assert.equal(animated.flagReturnCleaned,true);
+
+ const interrupted=fullUI(`
+  window.libraryViewGames=[
+   {id:'g1',name:'Aurora Circuit',hasCover:false,favorite:true,path:'/library/Aurora',fileCount:2,sizeBytes:1024},
+   {id:'g2',name:'Beta Run',hasCover:false,favorite:false,path:'/library/Beta',fileCount:1,sizeBytes:512}
+  ];
+  await loadGames();await pause(50);
+  const flag=$('return-library'),stage=$('library-stage');
+  $('random-game').click();
+  await waitForUI(()=>suggestedGameId!==null,'second spotlight');
+  flag.click();
+  result.interruptedStarted=stage.classList.contains('gs-home-enter');
+  $('random-game').click();
+  result.interruptedCleared=!stage.classList.contains('gs-home-enter')&&(isShuffling||suggestedGameId!==null);
+  await waitForUI(()=>suggestedGameId!==null,'third spotlight');
+  flag.click();
+  const speed=$('animation-speed');speed.value='0';speed.dispatchEvent(new Event('change'));
+  result.speedZeroCleared=!stage.classList.contains('gs-home-enter');
+ `,{live:true,motion:1.1});
+
+ assert.equal(interrupted.interruptedStarted,true);
+ assert.equal(interrupted.interruptedCleared,true);
+ assert.equal(interrupted.speedZeroCleared,true);
+
+ const motionOff=fullUI(`
+  window.libraryViewGames=[
+   {id:'g1',name:'Aurora Circuit',hasCover:false,favorite:true,path:'/library/Aurora',fileCount:2,sizeBytes:1024},
+   {id:'g2',name:'Beta Run',hasCover:false,favorite:false,path:'/library/Beta',fileCount:1,sizeBytes:512}
+  ];
+  await loadGames();await pause(50);
+  $('random-game').click();await pause(40);
+  const pawn=$('roll-options'),panel=$('roll-panel'),flag=$('return-library'),stage=$('library-stage');
+  pawn.click();
+  result.openAnims=panel.getAnimations().length;
+  result.openDisplay=getComputedStyle(panel).display;
+  pawn.click();
+  result.closeAnims=panel.getAnimations().length;
+  result.closeDisplay=getComputedStyle(panel).display;
+  flag.click();
+  result.stageClass=stage.classList.contains('gs-home-enter');
+  result.stageAnims=stage.getAnimations().length;
+  result.focus=document.activeElement?.id;
+  result.visibleCount=[...cardMap.values()].filter(c=>c.style.display!=='none').length;
+ `,{live:true,motion:0});
+ assert.deepEqual(motionOff,{openAnims:0,openDisplay:'block',closeAnims:0,closeDisplay:'none',stageClass:false,stageAnims:0,focus:'random-game',visibleCount:2});
+
+ const reducedMotion=fullUI(`
+  const origMatchMedia=window.matchMedia.bind(window);
+  window.matchMedia=query=>query.includes('prefers-reduced-motion')?{matches:true,addEventListener(){}}:origMatchMedia(query);
+  window.libraryViewGames=[
+   {id:'g1',name:'Aurora Circuit',hasCover:false,favorite:true,path:'/library/Aurora',fileCount:2,sizeBytes:1024},
+   {id:'g2',name:'Beta Run',hasCover:false,favorite:false,path:'/library/Beta',fileCount:1,sizeBytes:512}
+  ];
+  await loadGames();await pause(50);
+  $('random-game').click();
+  const stage=$('library-stage');
+  $('return-library').click();
+  result.stageClass=stage.classList.contains('gs-home-enter');
+  result.stageAnims=stage.getAnimations().length;
+  result.focus=document.activeElement?.id;
+  result.visibleCount=[...cardMap.values()].filter(c=>c.style.display!=='none').length;
+ `,{live:true,motion:1.1});
+ assert.deepEqual(reducedMotion,{stageClass:false,stageAnims:0,focus:'random-game',visibleCount:2});
+});
+
 test('500-game large library keeps Grid/List switches, search, Playlist, and deferred covers responsive in classic and winter themes',()=>{
  const r=fullUI(`
   window.libraryViewGames=Array.from({length:500},(_,i)=>({

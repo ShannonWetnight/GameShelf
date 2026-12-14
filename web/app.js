@@ -114,7 +114,10 @@ function syncAnimationSpeed(animation) {
 }
 function applyMotionSpeed() {
   document.body.classList.toggle('gs-no-animations', disableEffects);
-  if (disableEffects) clearSettingsLevelMotions();
+  if (disableEffects) {
+    clearSettingsLevelMotions();
+    document.getElementById('library-stage')?.classList.remove('gs-home-enter');
+  }
   window.GameShelfRain?.refreshBackground?.();
   window.GameShelfAmbience?.refresh();
   window.GameShelfSeasons?.refresh();
@@ -145,6 +148,7 @@ function openModal(dialog) {
   if (!openDialogs.size) modalScrollPosition = { top: window.scrollY || 0, left: window.scrollX || 0 };
   if (!observedDialogs.has(dialog)) {
     dialog.addEventListener('close', () => {
+      delete dialog.dataset.closePending;
       if (dialog.open) return;
       openDialogs.delete(dialog);
       const parent = [...openDialogs].filter(item => item.open && !item.dataset.closing).at(-1);
@@ -171,28 +175,59 @@ function openModal(dialog) {
     let motion;
     let closing = false;
     let closeTimer;
+    dialog._nativeClose = nativeClose;
     dialog.close = (value) => {
       if (!dialog.open || closing) return;
       motion?.cancel();
       dialog._openingMotion?.cancel();
-      if (disableEffects || globalThis.matchMedia?.('(prefers-reduced-motion: reduce)').matches || !dialog.animate) { nativeClose(value); return; }
+      if (disableEffects || globalThis.matchMedia?.('(prefers-reduced-motion: reduce)').matches || !dialog.animate) { dialog.dataset.closePending = "true"; nativeClose(value); return; }
       closing = true;
       dialog.dataset.closing = "true";
+      const finishClose = () => {
+        if (!closing) return;
+        clearTimeout(closeTimer);
+        closeTimer = null;
+        const activeMotion = motion;
+        motion = null;
+        closing = false;
+        delete dialog.dataset.closing;
+        if (dialog.open) {
+          dialog.dataset.closePending = "true";
+          nativeClose(value);
+        }
+        activeMotion?.cancel();
+      };
       motion = dialog.animate([{ opacity: 1, transform: 'translateY(0) scale(1)' }, { opacity: 0, transform: 'translateY(10px) scale(.97)' }], { duration: motionDuration(160), easing: 'ease-in', fill: 'forwards' });
-      closeTimer = setTimeout(() => { nativeClose(value); motion.cancel(); closing = false; delete dialog.dataset.closing; }, motionDuration(160));
+      motion?.finished?.then(finishClose, () => {});
+      closeTimer = setTimeout(finishClose, motionDuration(160));
     };
     dialog.addEventListener('cancel', event => { if (event.target !== dialog || event.defaultPrevented) return; event.preventDefault(); dialog.close(); });
-    dialog._cancelMotion = () => { clearTimeout(closeTimer); motion?.cancel(); dialog._openingMotion?.cancel(); closing = false; delete dialog.dataset.closing; };
+    dialog._cancelMotion = () => { clearTimeout(closeTimer); closeTimer = null; motion?.cancel(); motion = null; dialog._openingMotion?.cancel(); closing = false; delete dialog.dataset.closing; delete dialog.dataset.closePending; };
     observedDialogs.add(dialog);
   }
+  const wasClosing = Boolean(dialog.dataset.closing);
   dialog._cancelMotion?.();
-  if (!dialog.open) {dialog._returnFocus=document.activeElement;dialog.style.removeProperty('top');dialog.style.removeProperty('margin-block');dialog.style.removeProperty('bottom');dialog.scrollTop=0;}
-  dialog.tabIndex = -1;
-  dialog.showModal();
+  const openStack = [...openDialogs].filter(item => item.open);
+  const stackIndex = openStack.lastIndexOf(dialog);
+  const hasDialogAbove = stackIndex >= 0 ? stackIndex < openStack.length - 1 : openStack.some(item => item !== dialog);
+  const isModal = typeof dialog.matches === 'function' ? dialog.matches(':modal') : openDialogs.has(dialog);
+  const needsShowModal = !dialog.open || hasDialogAbove || !isModal;
+  if (needsShowModal) {
+    const activeClosingDialog = document.activeElement?.closest?.('dialog[data-closing]');
+    const nextReturnFocus = activeClosingDialog?._returnFocus?.isConnected ? activeClosingDialog._returnFocus : document.activeElement;
+    if (dialog.open) (dialog._nativeClose || HTMLDialogElement.prototype.close).call(dialog);
+    if (!wasClosing || !dialog._returnFocus?.isConnected) dialog._returnFocus = nextReturnFocus;
+    dialog.style.removeProperty('top');dialog.style.removeProperty('margin-block');dialog.style.removeProperty('bottom');dialog.scrollTop=0;
+    dialog.tabIndex = -1;
+    dialog.showModal();
+  } else {
+    dialog.tabIndex = -1;
+  }
   dialog.focus?.({ preventScroll: true });
-  if (!disableEffects && !globalThis.matchMedia?.('(prefers-reduced-motion: reduce)').matches) dialog._openingMotion = dialog.animate?.(
+  if ((needsShowModal || wasClosing) && !disableEffects && !globalThis.matchMedia?.('(prefers-reduced-motion: reduce)').matches) dialog._openingMotion = dialog.animate?.(
     [{ opacity: 0, transform: 'translateY(10px) scale(.97)' }, { opacity: 1, transform: 'translateY(0) scale(1)' }],
     { duration: motionDuration(180), easing: 'cubic-bezier(.2,.7,.2,1)' });
+  openDialogs.delete(dialog);
   openDialogs.add(dialog);
   document.body.classList.add('gs-modal-open');
   document.documentElement?.classList.add('gs-modal-open');
@@ -630,21 +665,24 @@ function animateControl(button) {
 let stageEnterBound = false;
 function restartStageEnter(stage) {
   if (!stage) return;
-  if (disableEffects || window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
+  if (disableEffects || globalThis.matchMedia?.('(prefers-reduced-motion: reduce)').matches) {
     stage.classList.remove('gs-home-enter');
     return;
   }
   if (!stageEnterBound && stage.addEventListener) {
     stageEnterBound = true;
-    stage.addEventListener('animationend', event => {
+    const clearStageEnter = event => {
       if (event.target === stage && event.animationName === 'gs-home-enter') stage.classList.remove('gs-home-enter');
-    });
+    };
+    stage.addEventListener('animationend', clearStageEnter);
+    stage.addEventListener('animationcancel', clearStageEnter);
   }
   if (stage.classList.contains('gs-home-enter')) {
     stage.classList.remove('gs-home-enter');
     void stage.offsetWidth;
   }
   stage.classList.add('gs-home-enter');
+  for (const animation of stage.getAnimations?.() || []) syncAnimationSpeed(animation);
 }
 
 function transitionLibrary(update) {
@@ -1717,7 +1755,8 @@ function rollPools() {
 
 function clearSuggestion(keepSession = false) {
   if (!suggestedGameId && !isShuffling) return;
-  document.getElementById('roll-panel').hidePopover?.();
+  const rollPanel = document.getElementById('roll-panel');
+  if (rollPanel?.matches?.(':popover-open')) rollPanel.hidePopover();
   if (!keepSession) {
     rollPool = 'all';
     rollHistory.clear();
@@ -1740,8 +1779,6 @@ function clearSuggestion(keepSession = false) {
   diceButton.dataset.tooltip = 'Suggest a random game';
   document.getElementById('games-container').classList.remove('gs-spotlight');
   document.getElementById('library-stage').classList.remove('gs-spotlight-stage');
-  const rollPanel = document.getElementById('roll-panel');
-  if (rollPanel?.matches?.(':popover-open')) rollPanel.hidePopover();
   const returnActions = document.getElementById('spotlight-actions');
   returnActions.classList.add('hidden');
   returnActions.classList.remove('gs-return-visible');
@@ -1781,6 +1818,7 @@ function suggestRandomGame(event, previousId) {
 
   clearSuggestion(true);
   if (currentSearch) clearSearch();
+  document.getElementById('library-stage').classList.remove('gs-home-enter');
   document.getElementById('games-container').classList.add('gs-spotlight');
   document.getElementById('library-stage').classList.add('gs-spotlight-stage');
 
@@ -2019,8 +2057,7 @@ document.addEventListener('DOMContentLoaded', () => {
   document.body.classList.toggle('gs-show-placeholders', showPlaceholderImages);
   document.body.classList.toggle('gs-show-list-images', showListImages);
   document.body.classList.toggle('gs-no-animations', disableEffects);
-  loadVersion();
-  const begin=async()=>{if(window.GameShelfProfiles&&!await window.GameShelfProfiles.initialize()){showPendingNotice();return;}if(window.GameShelfSetup)window.GameShelfSetup.boot();else{document.body.classList.remove('gs-booting');loadServerSettings();loadGames();showPendingNotice();}};
+  const begin=async()=>{if(window.GameShelfProfiles&&!await window.GameShelfProfiles.initialize()){showPendingNotice();return;}loadVersion();if(window.GameShelfSetup)window.GameShelfSetup.boot();else{document.body.classList.remove('gs-booting');loadServerSettings();loadGames();showPendingNotice();}};
   if(window.GameShelfAccess)window.GameShelfAccess.initialize().then(begin).catch(()=>{document.getElementById('boot-message').textContent='Could not load family controls. Reload to try again.';document.getElementById('boot-retry').hidden=false;});else begin();
 
   /* -------- Search -------- */
@@ -2159,7 +2196,11 @@ document.addEventListener('DOMContentLoaded', () => {
   randomButton.addEventListener('animationend', () => randomButton.classList.remove('is-rolling'));
   const pawn = document.getElementById('roll-options');
   const panel = document.getElementById('roll-panel');
+  function syncRollPanelMotion() {
+    for (const animation of panel.getAnimations?.() || []) syncAnimationSpeed(animation);
+  }
   function positionRollPanel() {
+    if (!panel.matches?.(':popover-open')) return;
     const anchor = pawn.getBoundingClientRect();
     const left = Math.min(anchor.left / uiScale, innerWidth / uiScale - panel.offsetWidth - 8);
     const top = Math.min(anchor.top / uiScale - panel.offsetHeight - 6, innerHeight / uiScale - panel.offsetHeight - 8);
@@ -2167,7 +2208,10 @@ document.addEventListener('DOMContentLoaded', () => {
     panel.style.top = Math.max(8, top) + 'px';
   }
   panel.addEventListener('beforetoggle', event => {
-    if (event.newState !== 'open') return;
+    if (event.newState !== 'open') {
+      queueMicrotask(syncRollPanelMotion);
+      return;
+    }
     const pools = rollPools();
     if (!pools[rollPool].length) rollPool = 'all';
     const labels = { all: 'All games', favorites: 'Favorites only', recent: 'Recently added' };
@@ -2193,12 +2237,18 @@ document.addEventListener('DOMContentLoaded', () => {
       item.addEventListener('click', () => suggestRandomGame(null, id));
       return item;
     }));
+    queueMicrotask(() => {
+      positionRollPanel();
+      syncRollPanelMotion();
+    });
     requestAnimationFrame(positionRollPanel);
   });
   panel.addEventListener('toggle', event => {
     const open = event.newState === 'open';
     pawn.setAttribute('aria-expanded', String(open));
+    syncRollPanelMotion();
     if (open) {
+      positionRollPanel();
       window.addEventListener('resize', positionRollPanel);
       window.addEventListener('scroll', positionRollPanel);
     } else {
@@ -2206,10 +2256,12 @@ document.addEventListener('DOMContentLoaded', () => {
       window.removeEventListener('scroll', positionRollPanel);
     }
   });
-  document.getElementById('return-library').addEventListener('click', () => {
-    clearSuggestion();
+  function returnToLibrary() {
+    if (!suggestedGameId && !isShuffling) return;
+    transitionLibrary(() => clearSuggestion());
     randomButton.focus();
-  });
+  }
+  document.getElementById('return-library').addEventListener('click', returnToLibrary);
   document.getElementById('spotlight-download').addEventListener('click', event => {
     if (event.currentTarget.dataset.unavailable === 'true') { showDownloadStarted(event); return; }
     if (!suggestedGameId) event.preventDefault();
@@ -2950,6 +3002,7 @@ document.addEventListener('DOMContentLoaded', () => {
     detailsGameId = null;
   });
   settingsDialog.addEventListener('close', () => {
+    if (settingsDialog.open) return;
     clearSettingsLevelMotions();
     if (![...openDialogs].some(dialog => dialog.open && !dialog.dataset.closing)) settingsButton.focus();
   });
@@ -3129,8 +3182,7 @@ document.addEventListener('DOMContentLoaded', () => {
         clearSearch();
       }
       if (suggestedGameId || isShuffling) {
-        clearSuggestion();
-        randomButton.focus();
+        returnToLibrary();
       } else {
         searchInput.blur();
       }
