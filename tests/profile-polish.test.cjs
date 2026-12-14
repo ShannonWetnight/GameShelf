@@ -297,8 +297,8 @@ test('header profile switcher hides the fallback SVG when a photo is shown, reco
   await GameShelfProfiles.initialize(true);
   await waitForUI(()=>$('profile-switcher').querySelectorAll('img').length===1,'built-in switcher photo');
   result.builtin=readSwitcher();
-  const bar=['open-cart','profile-switcher','build-info'].map(id=>$(id).getBoundingClientRect()),avatar=$('profile-switcher').querySelector('img').getBoundingClientRect();
-  result.fullAvatar=avatar.width===bar[1].width&&avatar.height===bar[1].height&&Math.abs(bar[1].left-bar[0].right-(bar[2].left-bar[1].right))<1;
+  const bar=['random-game','open-cart','profile-switcher'].map(id=>$(id).getBoundingClientRect()),avatar=$('profile-switcher').querySelector('img').getBoundingClientRect();
+  result.fullAvatar=avatar.width===bar[2].width&&avatar.height===bar[2].height&&Math.abs((bar[1].left-bar[0].right)-(bar[2].left-bar[1].right))<1&&$('build-info').hidden;
   const staleImg=$('profile-switcher').querySelector('img');
   sessionStorage.setItem('gameshelf:profile-context','up');
   profileState.active=profileState.profiles[1];
@@ -510,7 +510,7 @@ test('active avatar opens profile dropdown with preferences, switch, sign-out, k
   result.menuItems=[...$('profile-menu').querySelectorAll('[role="menuitem"]')].filter(n=>!n.hidden).map(n=>n.id);
   $('profile-menu-preferences').focus();
   $('profile-menu').dispatchEvent(new KeyboardEvent('keydown',{key:'ArrowDown',bubbles:true}));
-  result.arrowMoved=document.activeElement?.id==='profile-menu-switch';
+  result.arrowMoved=document.activeElement?.id==='profile-menu-settings';
   $('profile-menu').dispatchEvent(new KeyboardEvent('keydown',{key:'Escape',bubbles:true}));
   await waitForUI(()=>$('profile-menu').classList.contains('hidden')&&document.activeElement?.id==='profile-switcher','Escape closes profile menu');
   result.escapeClosed=$('profile-menu').classList.contains('hidden')&&document.activeElement?.id==='profile-switcher'&&$('profile-switcher').dataset.tooltip==='Profile · Jamie';
@@ -638,12 +638,12 @@ test('active avatar opens profile dropdown with preferences, switch, sign-out, k
   await waitForUI(()=>!$('profile-menu').classList.contains('hidden'),'legacy guardian dropdown');
   result.guardianMenuItems=[...$('profile-menu').querySelectorAll('[role="menuitem"]')].filter(n=>!n.hidden).map(n=>n.id);
  `,{withProfiles:true,configured:false,live:true});
- assert.equal(r.menuOpen,true);assert.equal(r.menuTooltipSuppressed,true);assert.deepEqual(r.menuItems,['profile-menu-preferences','profile-menu-switch','profile-menu-logout']);assert.equal(r.arrowMoved,true);assert.equal(r.escapeClosed,true);assert.equal(r.tabRestoredOrigin,true);assert.equal(r.menuSwitchOpened,true);
+ assert.equal(r.menuOpen,true);assert.equal(r.menuTooltipSuppressed,true);assert.deepEqual(r.menuItems,['profile-menu-preferences','profile-menu-settings','profile-menu-switch','profile-menu-logout']);assert.equal(r.arrowMoved,true);assert.equal(r.escapeClosed,true);assert.equal(r.tabRestoredOrigin,true);assert.equal(r.menuSwitchOpened,true);
  assert.equal(r.open,true);assert.equal(r.title,'My Profile');assert.equal(r.collapsed,true);assert.equal(r.cleared,true);assert.equal(r.pinVisible,true);assert.equal(r.noAdminControls,true);assert.equal(r.initialName,'Jamie');assert.equal(r.initialTheme,'classic');
  assert.equal(r.previewTheme,'rose');assert.equal(r.emptyNameKeptOpen,true);assert.equal(r.wrongPINKeepsDraft,true);assert.equal(r.afterCancelClosed,true);assert.equal(r.restoredTheme,'classic');assert.equal(r.pinsCleared,true);
  assert.equal(r.busyPreventedDup,true);assert.equal(r.savedClosed,true);assert.equal(r.savedTheme,'cosmos');assert.equal(r.savedStorage,'cosmos');assert.equal(r.savedTooltip,'Profile · Jamie Saved');
  assert.equal(r.lateResponseIgnored,true);assert.equal(r.switchedToPicker,true);assert.equal(r.focusReturned,true);assert.equal(r.unprotectedPinHidden,true);
- assert.deepEqual(r.guardianMenuItems,['profile-menu-switch','profile-menu-logout']);
+ assert.deepEqual(r.guardianMenuItems,['profile-menu-settings','profile-menu-switch','profile-menu-logout']);
 });
 
 test('failed profile-menu sign-out preserves the shelf and allows preferences to reopen',()=>{
@@ -2085,4 +2085,155 @@ test('signed-out Whose shelf? shows viewport-sized onboarding game cards behind 
   assert.equal(r.switchPickerDisplay,'none',JSON.stringify({width,r}));
   assert.equal(r.disabledDisplay,'none',JSON.stringify({width,r}));
  }
+});
+
+test('Manage Roles stays vertically centered inside a block fieldset without boundary shift across viewports and scales (#239)',()=>{
+ for(const [width,height] of [[1280,900],[390,844],[320,640]]){
+  const r=fullUI(`
+   profileState.profiles=[
+    {id:'g1',nickname:'Pat',avatar:'builtin:ember-knight',usesGuardianPIN:true,guardianID:'guardian-1',roles:['administrator']},
+    {id:'p1',nickname:'Jamie',avatar:'builtin:star-pilot',roles:['child']}
+   ];
+   await GameShelfProfiles.open();
+   await waitForUI(()=>$('profiles-dialog').open,'profiles dialog');
+   const opts=$('profiles-options');
+   const fs=document.querySelector('.gs-access-managers fieldset');
+   const leg=fs.querySelector('legend');
+   const profLeg=[...document.querySelectorAll('#profiles-options > fieldset')].find(el=>!el.hidden).querySelector('legend');
+   const btn=$('roles-manage');
+   result.checks=[];
+   for(const scale of ${width>=1280?'[1,1.25,1.5]':'[1,1.25]'}){
+    dynamicScale=false;uiScale=scale;applyUIScale();
+    await pause(25);
+    opts.scrollTop=opts.scrollHeight;
+    await pause(25);
+    const fsCS=getComputedStyle(fs);
+    document.body.classList.remove('gs-no-animations');
+    const transitionProps=getComputedStyle(btn).transitionProperty;
+    document.body.classList.add('gs-no-animations');
+    const btnCS=getComputedStyle(btn);
+    const fsR=fs.getBoundingClientRect(),legR=leg.getBoundingClientRect(),profLegR=profLeg.getBoundingClientRect(),btnR=btn.getBoundingClientRect();
+    const borderTopY=legR.top+legR.height/2;
+    const topGap=(btnR.top-borderTopY)/scale;
+    const bottomGap=(fsR.bottom-btnR.bottom)/scale;
+    const centerDeltaX=Math.abs(((btnR.left+btnR.right)/2)-((fsR.left+fsR.right)/2))/scale;
+    btn.focus();
+    const focusedFsR=fs.getBoundingClientRect(),focusedBtnR=btn.getBoundingClientRect();
+    result.checks.push({
+     scale,
+     fsDisplay:fsCS.display,
+     fsIsolation:fsCS.isolation,
+     transitionProps,
+     transform:btnCS.transform,
+     btnH:btnR.height/scale,
+     topGap,bottomGap,
+     centerDeltaY:Math.abs(topGap-bottomGap),
+     centerDeltaX,
+     belowLegend:(btnR.top-legR.bottom)/scale,
+     legendLeftDelta:Math.abs(legR.left-profLegR.left)/scale,
+     insideFs:btnR.left>=fsR.left&&btnR.right<=fsR.right&&btnR.top>=fsR.top&&btnR.bottom<=fsR.bottom,
+     focusStable:Math.abs(focusedFsR.height-fsR.height)<0.5&&Math.abs(focusedBtnR.top-btnR.top)<0.5,
+     focusOutlineWidth:parseFloat(getComputedStyle(btn).outlineWidth)||0
+    });
+   }
+  `,{withProfiles:true,configured:false,width,height,live:true,motion:0});
+  for(const c of r.checks){
+   assert.equal(c.fsDisplay,'block',JSON.stringify({width,c}));
+   assert.equal(c.fsIsolation,'isolate',JSON.stringify({width,c}));
+   assert.equal(c.transitionProps.includes('transform'),false,JSON.stringify({width,c}));
+   assert.equal(c.transform,'none',JSON.stringify({width,c}));
+   assert.ok(c.btnH>=(width<=680?43.5:39.5),JSON.stringify({width,c}));
+   assert.ok(c.centerDeltaY<=2.5,JSON.stringify({width,c}));
+   assert.ok(c.centerDeltaX<=2,JSON.stringify({width,c}));
+   assert.ok(c.belowLegend>=4,JSON.stringify({width,c}));
+   assert.ok(c.legendLeftDelta<=1.5,JSON.stringify({width,c}));
+   assert.equal(c.insideFs,true,JSON.stringify({width,c}));
+   assert.equal(c.focusStable,true,JSON.stringify({width,c}));
+  }
+ }
+});
+
+test('Remove Guardian replacement-role dropdown, selected value, and confirmation readout respect custom role colors (#240)',()=>{
+ const r=fullUI(`
+  accessState.guardians=[{id:'guardian-1',name:'Pat'},{id:'guardian-2',name:'Alex'}];
+  profileState.guardians=accessState.guardians;
+  profileState.profiles=[
+   {id:'pat',nickname:'Pat',avatar:'builtin:ember-knight',usesGuardianPIN:true,guardianID:'guardian-1',roles:['administrator']},
+   {id:'alex',nickname:'Alex',avatar:'builtin:star-pilot',usesGuardianPIN:true,guardianID:'guardian-2',roles:['administrator']}
+  ];
+  profileState.roles['test-role']={id:'test-role',name:'Test Role',color:'#a855f7',template:'child',rules:{}};
+  profileState.roles['vip-role']={id:'vip-role',name:'VIP Role',color:'#ec4899',template:'adult',rules:{}};
+  await GameShelfProfiles.open();
+  await waitForUI(()=>$('profiles-dialog').open,'profiles');
+  await GameShelfProfiles.removeGuardian('guardian-1');
+  await waitForUI(()=>$('guardian-unlink-dialog').open,'remove guardian dialog');
+  const sel=$('guardian-replacement-role');
+  result.themes=[];
+  for(const theme of ['classic','winter','light','cartridge']){
+   document.documentElement.dataset.theme=theme;
+   await pause(20);
+   GameShelfSelect.open(sel,true);
+   await waitForUI(()=>$('gs-select-menu').matches(':popover-open'),'select menu open');
+   const items=[...$('gs-select-menu').querySelectorAll('[role="option"]')];
+   const testItem=items.find(i=>i.dataset.value==='test-role');
+   const vipItem=items.find(i=>i.dataset.value==='vip-role');
+   const childItem=items.find(i=>i.dataset.value==='child');
+   const adultItem=items.find(i=>i.dataset.value==='adult');
+   const testBefore=getComputedStyle(testItem).color;
+   const vipBefore=getComputedStyle(vipItem).color;
+   const childBefore=getComputedStyle(childItem).color;
+   const adultBefore=getComputedStyle(adultItem).color;
+   // Highlight Test Role via pointermove and verify it keeps purple instead of accent cyan/gold
+   testItem.dispatchEvent(new PointerEvent('pointermove',{bubbles:true}));
+   const testHighlighted=testItem.classList.contains('is-highlighted');
+   const testHighlightedColor=getComputedStyle(testItem).color;
+   testItem.click();
+   await waitForUI(()=>!$('gs-select-menu').matches(':popover-open')&&sel.value==='test-role','selected Test Role');
+   const ackSpan=$('guardian-unlink-ack-text').querySelector('.gs-assignment-name');
+   const ackCS=getComputedStyle(ackSpan);
+   const selColor=getComputedStyle(sel).color;
+   const ackColor=ackCS.color;
+   const borderless=ackCS.backgroundColor==='rgba(0, 0, 0, 0)'&&ackCS.borderTopWidth==='0px';
+   // Switch to built-in Adult and verify built-in color returns and custom color clears
+   sel.value='adult';sel.dispatchEvent(new Event('change',{bubbles:true}));
+   const adultSelColor=getComputedStyle(sel).color;
+   const adultAckColor=getComputedStyle($('guardian-unlink-ack-text').querySelector('.gs-assignment-name')).color;
+   // Switch to delete and verify role attributes/color clear
+   sel.value='delete';sel.dispatchEvent(new Event('change',{bubbles:true}));
+   const deleteCleared=!sel.dataset.role&&!sel.dataset.roleColor&&!sel.style.getPropertyValue('--role-color');
+   const deleteAckText=$('guardian-unlink-ack-text').textContent;
+   result.themes.push({theme,testBefore,vipBefore,childBefore,adultBefore,testHighlighted,testHighlightedColor,selColor,ackColor,borderless,adultSelColor,adultAckColor,deleteCleared,deleteAckText});
+  }
+  // Complete reassignment to Test Role and verify server request & profile state
+  document.documentElement.dataset.theme='winter';
+  sel.value='test-role';sel.dispatchEvent(new Event('change',{bubbles:true}));
+  result.confirmDisabledBeforeAck=$('guardian-unlink-confirm').disabled;
+  $('guardian-unlink-ack').click();
+  result.confirmEnabledAfterAck=!$('guardian-unlink-confirm').disabled;
+  $('guardian-unlink-confirm').click();
+  await waitForUI(()=>!$('guardian-unlink-dialog').open,'guardian removed');
+  result.deleteRequest=requests.find(x=>x.method==='DELETE'&&x.url.startsWith('/api/access'));
+  result.patAfter=profileState.profiles.find(p=>p.id==='pat');
+ `,{withProfiles:true,configured:false,live:true,motion:0});
+ for(const t of r.themes){
+  assert.equal(t.testBefore,'rgb(168, 85, 247)',JSON.stringify(t));
+  assert.equal(t.vipBefore,'rgb(236, 72, 153)',JSON.stringify(t));
+  assert.equal(t.testHighlighted,true,JSON.stringify(t));
+  assert.equal(t.testHighlightedColor,'rgb(168, 85, 247)',JSON.stringify(t));
+  assert.equal(t.selColor,'rgb(168, 85, 247)',JSON.stringify(t));
+  assert.equal(t.ackColor,'rgb(168, 85, 247)',JSON.stringify(t));
+  assert.equal(t.borderless,true,JSON.stringify(t));
+  const lightTheme=t.theme==='light'||t.theme==='cartridge';
+  assert.equal(t.childBefore,lightTheme?'rgb(17, 100, 57)':'rgb(100, 213, 138)',JSON.stringify(t));
+  assert.equal(t.adultBefore,lightTheme?'rgb(27, 87, 143)':'rgb(112, 184, 255)',JSON.stringify(t));
+  assert.equal(t.adultSelColor,t.adultBefore,JSON.stringify(t));
+  assert.equal(t.adultAckColor,t.adultBefore,JSON.stringify(t));
+  assert.equal(t.deleteCleared,true,JSON.stringify(t));
+  assert.match(t.deleteAckText,/will be deleted/i,JSON.stringify(t));
+ }
+ assert.equal(r.confirmDisabledBeforeAck,true);
+ assert.equal(r.confirmEnabledAfterAck,true);
+ assert.ok(r.deleteRequest?.url.includes('role=test-role'),JSON.stringify(r.deleteRequest));
+ assert.deepEqual(r.patAfter?.roles,['test-role']);
+ assert.equal(r.patAfter?.usesGuardianPIN,false);
 });

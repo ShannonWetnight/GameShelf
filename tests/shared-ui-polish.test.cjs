@@ -358,7 +358,7 @@ test('profile menu supports keyboard navigation, short-viewport clamping, and fo
   assert.equal(r.open.inX,true,JSON.stringify({width,height,open:r.open}));
   assert.equal(r.open.inY,true,JSON.stringify({width,height,open:r.open}));
   assert.ok(r.open.overflowX<=1,JSON.stringify({width,height,open:r.open}));
-  assert.deepEqual(r.seq,['profile-menu-preferences','profile-menu-switch','profile-menu-logout','profile-menu-preferences','profile-menu-logout','profile-menu-preferences','profile-menu-logout']);
+  assert.deepEqual(r.seq,['profile-menu-preferences','profile-menu-settings','profile-menu-switch','profile-menu-logout','profile-menu-logout','profile-menu-preferences','profile-menu-logout']);
   assert.deepEqual(r.afterEsc,{hidden:true,expanded:'false',focus:'profile-switcher'});
   assert.equal(r.selfVal.open,true);
   assert.equal(r.selfVal.focus,'profile-self-name');
@@ -371,7 +371,14 @@ test('profile menu supports keyboard navigation, short-viewport clamping, and fo
 test('Settings nested validation and Add Profile nested photo/validation preserve drafts and unwind focus on short viewports',()=>{
  for(const [width,height] of [[390,420],[640,360]]){
   const r=fullUI(`
-   $('build-info').focus();$('build-info').click();
+   profileState.profiles=[{id:'adult',nickname:'Alex',avatar:'builtin:star-pilot',roles:['adult'],pinRequired:false,allLibraries:true,allGames:true,preferences:{}}];
+   profileState.active=profileState.profiles[0];
+   sessionStorage.setItem('gameshelf:profile-context','adult');
+   localStorage.setItem('gameshelf:active-profile','adult');
+   await GameShelfProfiles.initialize(true);
+   $('profile-switcher').focus();$('profile-switcher').click();
+   await waitForUI(()=>!$('profile-menu').classList.contains('hidden'),'profile menu');
+   $('profile-menu-settings').click();
    await waitForUI(()=>$('settings-dialog').open,'settings');
    $('settings-advanced').click();await pause(30);
    $('open-library-manager').focus();$('open-library-manager').click();
@@ -416,11 +423,11 @@ test('Settings nested validation and Add Profile nested photo/validation preserv
    result.retainedDraft=$('wizard-nickname').value;
    $('wizard-cancel').click();await waitForUI(()=>!$('profile-wizard-dialog').open,'wizard closed');
    result.retWizard=document.activeElement?.id;
-  `,{width,height,withProfiles:true,configured:false,live:true});
+  `,{width,height,withProfiles:true,profilesEnabled:true,configured:false,live:true});
   assert.equal(r.healthVal.open,true,`${width}x${height}`);
   assert.equal(r.healthVal.draft,'29',`${width}x${height}`);
   assert.ok(r.healthVal.overflowX<=1,`${width}x${height}`);
-  assert.deepEqual(r.settingsReturns,{retHealthCfg:'health-configure',retHealth:'open-library-health',retLibMgr:'open-library-manager',retSettings:'build-info'});
+  assert.deepEqual(r.settingsReturns,{retHealthCfg:'health-configure',retHealth:'open-library-health',retLibMgr:'open-library-manager',retSettings:'profile-switcher'});
   assert.deepEqual(r.step1Val,{focus:'wizard-nickname',step0Visible:true});
   assert.equal(r.retAvatar,'wizard-photo');
   assert.deepEqual(r.step3Val,{focus:'wizard-new-pin',step2Visible:true});
@@ -448,8 +455,9 @@ test('header prevents horizontal overflow, logo overlap, and off-screen actions 
    await GameShelfProfiles.initialize(true);
    dynamicScale=false;uiScale=${scale};applyUIScale();
    await pause(60);
-   const ids=['sort-button','view-toggle','random-game','open-cart','profile-switcher','build-info'];
+   const ids=['sort-button','view-toggle','random-game','open-cart','profile-switcher'];
    const hitTest=el=>{const b=el.getBoundingClientRect();const x=b.left+b.width/2,y=b.top+b.height/2;const hit=document.elementFromPoint(x,y);return Boolean(hit&&(hit===el||el.contains(hit)));};
+   result.standaloneCogHidden=$('build-info').hidden&&getComputedStyle($('build-info')).display==='none';
    result.checks=[];
    for(const theme of ${JSON.stringify(themes)}){
     document.documentElement.dataset.theme=theme;
@@ -466,6 +474,7 @@ test('header prevents horizontal overflow, logo overlap, and off-screen actions 
    const sm=$('sort-menu').getBoundingClientRect();
    result.sortMenu={hidden:$('sort-menu').classList.contains('hidden'),inX:sm.left>=-1&&sm.right<=innerWidth+1,inY:sm.top>=-1&&sm.bottom<=innerHeight+1};
   `,{width,height,withProfiles:true,configured:true,live:true});
+  assert.equal(r.standaloneCogHidden,true,JSON.stringify({width,height,scale}));
   for(const c of r.checks){
    assert.ok(c.pageOverflowX<=1,JSON.stringify({width,height,scale,c}));
    assert.equal(c.searchInX,true,JSON.stringify({width,height,scale,c}));
@@ -780,4 +789,290 @@ test('nested dialog Escape closes only the topmost modal and restores focus one 
   assert.deepEqual(r.afterRoleEsc,{editorOpen:false,rolesOpen:true,focus:'role-add'},`motion=${motion}`);
   assert.deepEqual(r.afterRemEsc,{removeOpen:false,profilesOpen:true,focus:'Remove Jamie'},`motion=${motion}`);
  }
+});
+
+test('header Settings entry switches cleanly by Family Profiles mode, honors Settings permissions and PIN gates, and survives mode toggles (#241)',()=>{
+ // 1. Family Profiles disabled -> standalone Settings cog visible, profile switcher hidden.
+ const off=fullUI(`
+  result.cogVisible=!$('build-info').hidden&&getComputedStyle($('build-info')).display!=='none';
+  result.switcherHidden=$('profile-switcher').hidden&&getComputedStyle($('profile-switcher')).display==='none';
+  $('build-info').focus();$('build-info').click();
+  await waitForUI(()=>$('settings-dialog').open,'settings from standalone cog');
+  result.opened=$('settings-dialog').open;
+  await waitForClose($('settings-dialog'),()=>$('settings-close').click(),'settings closed');
+  result.returnFocus=document.activeElement?.id;
+ `,{withProfiles:true,profilesEnabled:false,configured:false,live:true});
+ assert.deepEqual(off,{cogVisible:true,switcherHidden:true,opened:true,returnFocus:'build-info'});
+
+ // 2. Family Profiles enabled + Adult with PIN-gated Settings (no session PIN) -> cog removed, profile menu Settings enforces PIN gate & focus return.
+ const gated=fullUI(`
+  profileState.profiles=[{id:'adult',nickname:'Alex',avatar:'builtin:star-pilot',roles:['adult'],pinRequired:true,hasSavedPIN:true,allLibraries:true,allGames:true,preferences:{}}];
+  profileState.active=profileState.profiles[0];
+  sessionStorage.setItem('gameshelf:profile-context','adult');
+  localStorage.setItem('gameshelf:active-profile','adult');
+  await GameShelfProfiles.initialize(true);
+  result.cogHidden=$('build-info').hidden&&getComputedStyle($('build-info')).display==='none';
+  result.switcherVisible=!$('profile-switcher').hidden;
+  $('profile-switcher').click();
+  await waitForUI(()=>!$('profile-menu').classList.contains('hidden'),'profile menu open');
+  const item=$('profile-menu-settings');
+  result.menuItem={hidden:item.hidden,label:item.textContent.trim(),hasIcon:Boolean(item.querySelector('svg')),role:item.getAttribute('role')};
+  item.click();
+  await waitForUI(()=>$('pin-dialog').open&&$('profile-menu').classList.contains('hidden'),'Settings PIN prompt');
+  result.pinPrompted=$('pin-dialog').open&&!$('settings-dialog').open;
+  await waitForClose($('pin-dialog'),()=>$('pin-cancel').click(),'PIN cancelled');
+  result.cancelFocus=document.activeElement?.id;
+  result.stillClosed=!$('settings-dialog').open;
+  $('profile-switcher').click();
+  await waitForUI(()=>!$('profile-menu').classList.contains('hidden'),'profile menu reopened');
+  $('profile-menu-settings').click();
+  await waitForUI(()=>$('pin-dialog').open,'Settings PIN prompt 2');
+  $('pin-entry').value='7392';
+  $('pin-form').requestSubmit();
+  await waitForUI(()=>$('settings-dialog').open&&!$('pin-dialog').open,'Settings opened after PIN');
+  result.openedAfterPin=$('settings-dialog').open;
+  await waitForClose($('settings-dialog'),()=>$('settings-close').click(),'Settings closed');
+  result.returnFocus=document.activeElement?.id;
+  // Transition Family Profiles disabled -> standalone cog returns, profile switcher hides.
+  profileState.enabled=false;profileState.active=null;
+  await GameShelfProfiles.initialize(true);
+  result.afterDisable={cogVisible:!$('build-info').hidden&&getComputedStyle($('build-info')).display!=='none',switcherHidden:$('profile-switcher').hidden,menuHidden:$('profile-menu').classList.contains('hidden')};
+  // Re-enable -> standalone cog hides again.
+  profileState.enabled=true;profileState.active=profileState.profiles[0];
+  await GameShelfProfiles.initialize(true);
+  result.afterReenable={cogHidden:$('build-info').hidden&&getComputedStyle($('build-info')).display==='none',switcherVisible:!$('profile-switcher').hidden};
+ `,{withProfiles:true,profilesEnabled:true,configured:true,rules:{settings:{mode:'pin'},advanced:{mode:'guardian'}},live:true});
+ assert.equal(gated.cogHidden,true);
+ assert.equal(gated.switcherVisible,true);
+ assert.deepEqual(gated.menuItem,{hidden:false,label:'Settings',hasIcon:true,role:'menuitem'});
+ assert.equal(gated.pinPrompted,true);
+ assert.equal(gated.cancelFocus,'profile-switcher');
+ assert.equal(gated.stillClosed,true);
+ assert.equal(gated.openedAfterPin,true);
+ assert.equal(gated.returnFocus,'profile-switcher');
+ assert.deepEqual(gated.afterDisable,{cogVisible:true,switcherHidden:true,menuHidden:true});
+ assert.deepEqual(gated.afterReenable,{cogHidden:true,switcherVisible:true});
+
+ // 3. Family Profiles enabled + profile with session PIN proof opens settings:pin without repeat PIN, while Child (disabled/hidden) hides Settings completely.
+ const sessionAndChild=fullUI(`
+  profileState.profiles=[
+   {id:'adult',nickname:'Alex',roles:['adult'],pinRequired:true,hasSavedPIN:true,allLibraries:true,allGames:true,preferences:{}},
+   {id:'child',nickname:'Jamie',roles:['child'],pinRequired:false,allLibraries:true,allGames:true,preferences:{}}
+  ];
+  profileState.active=profileState.profiles[0];
+  sessionStorage.setItem('gameshelf:profile-context','adult');
+  localStorage.setItem('gameshelf:active-profile','adult');
+  accessState.sessionPIN=true;
+  await GameShelfAccess.refresh();
+  await GameShelfProfiles.initialize(true);
+  $('profile-switcher').click();
+  await waitForUI(()=>!$('profile-menu').classList.contains('hidden'),'adult menu');
+  $('profile-menu-settings').click();
+  await waitForUI(()=>$('settings-dialog').open,'settings via session PIN');
+  result.sessionOpenedNoPrompt=$('settings-dialog').open&&!$('pin-dialog').open;
+  await waitForClose($('settings-dialog'),()=>$('settings-close').click(),'adult settings closed');
+  // Switch to Child with Settings disabled & hidden.
+  accessState.sessionPIN=false;
+  accessState.policy.rules={settings:{mode:'disable',hidden:true}};
+  profileState.active=profileState.profiles[1];
+  sessionStorage.setItem('gameshelf:profile-context','child');
+  localStorage.setItem('gameshelf:active-profile','child');
+  await GameShelfAccess.refresh();
+  await GameShelfProfiles.initialize(true);
+  $('profile-switcher').click();
+  await waitForUI(()=>!$('profile-menu').classList.contains('hidden'),'child menu');
+  result.childHidden={cogHidden:$('build-info').hidden,itemHidden:$('profile-menu-settings').hidden,visibleIds:[...$('profile-menu').querySelectorAll('[role="menuitem"]')].filter(n=>!n.hidden).map(n=>n.id)};
+  // Also check settings disabled with hidden:false -> still hidden from profile menu and blocked from opening.
+  accessState.policy.rules={settings:{mode:'disable',hidden:false}};
+  await GameShelfAccess.refresh();
+  result.disabledNotHidden=$('profile-menu-settings').hidden;
+  await window.GameShelfOpenSettings?.($('profile-switcher'));
+  result.blockedDirectOpen=!$('settings-dialog').open;
+ `,{withProfiles:true,profilesEnabled:true,configured:true,rules:{settings:{mode:'pin'}},live:true});
+ assert.equal(sessionAndChild.sessionOpenedNoPrompt,true);
+ assert.deepEqual(sessionAndChild.childHidden,{cogHidden:true,itemHidden:true,visibleIds:['profile-menu-preferences','profile-menu-switch','profile-menu-logout']});
+ assert.equal(sessionAndChild.disabledNotHidden,true);
+ assert.equal(sessionAndChild.blockedDirectOpen,true);
+});
+
+test('header menus coordinate single-chain dismissal, allow page scrolling, and stay anchored across viewports and motion settings (#241)',()=>{
+ for(const [width,height,motion] of [[1280,720,0],[390,640,1.1],[320,568,0]]){
+  const r=fullUI(`
+   window.libraryViewSources=[{id:'family',name:'Family Games',state:'healthy',games:12},{id:'archive',name:'Archive Games',state:'healthy',games:12}];
+   window.libraryViewGames=Array.from({length:24},(_,i)=>({id:'g-'+i,name:'Scrollable Game '+i,libraryID:i%2?'archive':'family',hasCover:false,favorite:false,fileCount:2,sizeBytes:1048576}));
+   profileState.profiles=[{id:'adult',nickname:'Alex',avatar:'builtin:star-pilot',roles:['adult'],pinRequired:false,allLibraries:true,allGames:true,preferences:{}}];
+   profileState.active=profileState.profiles[0];
+   sessionStorage.setItem('gameshelf:profile-context','adult');
+   localStorage.setItem('gameshelf:active-profile','adult');
+   await loadGames();await GameShelfLibraryView.refresh();await GameShelfProfiles.initialize(true);
+   const isOpen=id=>!$(id).classList.contains('hidden');
+   // 1. Open profile menu, then click Sort by -> profile menu closes, Sort by opens (never both open).
+   $('profile-switcher').click();
+   await waitForUI(()=>isOpen('profile-menu'),'profile menu open');
+   $('sort-button').click();
+   await waitForUI(()=>isOpen('sort-menu'),'sort menu open');
+   result.sortDismissedProfile=!isOpen('profile-menu')&&isOpen('sort-menu');
+   // 2. Expand Library sources inside Sort by (intentional nested nav stays open), then click Profile -> entire Sort by + Library chain closes.
+   $('library-view').click();
+   result.nestedStayedOpen=isOpen('sort-menu')&&!$('library-menu').hidden;
+   $('profile-switcher').click();
+   await waitForUI(()=>isOpen('profile-menu'),'profile menu reopened');
+   result.profileDismissedSort=!isOpen('sort-menu')&&$('library-menu').hidden&&isOpen('profile-menu');
+   // 3. Clicking an unrelated toolbar button dismisses open menu AND executes the button's action.
+   const viewBefore=currentView;
+   $('view-toggle').click();
+   result.viewActionDismissed=!isOpen('profile-menu')&&currentView!==viewBefore;
+   // 4. Dragging starting inside a menu and releasing outside does NOT dismiss; genuine outside click DOES dismiss without stealing focus.
+   $('sort-button').click();
+   await waitForUI(()=>isOpen('sort-menu'),'sort menu for drag');
+   const sortItem=$('sort-menu').querySelector('[data-sort="az"]');
+   sortItem.dispatchEvent(new PointerEvent('pointerdown',{bubbles:true,clientX:10,clientY:10}));
+   document.body.dispatchEvent(new MouseEvent('click',{bubbles:true,detail:1,clientX:2,clientY:2}));
+   result.dragKeptOpen=isOpen('sort-menu');
+   document.body.dispatchEvent(new PointerEvent('pointerdown',{bubbles:true,clientX:2,clientY:2}));
+   document.body.dispatchEvent(new MouseEvent('click',{bubbles:true,detail:1,clientX:2,clientY:2}));
+   result.outsideClosed=!isOpen('sort-menu')&&document.activeElement!==$('sort-button');
+   // 5. Scrolling works while Sort by (including expanded Library) and Profile menus are open, with no overflow:hidden lock or detached overlay.
+   $('sort-button').click();$('library-view').click();
+   await pause(${motion?220:40});
+   result.sortOverflow=[getComputedStyle(document.documentElement).overflow,getComputedStyle(document.body).overflow];
+   window.scrollTo(0,320);
+   window.dispatchEvent(new Event('scroll'));
+   await pause(40);
+   const sortBtnRect=$('sort-button').getBoundingClientRect(),sortRect=$('sort-menu').getBoundingClientRect();
+   result.sortScrolled={y:Math.round(window.scrollY),stillOpen:isOpen('sort-menu'),anchored:Math.abs(sortRect.top-(sortBtnRect.bottom+8))<=2,inViewport:sortRect.left>=-1&&sortRect.right<=innerWidth+1&&sortRect.bottom<=innerHeight+1};
+   $('profile-switcher').click();
+   await pause(${motion?220:40});
+   result.profileOverflow=[getComputedStyle(document.documentElement).overflow,getComputedStyle(document.body).overflow];
+   window.scrollTo(0,120);
+   window.dispatchEvent(new Event('scroll'));
+   await pause(40);
+   const swRect=$('profile-switcher').getBoundingClientRect(),profRect=$('profile-menu').getBoundingClientRect();
+   result.profileScrolled={y:Math.round(window.scrollY),stillOpen:isOpen('profile-menu'),anchored:Math.abs(profRect.top-(swRect.bottom+8))<=2,inViewport:profRect.left>=-1&&profRect.right<=innerWidth+1&&profRect.bottom<=innerHeight+1};
+   // 6. Repeated open/close leaves no stale menus or scroll locks.
+   for(let i=0;i<3;i++){$('sort-button').click();$('profile-switcher').click();}
+   document.dispatchEvent(new KeyboardEvent('keydown',{key:'Escape',bubbles:true,cancelable:true}));
+   result.cleanAfterRepeat=!isOpen('sort-menu')&&!isOpen('profile-menu')&&getComputedStyle(document.documentElement).overflow!=='hidden';
+  `,{width,height,motion,withProfiles:true,profilesEnabled:true,configured:false,live:true});
+  assert.equal(r.sortDismissedProfile,true,`${width}x${height}`);
+  assert.equal(r.nestedStayedOpen,true,`${width}x${height}`);
+  assert.equal(r.profileDismissedSort,true,`${width}x${height}`);
+  assert.equal(r.viewActionDismissed,true,`${width}x${height}`);
+  assert.equal(r.dragKeptOpen,true,`${width}x${height}`);
+  assert.equal(r.outsideClosed,true,`${width}x${height}`);
+  assert.notEqual(r.sortOverflow[0],'hidden',`${width}x${height}`);
+  assert.notEqual(r.sortOverflow[1],'hidden',`${width}x${height}`);
+  assert.ok(r.sortScrolled.y>0,JSON.stringify({width,height,sortScrolled:r.sortScrolled}));
+  assert.equal(r.sortScrolled.stillOpen,true,JSON.stringify({width,height,sortScrolled:r.sortScrolled}));
+  assert.equal(r.sortScrolled.anchored,true,JSON.stringify({width,height,sortScrolled:r.sortScrolled}));
+  assert.equal(r.sortScrolled.inViewport,true,JSON.stringify({width,height,sortScrolled:r.sortScrolled}));
+  assert.notEqual(r.profileOverflow[0],'hidden',`${width}x${height}`);
+  assert.notEqual(r.profileOverflow[1],'hidden',`${width}x${height}`);
+  assert.ok(r.profileScrolled.y!==r.sortScrolled.y,JSON.stringify({width,height,sortScrolled:r.sortScrolled,profileScrolled:r.profileScrolled}));
+  assert.equal(r.profileScrolled.stillOpen,true,JSON.stringify({width,height,profileScrolled:r.profileScrolled}));
+  assert.equal(r.profileScrolled.anchored,true,JSON.stringify({width,height,profileScrolled:r.profileScrolled}));
+  assert.equal(r.profileScrolled.inViewport,true,JSON.stringify({width,height,profileScrolled:r.profileScrolled}));
+  assert.equal(r.cleanAfterRepeat,true,`${width}x${height}`);
+ }
+});
+
+test('game cards, profile tiles, and comparable major boxes use softened hover and selected outlines across themes (#243)',()=>{
+ const themes=['classic','light','dark','retro','neon','cartridge','cosmos','ion','rose','midnight','lattice','rain','storm','autumn','spring','summer','winter'];
+ const r=fullUI(`
+  profileState.enabled=true;
+  profileState.profiles=[
+   {id:'g1',nickname:'Pat',avatar:'builtin:ember-knight',usesGuardianPIN:true,guardianID:'guardian-1',roles:['administrator'],pinRequired:false},
+   {id:'p1',nickname:'Jamie',avatar:'builtin:star-pilot',roles:['child'],pinRequired:false}
+  ];
+  profileState.active=profileState.profiles[0];
+  sessionStorage.setItem('gameshelf:profile-context','g1');
+  localStorage.setItem('gameshelf:active-profile','g1');
+  await GameShelfProfiles.initialize(true);
+  await waitForUI(()=>document.querySelectorAll('.gs-card').length>=1,'library card');
+  const grid=$('games-container'),card=grid.querySelector('.gs-card');
+  const root=document.documentElement;
+  result.palettes=[];
+  for(const theme of ${JSON.stringify(themes)}){
+   root.dataset.theme=theme;
+   const rootCS=getComputedStyle(root);
+   const defaultBorder=getComputedStyle(card).borderTopColor;
+   card.classList.add('gs-random-selected');
+   const selCS=getComputedStyle(card);
+   const selShadow=selCS.boxShadow,selBorder=selCS.borderTopColor;
+   card.classList.remove('gs-random-selected');
+   // Focus an action inside card to exercise :focus-within hover/focus treatment
+   const infoBtn=card.querySelector('.gs-card-info');
+   infoBtn.focus();
+   const focusWithinCS=getComputedStyle(card);
+   const focusWithinShadow=focusWithinCS.boxShadow,focusWithinBorder=focusWithinCS.borderTopColor;
+   infoBtn.blur();
+   // Also verify list view selected shadow
+   grid.classList.add('list-view');
+   card.classList.add('gs-random-selected');
+   const listSelShadow=getComputedStyle(card).boxShadow;
+   card.classList.remove('gs-random-selected');
+   grid.classList.remove('list-view');
+   result.palettes.push({
+    theme,
+    hasTokens:Boolean(rootCS.getPropertyValue('--hover-border').trim()&&rootCS.getPropertyValue('--selection-border').trim()&&rootCS.getPropertyValue('--hover-ring').trim()&&rootCS.getPropertyValue('--selection-ring').trim()),
+    defaultBorder,selBorder,focusWithinBorder,
+    selSoftBlur:/\\d+px\\s+\\d+px\\s+[1-9]\\d*px/.test(selShadow),
+    focusSoftBlur:/\\d+px\\s+\\d+px\\s+[1-9]\\d*px/.test(focusWithinShadow),
+    listSoftBlur:/\\d+px\\s+\\d+px\\s+[1-9]\\d*px/.test(listSelShadow),
+    hoverDistinctFromSelected:selShadow!==focusWithinShadow
+   });
+  }
+  root.dataset.theme='classic';
+  // Check Whose shelf? profile picker tiles keep zero horizontal overflow with halo padding
+  $('profile-switcher').click();
+  await waitForUI(()=>!$('profile-menu').classList.contains('hidden'),'menu');
+  $('profile-menu-switch').click();
+  await waitForUI(()=>$('profile-picker').open,'picker');
+  const pickerDlg=$('profile-picker'),pickerList=$('profile-picker-list'),tile=pickerList.querySelector('.gs-profile-tile');
+  document.body.classList.remove('gs-no-animations');
+  const tileTransition=getComputedStyle(tile).transitionProperty;
+  document.body.classList.add('gs-no-animations');
+  tile.focus();
+  result.picker={
+   listOverflowX:Math.max(0,Math.round(pickerList.scrollWidth-pickerList.clientWidth)),
+   dlgOverflowX:Math.max(0,Math.round(pickerDlg.scrollWidth-pickerDlg.clientWidth)),
+   tileTransition
+  };
+  $('profile-picker-close').click();
+  await waitForUI(()=>!$('profile-picker').open,'picker closed');
+  // Check Role choice cards and Avatar picker options have softened selection ring + non-color checkmark
+  await GameShelfProfiles.open();
+  await waitForUI(()=>$('profiles-dialog').open,'profiles');
+  $('profiles-list').querySelector('[aria-label="Edit Jamie"]').click();
+  await waitForUI(()=>$('profile-editor-dialog').open,'edit profile');
+  const checkedChoice=$('profile-role-choices').querySelector('.gs-profile-choice:has(input:checked)');
+  const choiceCS=getComputedStyle(checkedChoice),choiceAfter=getComputedStyle(checkedChoice,'::after');
+  result.roleChoice={
+   hasSoftRing:/\\d+px\\s+\\d+px\\s+[1-9]\\d*px/.test(choiceCS.boxShadow),
+   hasCheckmark:choiceAfter.content.includes('✓')
+  };
+  $('profile-photo').click();
+  await waitForUI(()=>$('avatar-dialog').open,'avatar dialog');
+  const pressedAvatar=$('avatar-options').querySelector('.gs-avatar-option[aria-pressed="true"]')||$('avatar-options').querySelector('.gs-avatar-option');
+  if(pressedAvatar.getAttribute('aria-pressed')!=='true')pressedAvatar.click();
+  const avCS=getComputedStyle(pressedAvatar),avAfter=getComputedStyle(pressedAvatar,'::after');
+  result.avatarOption={
+   hasSoftRing:/\\d+px\\s+\\d+px\\s+[1-9]\\d*px/.test(avCS.boxShadow),
+   hasCheckmark:avAfter.content.includes('✓')
+  };
+ `,{withProfiles:true,configured:false,live:true,motion:0});
+ for(const p of r.palettes){
+  assert.equal(p.hasTokens,true,JSON.stringify(p));
+  assert.equal(p.selSoftBlur,true,JSON.stringify(p));
+  assert.equal(p.focusSoftBlur,true,JSON.stringify(p));
+  assert.equal(p.listSoftBlur,true,JSON.stringify(p));
+  assert.equal(p.hoverDistinctFromSelected,true,JSON.stringify(p));
+  assert.notEqual(p.selBorder,p.defaultBorder,JSON.stringify(p));
+ }
+ assert.ok(r.picker.listOverflowX<=1&&r.picker.dlgOverflowX<=1,JSON.stringify(r.picker));
+ assert.equal(r.picker.tileTransition.includes('box-shadow'),true,JSON.stringify(r.picker));
+ assert.equal(r.roleChoice.hasSoftRing,true,JSON.stringify(r.roleChoice));
+ assert.equal(r.roleChoice.hasCheckmark,true,JSON.stringify(r.roleChoice));
+ assert.equal(r.avatarOption.hasSoftRing,true,JSON.stringify(r.avatarOption));
+ assert.equal(r.avatarOption.hasCheckmark,true,JSON.stringify(r.avatarOption));
 });

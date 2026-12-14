@@ -88,11 +88,11 @@
             <button role="menuitemradio" tabindex="-1" data-sort="size-asc">Size: Low to High</button>
             <button role="menuitemradio" tabindex="-1" data-sort="favorites">Favorites</button>
             <button role="menuitemradio" tabindex="-1" data-sort="recent">Recently Added</button>
-            <button id="library-view" role="menuitem" tabindex="-1" aria-haspopup="menu" aria-controls="library-menu" aria-expanded="false" hidden>
+            <div id="library-view-sep" class="gs-sort-menu-sep" role="separator" hidden></div>
+            <button id="library-view" type="button" role="menuitem" tabindex="-1" aria-controls="library-menu" aria-expanded="false" hidden>
               Library <span id="library-current">All libraries</span>
             </button>
-            <div id="library-menu" role="menu" aria-label="Library" hidden>
-              <button id="library-back" role="menuitem" tabindex="-1">Sort by</button>
+            <div id="library-menu" class="gs-library-extension" role="group" aria-label="Library" hidden>
               <div id="library-view-select" role="group" aria-label="Browse library"></div>
             </div>
           </div>

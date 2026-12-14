@@ -143,7 +143,55 @@ function ensureDialogCancelGuard() {
     top.dispatchEvent(new Event('cancel', { cancelable: true }));
   });
 }
+const GameShelfMenus = (() => {
+  const registry = new Map();
+  const pressOutside = new Map();
+  let installed = false;
+  function install() {
+    if (installed || typeof document === 'undefined' || !document.addEventListener) return;
+    installed = true;
+    document.addEventListener('pointerdown', event => {
+      for (const [id, menu] of registry) {
+        if (menu.isOpen()) pressOutside.set(id, !menu.contains(event.target));
+        else pressOutside.delete(id);
+      }
+    }, true);
+    document.addEventListener('pointercancel', () => { pressOutside.clear(); }, true);
+    document.addEventListener('click', event => {
+      for (const [id, menu] of registry) {
+        if (!menu.isOpen()) continue;
+        const outside = pressOutside.has(id) ? pressOutside.get(id) : true;
+        if (!menu.contains(event.target) && (outside || event.detail === 0)) {
+          menu.close(false);
+        }
+      }
+      pressOutside.clear();
+    }, true);
+  }
+  return {
+    register(id, menu) { install(); registry.set(id, menu); },
+    open(id) {
+      for (const [otherId, menu] of registry) {
+        if (otherId !== id && menu.isOpen()) menu.close(false);
+      }
+    },
+    closeAll(restoreFocus = false, exceptId = null) {
+      for (const [id, menu] of registry) {
+        if (id !== exceptId && menu.isOpen()) menu.close(restoreFocus);
+      }
+    },
+    isAnyOpen() {
+      for (const menu of registry.values()) {
+        if (menu.isOpen()) return true;
+      }
+      return false;
+    }
+  };
+})();
+if (typeof window !== 'undefined') window.GameShelfMenus = GameShelfMenus;
+
 function openModal(dialog) {
+  GameShelfMenus.closeAll(false);
   ensureDialogCancelGuard();
   if (!openDialogs.size) modalScrollPosition = { top: window.scrollY || 0, left: window.scrollX || 0 };
   if (!observedDialogs.has(dialog)) {
@@ -2212,6 +2260,7 @@ document.addEventListener('DOMContentLoaded', () => {
       queueMicrotask(syncRollPanelMotion);
       return;
     }
+    GameShelfMenus.open('roll');
     const pools = rollPools();
     if (!pools[rollPool].length) rollPool = 'all';
     const labels = { all: 'All games', favorites: 'Favorites only', recent: 'Recently added' };
@@ -2256,6 +2305,15 @@ document.addEventListener('DOMContentLoaded', () => {
       window.removeEventListener('scroll', positionRollPanel);
     }
   });
+  GameShelfMenus.register('roll', {
+    isOpen: () => Boolean(panel?.matches?.(':popover-open')),
+    contains: node => Boolean(node?.closest?.('#roll-options,#roll-panel')),
+    close: (restoreFocus = false) => {
+      if (panel?.matches?.(':popover-open')) panel.hidePopover();
+      if (restoreFocus) pawn?.focus?.({ preventScroll: true });
+    }
+  });
+
   function returnToLibrary() {
     if (!suggestedGameId && !isShuffling) return;
     transitionLibrary(() => clearSuggestion());
@@ -2394,9 +2452,13 @@ document.addEventListener('DOMContentLoaded', () => {
   });
 
 
-  settingsButton.addEventListener('click', async () => {
-    animateControl(settingsButton);
+  async function openSettingsMenu(returnFocus = null) {
     if (document.body.classList.contains('gs-needs-setup')) {window.GameShelfSetup?.openOptions();return;}
+    if (document.body.classList.contains('gs-member')) return;
+    if (window.GameShelfAccess && !window.GameShelfAccess.available('settings')) return;
+    if (returnFocus?.isConnected && returnFocus.getClientRects?.().length) {
+      returnFocus.focus?.({ preventScroll: true });
+    }
     if (window.GameShelfAccess && settingsLevel === 'advanced' && !window.GameShelfAccess.canUse('advanced')) {
       const settingsLocked = !window.GameShelfAccess.canUse('settings');
       const advancedMode = window.GameShelfAccess.mode('advanced');
@@ -2408,7 +2470,13 @@ document.addEventListener('DOMContentLoaded', () => {
     if(window.GameShelfAccess&&!await window.GameShelfAccess.enter('settings'))return;
     if(window.GameShelfAccess&&!window.GameShelfAccess.canUse('advanced')){settingsLevel='basic';applySettingsLevel();}
     openModal(settingsDialog);
+    if (returnFocus?.isConnected) settingsDialog._returnFocus = returnFocus;
+  }
+  window.GameShelfOpenSettings = openSettingsMenu;
 
+  settingsButton.addEventListener('click', () => {
+    animateControl(settingsButton);
+    openSettingsMenu(settingsButton);
   });
   const exportDialog = document.getElementById('export-dialog');
   const exportOptions = document.getElementById('export-options');
@@ -3063,13 +3131,25 @@ document.addEventListener('DOMContentLoaded', () => {
   const viewToggle = document.getElementById('view-toggle');
   const sortButtons = Array.from(document.querySelectorAll('.gs-sort-menu button')).filter(btn => btn.dataset.sort);
 
-  function closeSortMenu() {
-    if (sortMenu.contains?.(document.activeElement)) sortButton.focus({preventScroll:true});
+  let sortFrame;
+  function stopSortMenuFollow() {
+    globalThis.cancelAnimationFrame?.(sortFrame);
+    sortFrame = 0;
+    globalThis.removeEventListener?.('scroll', positionSortMenu);
+    globalThis.removeEventListener?.('resize', positionSortMenu);
+  }
+
+  function closeSortMenu(restoreFocus = false) {
+    stopSortMenuFollow();
+    const hadFocus = Boolean(sortMenu.contains?.(document.activeElement));
     window.GameShelfLibraryView?.back();
     sortMenu.classList.add('hidden');
     sortButton.classList.remove('gs-control-active');
     sortButton.setAttribute('aria-expanded', 'false');
     document.body.classList.remove('gs-sort-open');
+    if (restoreFocus && (hadFocus || document.activeElement === sortButton || document.activeElement === document.body)) {
+      sortButton.focus?.({ preventScroll: true });
+    }
   }
 
   function updateActiveSort() {
@@ -3079,47 +3159,67 @@ document.addEventListener('DOMContentLoaded', () => {
     });
   }
 
+  function positionSortMenu() {
+    if (sortMenu.classList.contains('hidden')) return;
+    if (!sortButton.getBoundingClientRect || !sortMenu.getBoundingClientRect) return;
+    const rect = sortButton.getBoundingClientRect();
+    if (rect.width <= 0 || rect.height <= 0 || rect.bottom <= 0 || rect.top >= innerHeight) {
+      closeSortMenu(false);
+      return;
+    }
+    const scale = typeof uiScale === 'number' ? uiScale : 1;
+    const width = sortMenu.getBoundingClientRect().width || 220 * scale;
+    const host = sortMenu.closest?.('.gs-header')?.getBoundingClientRect?.();
+    const offsetLeft = host ? host.left : 0;
+    const offsetTop = host ? host.top : 0;
+    sortMenu.style.position = 'fixed';
+    sortMenu.style.right = 'auto';
+    sortMenu.style.left = (Math.max(8, Math.min(innerWidth - width - 8, rect.right - width)) - offsetLeft) / scale + 'px';
+    sortMenu.style.top = (rect.bottom + 8 - offsetTop) / scale + 'px';
+    sortMenu.style.maxHeight = Math.max(80, (innerHeight - rect.bottom - 20) / scale) + 'px';
+  }
+
+  function followSortMenu() {
+    globalThis.cancelAnimationFrame?.(sortFrame);
+    if (sortMenu.classList.contains('hidden')) return;
+    positionSortMenu();
+    if (!sortMenu.classList.contains('hidden') && globalThis.requestAnimationFrame) {
+      sortFrame = requestAnimationFrame(followSortMenu);
+    }
+  }
+
+  GameShelfMenus.register('sort', {
+    isOpen: () => Boolean(sortMenu && !sortMenu.classList.contains('hidden')),
+    contains: node => Boolean(node?.closest?.('#sort-button,#sort-menu')),
+    close: closeSortMenu
+  });
+
   sortButton.addEventListener('click', e => {
     e.stopPropagation();
     animateControl(sortButton);
     updateActiveSort();
 
-    if (!sortMenu.classList.contains('hidden')) return closeSortMenu();
+    if (!sortMenu.classList.contains('hidden')) return closeSortMenu(e.detail === 0);
+    GameShelfMenus.open('sort');
     sortMenu.classList.remove('hidden');
     sortButton.classList.add('gs-control-active');
     sortButton.setAttribute('aria-expanded', 'true');
     document.body.classList.add('gs-sort-open');
+    globalThis.addEventListener?.('scroll', positionSortMenu, { passive: true });
+    globalThis.addEventListener?.('resize', positionSortMenu, { passive: true });
     followSortMenu();
-    sortMenu.querySelector?.('[data-sort].active')?.focus();
+    sortMenu.querySelector?.('[data-sort].active')?.focus?.({ preventScroll: true });
   });
 
   window.GameShelfLibraryView?.bindMenu(closeSortMenu);
-
-  let sortFrame;
-  function followSortMenu(){
-    globalThis.cancelAnimationFrame?.(sortFrame);if(sortMenu.classList.contains('hidden'))return;
-    if(sortButton.getBoundingClientRect&&sortMenu.getBoundingClientRect){const rect=sortButton.getBoundingClientRect(),scale=typeof uiScale==='number'?uiScale:1,width=sortMenu.getBoundingClientRect().width||220*scale;
-      sortMenu.style.position='fixed';sortMenu.style.right='auto';sortMenu.style.left=Math.max(8,Math.min(innerWidth-width-8,rect.right-width))/scale+'px';sortMenu.style.top=(rect.bottom+8)/scale+'px';sortMenu.style.maxHeight=Math.max(80,(innerHeight-rect.bottom-20)/scale)+'px';}
-    if(globalThis.requestAnimationFrame)sortFrame=requestAnimationFrame(followSortMenu);
-  }
-    let sortPressOutside=true;
-  document.addEventListener('pointerdown',e=>{sortPressOutside=!e.target.closest('#sort-button')&&!e.target.closest('#sort-menu');});
-  document.addEventListener('click', e => {
-    const clickedSortButton = e.target.closest('#sort-button');
-    const clickedSortMenu = e.target.closest('#sort-menu');
-
-    if (!clickedSortButton && !clickedSortMenu && (sortPressOutside || e.detail===0)) {
-      closeSortMenu();
-    }
-  });
 
   sortButtons.forEach(btn => {
     btn.addEventListener('click', () => {
       currentSort = btn.dataset.sort;
       updateSortIcon(currentSort);
       updateActiveSort();
-      closeSortMenu();
-      sortButton.focus();
+      closeSortMenu(true);
+      sortButton.focus?.({ preventScroll: true });
       (suggestedGameId||isShuffling?change=>change():transitionLibrary)(() => {
         applySort();
         applySearchFilter();
@@ -3171,10 +3271,9 @@ document.addEventListener('DOMContentLoaded', () => {
       }
       const sortWasOpen = Boolean(sortMenu && !sortMenu.classList.contains('hidden'));
       if (sortWasOpen) {
-        closeSortMenu();
-        if (sortMenu.contains?.(document.activeElement) || document.activeElement === sortButton) {
-          sortButton.focus();
-        }
+        e.preventDefault();
+        const restore = Boolean(sortMenu.contains?.(document.activeElement) || document.activeElement === sortButton);
+        closeSortMenu(restore);
         return;
       }
 

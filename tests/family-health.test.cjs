@@ -111,7 +111,8 @@ test('seasonal previews keep one background behind controls and frost only the a
   result.tracking=!!card.querySelector('.gs-card-cover').style.getPropertyValue('--pointer-x');
   $('games-container').classList.add('list-view');
   result.list=getComputedStyle(layer,'::before').animationName;
-  result.listLip=getComputedStyle(card,'::after').content;
+  // Present rows reuse ::after for the bow, never for the grid's icy lip.
+  result.listLip=[lip.maskImage,lip.boxShadow];
   speed(0);
   result.still=!GameShelfSeasons.moving;
   await GameShelfTheme.commit('classic');
@@ -120,7 +121,7 @@ test('seasonal previews keep one background behind controls and frost only the a
  assert.deepEqual(r.seasons,['spring','summer','winter'].map(theme=>({theme,saved:theme,count:1,hidden:'true',events:'none',z:'-1',static:true,painted:true})));
  assert.deepEqual(r.edges,['gs-petal-fall','gs-fireflies','gs-rime-grow'].map(effect=>({effect,still:'none',visible:true})));
  assert.equal(r.lip.events,'none');assert.equal(r.lip.radius,'18px');assert.match(r.lip.mask,/linear-gradient/);
- assert.deepEqual(r.hits,[true,true,true,true]);assert.equal(r.listLip,'none');
+ assert.deepEqual(r.hits,[true,true,true,true]);assert.deepEqual(r.listLip,['none','none']);
  assert.match(r.mask,/linear-gradient/);assert.match(r.mask,/radial-gradient/);
  assert.equal(r.frost.visible,'1');assert.equal(r.frost.hidden,'true');assert.equal(r.frost.events,'none');
  assert.match(r.frost.edge,/inset/);assert.equal(r.frost.still,'none');
@@ -198,6 +199,11 @@ test('snow falls and builds up, petals tumble and fireflies rise with motion and
   const sky2=start('winter'),ink=sky2.getContext('2d');
   const state=()=>GameShelfSeasons.winterState;
   const pixel=(x,y)=>Array.from(ink.getImageData(x*sky2.width/innerWidth,y*sky2.height/innerHeight,1,1).data);
+  const teamPixel=(x,y)=>{
+   const canvas=document.querySelector('.gs-winter-team'),rect=canvas.getBoundingClientRect();
+   return Array.from(canvas.getContext('2d').getImageData(
+    (x-rect.left)*canvas.width/rect.width,(y-rect.top)*canvas.height/rect.height,1,1).data);
+  };
   const {tree,gifts}=state();
   result.tree=tree;
   result.star=pixel(tree.x,tree.base-.98*tree.size);
@@ -211,19 +217,36 @@ test('snow falls and builds up, petals tumble and fireflies rise with motion and
   for(let i=0;i<39;i++)step();
   result.flight=state();
   const {x,y,width}=result.flight.santa;
-  result.nose=pixel(x-234*width/284,y-8*width/284);
+  result.nose=teamPixel(x-234*width/284,y-8*width/284);
+  // While the first parcel makes contact, track actual box draw positions.
+  const translate=ink.translate.bind(ink),clear=ink.clearRect.bind(ink);
+  result.depth=[];result.paints=0;result.positions=[];
+  ink.translate=(x,y)=>{
+   if(Math.abs(x-(tree.x-.24*tree.size))<.001&&y>tree.base-10)result.depth.push(y);
+   translate(x,y);
+  };
+  ink.clearRect=(...args)=>{result.paints++;clear(...args);};
+  rate=1;
+  for(let i=0;i<120;i++){
+   step(1000/60);
+   result.positions.push(document.querySelector('.gs-winter-team').getBoundingClientRect().x);
+  }
+  ink.translate=translate;ink.clearRect=clear;
+  rate=3;
   for(let i=0;i<65;i++)step();
   result.landed=state();
+  result.snow=state().gifts.map(p=>pixel(p.x-p.size*.25,p.y-p.size*.04));
+  result.finished=!document.querySelector('.gs-winter-team');
   window.dispatchEvent(new Event('resize'));
   GameShelfSeasons.triggerSantaFlyby();
   for(let i=0;i<55;i++)step();
   result.capped=state().gifts.length;
-  reduce(true);result.stopped=state();result.reducedLaunch=GameShelfSeasons.triggerSantaFlyby();
+  reduce(true);result.noTeam=!document.querySelector('.gs-winter-team');result.stopped=state();result.reducedLaunch=GameShelfSeasons.triggerSantaFlyby();
   reduce(false);GameShelfSeasons.triggerSantaFlyby();
   // No manual launch, slowest supported rate, and a roll that used to skip every visit.
   rate=.05;
   now=performance.now();
-  const reverse=start('winter'),reverseInk=reverse.getContext('2d');
+  start('winter');
   Math.random=()=>.99;
   try{
    for(let i=0;i<96;i++)step(250);
@@ -231,8 +254,7 @@ test('snow falls and builds up, petals tumble and fireflies rise with motion and
    const team=result.reverse;
    if(team){
     const scale=team.width/284;
-    result.reverseNose=Array.from(reverseInk.getImageData((team.x+234*scale)*reverse.width/innerWidth,
-     (team.y-8*scale)*reverse.height/innerHeight,1,1).data);
+    result.reverseNose=teamPixel(team.x+234*scale,team.y-8*scale);
    }
    rate=3;
    for(let i=0;i<39;i++)step();
@@ -266,6 +288,12 @@ test('snow falls and builds up, petals tumble and fireflies rise with motion and
  assert.equal(new Set(r.boxes.map(p=>p.join(','))).size,5,'five distinct wrapping colors');
  assert.ok(r.started&&!r.duplicate&&!r.offLaunch&&!r.reducedLaunch&&r.cleared);
  assert.equal(r.flight.santa.direction,-1);
+ assert.ok(r.finished&&r.noTeam);
+ assert.ok(r.paints<=61&&r.paints>=59);
+ const steps=r.positions.slice(1).map((x,i)=>r.positions[i]-x);
+ assert.ok(Math.min(...steps)>0&&Math.max(...steps)-Math.min(...steps)<.05,JSON.stringify(steps));
+ assert.ok(r.depth.length>3&&r.depth[0]+1<r.depth.at(-1)&&r.depth.some(y=>y>r.depth[0]&&y<r.depth.at(-1)),JSON.stringify(r.depth));
+ assert.ok(r.snow.every(([r,g,b])=>r>200&&g>220&&b>240),JSON.stringify(r.snow));
  assert.equal(r.reverse.direction,1);assert.ok(r.reverse.x>0&&r.reverse.x<r.viewport);
  assert.ok(r.reverseNose[0]>210&&r.reverseNose[1]<140,JSON.stringify(r.reverseNose));
  assert.ok(r.reverseDrop.santa.x>r.reverse.x&&r.reverseDrop.falling>0);
@@ -330,7 +358,8 @@ test('Winter hangs divider lights and keeps festive card variants stable in grid
     pine:new Set(pine.map(s=>s.backgroundImage)).size,
     solid:pine.every(s=>s.maskImage==='none'&&s.opacity==='1'&&s.animationName==='none'),
     colors:new Set(bows.map(s=>s.getPropertyValue('--silk'))).size,
-    knots:new Set(bows.map(s=>s.backgroundImage)).size,
+    knots:new Set(sample.filter(c=>c.classList.contains('gs-present')).map(c=>
+     getComputedStyle(c,host.classList.contains('list-view')?'::after':'::before').backgroundImage)).size,
     positions:new Set(bows.map(s=>s.backgroundPosition)).size,
     icing:cookie.backgroundImage.includes('%23df203a')&&cookie.backgroundImage.includes('radial-gradient')
    };
@@ -389,7 +418,7 @@ test('Winter trim leaves the title and all four actions accessible on narrow and
    await GameShelfTheme.commit('winter');
    document.body.classList.add('gs-show-game-titles','gs-show-list-images');
    const host=$('games-container');
-   result.missed=[];
+   result.missed=[];result.bows=0;
    for(const list of [false,true]){
     host.classList.toggle('list-view',list);
     for(let i=0;i<3;i++){
@@ -398,6 +427,12 @@ test('Winter trim leaves the title and all four actions accessible on narrow and
      card.querySelector('.gs-card-info').focus();
      card.scrollIntoView({block:'center'});
      const controls=card.querySelectorAll('.gs-favorite-star,.gs-card-info,.gs-card-download,.gs-card-cart');
+     if(list&&card.classList.contains('gs-present')){
+      const bow=getComputedStyle(card,'::after'),clip=getComputedStyle(card).overflowClipMargin;
+      if(bow.pointerEvents!=='none'||parseFloat(bow.width)<36||parseFloat(bow.top)>=0||
+       !clip.includes('10px')||bow.backgroundImage==='none')result.missed.push([bow.width,bow.top,clip]);
+      result.bows++;
+     }
      if(controls.length!==4)result.missed.push(controls.length);
      for(const el of controls){
       const box=el.getBoundingClientRect();
@@ -409,8 +444,42 @@ test('Winter trim leaves the title and all four actions accessible on narrow and
     }
    }
   `,{width,live:true});
-  assert.deepEqual(r.missed,[],String(width));
+  assert.deepEqual(r.missed,[],String(width));assert.ok(r.bows>0);
  }
+});
+
+test('Winter cracks follow scaled pointer clicks without consuming card actions or keyboard activation',()=>{
+ const r=fullUI(`
+  await GameShelfTheme.commit('winter');
+  const host=$('games-container'),card=host.querySelector('.gs-card'),info=card.querySelector('.gs-card-info');
+  const marks=()=>[...host.querySelectorAll('.gs-frost-crack')];
+  result.samples=[];
+  for(const list of [false,true]){
+   host.classList.toggle('list-view',list);
+   for(const scale of [.75,1.25,1.5]){
+    document.documentElement.style.setProperty('--ui-scale',scale);
+    const b=card.getBoundingClientRect(),x=b.left+b.width*.7,y=b.top+b.height*.38;
+    card.dispatchEvent(new MouseEvent('click',{bubbles:true,clientX:x,clientY:y,detail:1}));
+    const mark=marks().at(-1),style=getComputedStyle(mark,'::before'),rect=mark.getBoundingClientRect();
+    result.samples.push({dx:Math.abs(rect.x+parseFloat(style.left)*scale-x),
+     dy:Math.abs(rect.y+parseFloat(style.top)*scale-y),count:marks().length,
+     inert:mark.ariaHidden==='true'&&getComputedStyle(mark).pointerEvents==='none'&&style.animationName==='none'});
+   }
+  }
+  const last=marks().at(-1);
+  info.focus();info.click();
+  result.keyboard=$('game-details-dialog').open&&marks().at(-1)===last;
+  $('game-details-dialog').close();
+  const b=info.getBoundingClientRect();
+  info.dispatchEvent(new MouseEvent('click',{bubbles:true,clientX:b.x+b.width/2,clientY:b.y+b.height/2,detail:1}));
+  result.action=$('game-details-dialog').open&&marks().at(-1)!==last;
+  await GameShelfTheme.commit('spring');
+  card.dispatchEvent(new MouseEvent('click',{bubbles:true,detail:1}));
+  result.cleared=marks().length===0;
+ `,{width:1280,live:true});
+ assert.deepEqual(r.samples.map(s=>s.count),[1,2,3,3,3,3]);
+ assert.ok(r.samples.every(s=>s.dx<2&&s.dy<2&&s.inert),JSON.stringify(r));
+ assert.ok(r.keyboard&&r.action&&r.cleared,JSON.stringify(r));
 });
 
 test('permission changes preserve offline downloads and completed native loading states',()=>{

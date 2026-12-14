@@ -145,3 +145,80 @@ test('no-repeat rolls exhaust a three-game pool and recent dates use the shelf r
  `,{live:true});
  assert.deepEqual(r,{unique:3,restarted:true,count:'Recently added (1)',recent:true});
 });
+
+test('Library sources extend Sort by inline without a harsh outline, wrap long names, scroll cleanly, and stay usable across palettes (#242)',()=>{
+ for(const [width,height] of [[320,568],[390,640],[1280,720]]){
+  const r=fullUI(`
+   window.libraryViewSources=[
+    {id:'long',name:'ExtremelyLongUnbrokenLibrarySourceNameForWrappingAndScrollVerification2026',state:'healthy',games:3},
+    ...Array.from({length:12},(_,i)=>({id:'lib-'+i,name:'Collection Shelf '+(i+1),state:i%3===0?'critical':i%2===0?'degraded':'healthy',games:i+1}))
+   ];
+   window.libraryViewGames=[
+    {id:'g1',name:'Alpha Quest',libraryID:'long',hasCover:false,favorite:false,fileCount:2,sizeBytes:1024},
+    {id:'g2',name:'Beta Run',libraryID:'lib-11',hasCover:false,favorite:false,fileCount:2,sizeBytes:2048}
+   ];
+   await loadGames();await GameShelfLibraryView.refresh();
+   $('sort-button').click();
+   await pause(40);
+   const menu=$('sort-menu'),lv=$('library-view'),panel=$('library-menu'),opts=$('library-view-select');
+   const sortBtns=[...menu.querySelectorAll('[data-sort]')];
+   result.beforeExpand={expanded:lv.getAttribute('aria-expanded'),panelHidden:panel.hidden,noBackButton:!$('library-back'),lvBorderTop:getComputedStyle(lv).borderTopWidth,lvBorder:getComputedStyle(lv).borderWidth};
+   lv.click();
+   await pause(40);
+   const menuRect=menu.getBoundingClientRect(),lvRect=lv.getBoundingClientRect(),panelRect=panel.getBoundingClientRect();
+   result.afterExpand={
+    expanded:lv.getAttribute('aria-expanded'),
+    panelHidden:panel.hidden,
+    sortBtnsStillVisible:sortBtns.every(b=>b.getBoundingClientRect().height>0&&getComputedStyle(b).display!=='none'),
+    belowLibraryRow:panelRect.top>=lvRect.bottom-1,
+    insideSameMenu:panelRect.left>=menuRect.left-1&&panelRect.right<=menuRect.right+1,
+    panelBorder:getComputedStyle(panel).borderWidth,
+    menuOverflowX:Math.max(0,menu.scrollWidth-menu.clientWidth),
+    scrollable:menu.scrollHeight>menu.clientHeight,
+    inViewport:menuRect.left>=-1&&menuRect.right<=innerWidth+1&&menuRect.bottom<=innerHeight+1
+   };
+   // Scroll down to the final source and verify it can be chosen while keeping sort selection intact.
+   const lastOpt=opts.lastElementChild;
+   lastOpt.scrollIntoView({block:'nearest'});
+   await pause(20);
+   result.lastReachable=lastOpt.getBoundingClientRect().height>=(${width}<=900?44:28);
+   // Toggle collapse via clicking Library row again keeps Sort by open.
+   lv.click();
+   result.toggledCollapsed=panel.hidden&&lv.getAttribute('aria-expanded')==='false'&&!menu.classList.contains('hidden');
+   // Re-expand, choose the long-named library, verify readout + sort intact, then switch back to All libraries.
+   lv.click();
+   opts.querySelector('[data-library="long"]').click();
+   result.longChosen=[GameShelfLibraryView.selected(),$('library-current').textContent,currentSort,menu.classList.contains('hidden')];
+   $('sort-button').click();lv.click();
+   opts.querySelector('[data-library=""]').click();
+   result.allRestored=[GameShelfLibraryView.selected(),$('library-current').textContent];
+   // Check softened boundary & focus visibility across all 17 palettes.
+   $('sort-button').click();lv.click();
+   const paletteFailures=[];
+   for(const theme of ['classic','light','dark','retro','neon','cartridge','cosmos','ion','rose','midnight','lattice','rain','storm','autumn','spring','summer','winter']){
+    document.documentElement.dataset.theme=theme;
+    if(getComputedStyle(lv).borderTopWidth!=='0px'||getComputedStyle(panel).borderWidth!=='0px')paletteFailures.push(theme);
+   }
+   result.paletteFailures=paletteFailures;
+   // Verify reduced motion disables chevron transition.
+   document.body.classList.add('gs-no-animations');
+   result.reducedMotionTransition=getComputedStyle(lv,'::after').transitionDuration;
+  `,{width,height,live:true});
+  assert.deepEqual(r.beforeExpand,{expanded:'false',panelHidden:true,noBackButton:true,lvBorderTop:'0px',lvBorder:'0px'},`${width}x${height}`);
+  assert.equal(r.afterExpand.expanded,'true',`${width}x${height}`);
+  assert.equal(r.afterExpand.panelHidden,false,`${width}x${height}`);
+  assert.equal(r.afterExpand.sortBtnsStillVisible,true,`${width}x${height}`);
+  assert.equal(r.afterExpand.belowLibraryRow,true,`${width}x${height}`);
+  assert.equal(r.afterExpand.insideSameMenu,true,`${width}x${height}`);
+  assert.equal(r.afterExpand.panelBorder,'0px',`${width}x${height}`);
+  assert.ok(r.afterExpand.menuOverflowX<=1,JSON.stringify({width,height,afterExpand:r.afterExpand}));
+  assert.equal(r.afterExpand.scrollable,true,`${width}x${height}`);
+  assert.equal(r.afterExpand.inViewport,true,JSON.stringify({width,height,afterExpand:r.afterExpand}));
+  assert.equal(r.lastReachable,true,`${width}x${height}`);
+  assert.equal(r.toggledCollapsed,true,`${width}x${height}`);
+  assert.deepEqual(r.longChosen,['long','ExtremelyLongUnbrokenLibrarySourceNameForWrappingAndScrollVerification2026','all',true],`${width}x${height}`);
+  assert.deepEqual(r.allRestored,['','All libraries'],`${width}x${height}`);
+  assert.deepEqual(r.paletteFailures,[],`${width}x${height}`);
+  assert.equal(r.reducedMotionTransition,'0s',`${width}x${height}`);
+ }
+});

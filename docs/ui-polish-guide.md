@@ -89,7 +89,7 @@ automatic instructions to remove established branding.
 | `web/themes.css` | Palette substitutions, theme branding/effects, intentional theme-specific treatments |
 | `web/experience.css` | Shared viewport-safe surfaces, subsection structure, permission-editor layout |
 | `web/guardian.css` | Family/profile refinements and existing shared refinements owned there |
-| `web/app.js` | Library behavior, common modal/notification helpers, preferences, UI scaling and motion timing |
+| `web/app.js` | Library behavior, common modal/notification helpers, preferences, UI scaling and motion timing, header menu coordination (`GameShelfMenus`), shared Settings entry gating (`GameShelfOpenSettings`) |
 | `web/selects.js` | Shared custom-select interaction, positioning, selection, and focus recovery |
 | `web/http.js` | Single fetch interception owner; preserves Request bodies/headers, bounded approval retries, and profile-session recovery |
 | `web/access.js` | Shared permission-table rendering/reading and access approval handling |
@@ -122,12 +122,18 @@ Use the established roles instead of copying a color from a screenshot:
 | Main and secondary text | `--text`, `--text-muted` |
 | Interaction emphasis | `--accent`, `--accent-soft` |
 | Boundaries and depth | `--border-subtle`, `--shadow-soft` |
+| Major-box hover and selection | `--hover-border`, `--selection-border`, `--hover-ring`, `--selection-ring` |
 | Destructive/error emphasis | `--danger` and the existing action-specific styles |
 | Shape and type | `--radius-lg`, `--radius-sm`, `--profile-photo-radius`, `--profile-photo-corner-shape`, `--font-sans` |
 
 Add a token only for a reusable semantic need. Check its light, dark, and
 expressive-palette meanings before using it. A new hard-coded shared foreground,
 background, or focus color needs a specific reason and contrast evidence.
+
+Game cards, profile tiles, and comparable selectable boxes use the shared
+softened hover and selection treatments. Keep selection distinct from hover,
+retain visible keyboard focus, and pair selection with non-color cues where
+appropriate, such as checkmarks on role choices and avatar options.
 
 ## 4. Theme independence is an acceptance requirement
 
@@ -223,6 +229,13 @@ reserve space for actions that are not available.
   unavailable games, zero files, and very large reported sizes.
 - Retain explicit download actions. Whole-card downloading is a retired roadmap
   idea; ordinary navigation and cover interaction must not start downloads.
+- Winter list bows may extend up to 10 CSS pixels beyond the card rim while
+  ribbons and card content retain their rounded clips. Decorations stay
+  pointer-transparent and preserve action targets, focus visibility, and row
+  geometry. Winter fractures are static, localized pointer feedback capped at
+  three across the shelf. Keep the sleigh's display-paced translation independent
+  of landscape redraws and remove transient effects on theme teardown or motion
+  cancellation as applicable.
 - Keep custom artwork priority and read-only library behavior intact. Planned
   online artwork lookup follows its [separate spec](online-artwork-lookup.md).
 - Resolve real assets in visual verification. A file-based fixture's missing
@@ -270,6 +283,24 @@ selection, Enter/Space, arrows, Home/End, type-ahead, Escape, and Tab navigation
 After a keyboard choice, focus returns to the originating control. Closing
 motion must not later steal focus from another control or a newly opened menu.
 Position the menu inside the viewport and active dialog at the current UI scale.
+
+Role selects propagate configured custom role colors across options, highlighted
+options, the selected value, and confirmation readouts. Preserve theme-adapted
+built-in role colors, borderless role names, and highlight background/accent-bar
+feedback. Clear custom color state when switching to an uncolored choice.
+
+### Header menus and inline submenus
+
+Coordinate Sort by, Profile, and Roll menus through `GameShelfMenus` so only one
+menu chain is open. Outside and unrelated button clicks dismiss menus without
+blocking the clicked action or stealing focus. Preserve drag-safe dismissal and
+intentional navigation within a chain. Header menus allow page scrolling,
+follow their triggers on scroll/resize, and close when a trigger leaves view.
+
+Library sources expand inline within Sort by, preserving the sort options and
+using an inset separator instead of a separate rounded outline. Keep long names
+wrapping and options reachable within scrollable bounds. Escape and ArrowLeft
+collapse the extension before dismissing its parent; ArrowRight opens it.
 
 ### Help and tooltips
 
@@ -342,8 +373,12 @@ approval have different scopes. Greying or hiding a button is not authorization;
 the enforcing server route must still deny an unauthorized operation.
 
 The Whose shelf? selector only switches profiles. Clicking the active profile
-avatar in the header opens a compact menu with My Profile, Switch
-Profile, and Sign Out. My Profile opens a brief dialog for the signed-in
+avatar in the header opens a compact menu with My Profile, Settings (when
+permitted), Switch Profile, and Sign Out. The standalone Settings cog is shown
+only when Family Profiles is disabled; setup retains its Setup options cog.
+The profile Settings item uses the same settings/advanced PIN, Guardian, and
+session gates as the standalone entry and returns focus to the profile trigger
+on close or PIN cancellation. My Profile opens a brief dialog for the signed-in
 profile (nickname, built-in/uploaded photo, personal theme, and PIN change when a
 PIN is configured) without exposing global settings, assignments, shared
 controls, or Guardian management. The menu supports keyboard navigation,
@@ -389,6 +424,11 @@ Role names use borderless text without a background fill. Shared Family Controls
 enforcing restrictions. Guardian role permissions stay fixed. Custom-color
 pickers use the shared square, borderless paint icon in the theme's normal/hover
 icon colors, not the chosen color.
+
+Single-action Family Profiles sections such as Roles use a block fieldset with
+isolated painting and balanced vertical spacing. Keep the legend aligned with
+neighboring sections and Manage Roles centered without hover translation or
+boundary movement.
 
 Guardian credentials may have matching PIN values. Every newly created or
 promoted Guardian is bound to a profile atomically (up to two Guardian slots),
