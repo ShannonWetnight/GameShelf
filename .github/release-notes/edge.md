@@ -18,6 +18,7 @@
 
 ## Changes
 
+- Whose shelf? shows the ambient onboarding game-card background when no profile is signed in, keeping Switch Profile over the blurred library once signed in.
 - Whose shelf? puts GameShelf Controls beside the heading and gives profile photos the same subtle hover response as the photo chooser. The chooser now keeps its Save icon in place as you browse.
 - Profile name suggestions include more choices for each theme, including Winter Frost, Spring Bloom and Summer Solstice. Custom role names use their chosen color.
 - Library Health puts refresh beside the heading and opens Recent checks at the latest entry. Individual game files have consistently aligned download icons.
