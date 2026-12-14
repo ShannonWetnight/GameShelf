@@ -1988,3 +1988,101 @@ test('Whose shelf? polish (#234): inline close alignment, Family Controls label,
   }
  }
 });
+
+test('signed-out Whose shelf? shows viewport-sized onboarding game cards behind the picker and hides them once signed in (#237)',()=>{
+ for(const [width,height] of [[1280,900],[390,844]]){
+  const r=fullUI(`
+   profileState.enabled=true;
+   profileState.profiles=[
+    {id:'g1',nickname:'Alex',avatar:'builtin:ember-knight',roles:['administrator'],usesGuardianPIN:true,guardianID:'guardian-1',pinRequired:false,allLibraries:true,allGames:true,preferences:{theme:'classic'}},
+    {id:'p1',nickname:'Jamie',avatar:'builtin:star-pilot',roles:['child'],pinRequired:false,allLibraries:true,allGames:true,preferences:{theme:'classic'}}
+   ];
+   await GameShelfProfiles.initialize();
+   await waitForUI(()=>$('profile-picker').open&&document.body.classList.contains('gs-profile-required'),'signed-out picker');
+   await pause(40);
+   const layer=document.querySelector('.gs-onboarding-ambient');
+   const tiles=[...layer.querySelectorAll('i')];
+   const headerBottom=document.querySelector('.gs-header').getBoundingClientRect().bottom;
+   const lcs=getComputedStyle(layer);
+   result.signedOutDisplay=lcs.display;
+   result.pointerEvents=lcs.pointerEvents;
+   result.ariaHidden=layer.getAttribute('aria-hidden');
+   result.tileCount=tiles.length;
+   result.tilesSized=tiles.every(t=>{
+    const r=t.getBoundingClientRect(),cs=getComputedStyle(t),before=getComputedStyle(t,'::before');
+    return r.width>40&&r.height>60&&Number(cs.opacity)>0&&parseFloat(t.style.top)>0&&(before.backgroundImage.includes('setup-covers.png')||before.backgroundImage.includes('setup-cover-tidebreaker.png'));
+   });
+   result.clearOfHeader=tiles.every(t=>t.getBoundingClientRect().top>=headerBottom-1);
+   result.noOverflowX=document.documentElement.scrollWidth<=innerWidth+1;
+   const firstTile=$('profile-picker-list').querySelector('.gs-profile-tile'),ft=firstTile.getBoundingClientRect();
+   const hit=document.elementFromPoint(ft.left+ft.width/2,ft.top+ft.height/2);
+   result.tileHit=Boolean(hit&&(hit===firstTile||firstTile.contains(hit)));
+
+   result.scales=[];
+   for(const scale of [.75,1,1.25,1.5]){
+    dynamicScale=false;uiScale=scale;applyUIScale();
+    await pause(25);
+    const rect=layer.getBoundingClientRect();
+    result.scales.push({scale,width:rect.width,height:rect.height,viewport:[innerWidth,innerHeight]});
+   }
+   uiScale=1;applyUIScale();await pause(20);
+
+   result.themes=[];
+   for(const theme of ['classic','light','cartridge','dark','winter']){
+    document.documentElement.dataset.theme=theme;await pause(15);
+    const rect=layer.getBoundingClientRect();
+    result.themes.push({theme,display:getComputedStyle(layer).display,width:Math.round(rect.width),height:Math.round(rect.height)});
+   }
+   document.documentElement.dataset.theme='classic';
+
+   document.body.classList.add('gs-no-animations');
+   result.noAnimDisplay=getComputedStyle(layer).display;
+   result.noAnimTile=getComputedStyle(tiles[0]).animationName;
+   document.body.classList.remove('gs-no-animations');
+
+   // Sign in -> ambient cards must hide, including when opening Switch Profile
+   profileState.active=profileState.profiles[0];
+   sessionStorage.setItem('gameshelf:profile-context','g1');
+   localStorage.setItem('gameshelf:active-profile','g1');
+   localStorage.setItem('gameshelf:theme','classic');
+   window.forceProfileNeeded=false;
+   $('profile-picker').close();
+   await GameShelfProfiles.initialize(true);
+   await waitForUI(()=>!document.body.classList.contains('gs-profile-required'),'signed-in state');
+   result.signedInDisplay=getComputedStyle(layer).display;
+   $('profile-switcher').click();
+   await waitForUI(()=>!$('profile-menu').classList.contains('hidden'),'profile menu');
+   $('profile-menu-switch').click();
+   await waitForUI(()=>$('profile-picker').open&&!$('profile-picker-close').hidden,'switch picker');
+   result.switchPickerDisplay=getComputedStyle(layer).display;
+   $('profile-picker-close').click();
+   await waitForUI(()=>!$('profile-picker').open,'switch picker closed');
+
+   // Disable profiles -> ambient cards remain hidden
+   profileState.enabled=false;profileState.active=null;
+   await GameShelfProfiles.initialize(true);
+   result.disabledDisplay=getComputedStyle(layer).display;
+  `,{withProfiles:true,configured:false,profileNeeded:true,width,height,live:true,motion:0});
+  assert.equal(r.signedOutDisplay,'block',JSON.stringify({width,r}));
+  assert.equal(r.pointerEvents,'none',JSON.stringify({width,r}));
+  assert.equal(r.ariaHidden,'true',JSON.stringify({width,r}));
+  assert.equal(r.tileCount,10,JSON.stringify({width,r}));
+  assert.equal(r.tilesSized,true,JSON.stringify({width,r}));
+  assert.equal(r.clearOfHeader,true,JSON.stringify({width,r}));
+  assert.equal(r.noOverflowX,true,JSON.stringify({width,r}));
+  assert.equal(r.tileHit,true,JSON.stringify({width,r}));
+  for(const s of r.scales){
+   assert.ok(Math.abs(s.width-s.viewport[0])<2,JSON.stringify({width,s}));
+   assert.ok(Math.abs(s.height-s.viewport[1])<2,JSON.stringify({width,s}));
+  }
+  for(const t of r.themes){
+   assert.equal(t.display,'block',JSON.stringify({width,t}));
+   assert.ok(Math.abs(t.width-width)<2&&Math.abs(t.height-height)<2,JSON.stringify({width,t}));
+  }
+  assert.equal(r.noAnimDisplay,'block',JSON.stringify({width,r}));
+  assert.equal(r.noAnimTile,'none',JSON.stringify({width,r}));
+  assert.equal(r.signedInDisplay,'none',JSON.stringify({width,r}));
+  assert.equal(r.switchPickerDisplay,'none',JSON.stringify({width,r}));
+  assert.equal(r.disabledDisplay,'none',JSON.stringify({width,r}));
+ }
+});

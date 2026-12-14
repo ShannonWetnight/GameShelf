@@ -325,17 +325,22 @@
 (() => {
  const layer=document.querySelector('.gs-onboarding-ambient'),tiles=[...layer.querySelectorAll('i')];
  function layoutSetupArt(){
-   if(!document.body.classList.contains('gs-needs-setup'))return;
+   if(!document.body.classList.contains('gs-needs-setup')&&!document.body.classList.contains('gs-profile-required'))return;
    const mobile=matchMedia('(pointer:coarse)').matches;
    const zoom=mobile?1:Math.max(.25,Math.min(5,window.outerWidth>0?window.outerWidth/innerWidth:1));
    const appScale=typeof uiScale==='number'?uiScale:1;
    layer.style.inset='auto';layer.style.left='0';layer.style.top='0';layer.style.width=innerWidth*zoom+'px';layer.style.height=innerHeight*zoom+'px';layer.style.transformOrigin='top left';layer.style.transform='scale('+(1/(zoom*appScale))+')';
-   const w=innerWidth*zoom,h=innerHeight*zoom,box=document.querySelector('#setup-form').getBoundingClientRect();
+   const w=innerWidth*zoom,h=innerHeight*zoom;
    const size=mobile?88:Math.min(156,Math.max(110,w*.085));
    const spots=[[.05,.03],[.94,.07],[.10,.78],[.91,.77],[.32,.06],[.68,.08],[.20,.39],[.79,.43],[.35,.82],[.65,.79]];
    const headerBottom=document.querySelector('.gs-header').getBoundingClientRect().bottom*zoom;const minimumTop=headerBottom+Math.max(30,size*.35);
    tiles.forEach((tile,index)=>{const [x,y]=spots[index];tile.style.width=size+'px';tile.style.left=Math.max(8,Math.min(w-size-8,w*x-size/2))+'px';tile.style.top=Math.max(minimumTop,Math.min(h-size*1.5-24,minimumTop+(h-minimumTop-size*1.5-24)*y))+'px';tile.style.right=tile.style.bottom='auto';tile.style.opacity=mobile?'.32':'.5';});
  }
- new ResizeObserver(layoutSetupArt).observe(document.querySelector('#setup-form'));
- addEventListener('resize',layoutSetupArt);window.visualViewport?.addEventListener('resize',layoutSetupArt);new MutationObserver(layoutSetupArt).observe(document.body,{attributes:true,attributeFilter:['class']});
+ const ambientObserver=new ResizeObserver(layoutSetupArt);
+ ambientObserver.observe(document.querySelector('#setup-form'));
+ ambientObserver.observe(document.querySelector('.gs-header'));
+ addEventListener('resize',layoutSetupArt);window.visualViewport?.addEventListener('resize',layoutSetupArt);
+ new MutationObserver(layoutSetupArt).observe(document.body,{attributes:true,attributeFilter:['class']});
+ new MutationObserver(layoutSetupArt).observe(document.documentElement,{attributes:true,attributeFilter:['style']});
+ layoutSetupArt();
 })();
