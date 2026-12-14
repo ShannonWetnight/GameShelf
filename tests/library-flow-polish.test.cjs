@@ -661,17 +661,6 @@ test('Dice Shuffle Rules menu rename, open/close transitions, and graceful finis
   await Promise.all(stageAnims.map(a=>a.finished.catch(()=>{})));
   await pause(25);
   result.flagReturnCleaned=!stage.classList.contains('gs-home-enter');
-
-  $('random-game').click();
-  await waitForUI(()=>suggestedGameId!==null,'second spotlight');
-  flag.click();
-  result.interruptedStarted=stage.classList.contains('gs-home-enter');
-  $('random-game').click();
-  result.interruptedCleared=!stage.classList.contains('gs-home-enter')&&(isShuffling||suggestedGameId!==null);
-  await waitForUI(()=>suggestedGameId!==null,'third spotlight');
-  flag.click();
-  const speed=$('animation-speed');speed.value='0';speed.dispatchEvent(new Event('change'));
-  result.speedZeroCleared=!stage.classList.contains('gs-home-enter');
  `,{live:true,motion:0.5});
 
  assert.deepEqual(animated.labels,{tooltip:'Rules',aria:'Rules',heading:'Rules'});
@@ -693,9 +682,29 @@ test('Dice Shuffle Rules menu rename, open/close transitions, and graceful finis
  assert.deepEqual(animated.interruptedReopen,{open:true,expanded:'true',opacity:'1'});
  assert.deepEqual(animated.flagReturn,{panelOpen:false,suggested:null,visibleCount:2,focus:'random-game',stageClass:true,animNames:['gs-home-enter'],rates:[0.5]});
  assert.equal(animated.flagReturnCleaned,true);
- assert.equal(animated.interruptedStarted,true);
- assert.equal(animated.interruptedCleared,true);
- assert.equal(animated.speedZeroCleared,true);
+
+ const interrupted=fullUI(`
+  window.libraryViewGames=[
+   {id:'g1',name:'Aurora Circuit',hasCover:false,favorite:true,path:'/library/Aurora',fileCount:2,sizeBytes:1024},
+   {id:'g2',name:'Beta Run',hasCover:false,favorite:false,path:'/library/Beta',fileCount:1,sizeBytes:512}
+  ];
+  await loadGames();await pause(50);
+  const flag=$('return-library'),stage=$('library-stage');
+  $('random-game').click();
+  await waitForUI(()=>suggestedGameId!==null,'second spotlight');
+  flag.click();
+  result.interruptedStarted=stage.classList.contains('gs-home-enter');
+  $('random-game').click();
+  result.interruptedCleared=!stage.classList.contains('gs-home-enter')&&(isShuffling||suggestedGameId!==null);
+  await waitForUI(()=>suggestedGameId!==null,'third spotlight');
+  flag.click();
+  const speed=$('animation-speed');speed.value='0';speed.dispatchEvent(new Event('change'));
+  result.speedZeroCleared=!stage.classList.contains('gs-home-enter');
+ `,{live:true,motion:1.1});
+
+ assert.equal(interrupted.interruptedStarted,true);
+ assert.equal(interrupted.interruptedCleared,true);
+ assert.equal(interrupted.speedZeroCleared,true);
 
  const motionOff=fullUI(`
   window.libraryViewGames=[
