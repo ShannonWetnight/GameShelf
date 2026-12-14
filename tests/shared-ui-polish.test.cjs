@@ -806,6 +806,8 @@ test('header Settings entry switches cleanly by Family Profiles mode, honors Set
 
  // 2. Family Profiles enabled + Adult with PIN-gated Settings (no session PIN) -> cog removed, profile menu Settings enforces PIN gate & focus return.
  const gated=fullUI(`
+  const loads=Number(sessionStorage.getItem('gs-test-settings-gated-loads')||'0')+1;
+  sessionStorage.setItem('gs-test-settings-gated-loads',String(loads));
   profileState.profiles=[{id:'adult',nickname:'Alex',avatar:'builtin:star-pilot',roles:['adult'],pinRequired:true,hasSavedPIN:true,allLibraries:true,allGames:true,preferences:{}}];
   profileState.active=profileState.profiles[0];
   sessionStorage.setItem('gameshelf:profile-context','adult');
@@ -837,10 +839,12 @@ test('header Settings entry switches cleanly by Family Profiles mode, honors Set
   profileState.enabled=false;profileState.active=null;
   await GameShelfProfiles.initialize(true);
   result.afterDisable={cogVisible:!$('build-info').hidden&&getComputedStyle($('build-info')).display!=='none',switcherHidden:$('profile-switcher').hidden,menuHidden:$('profile-menu').classList.contains('hidden')};
-  // Re-enable -> standalone cog hides again.
+  // Restore the profile context cleared on disable before re-enabling.
   profileState.enabled=true;profileState.active=profileState.profiles[0];
-  await GameShelfProfiles.initialize(true);
-  result.afterReenable={cogHidden:$('build-info').hidden&&getComputedStyle($('build-info')).display==='none',switcherVisible:!$('profile-switcher').hidden};
+  sessionStorage.setItem('gameshelf:profile-context','adult');
+  localStorage.setItem('gameshelf:active-profile','adult');
+  const reenableReady=await GameShelfProfiles.initialize(true);
+  result.afterReenable={cogHidden:$('build-info').hidden&&getComputedStyle($('build-info')).display==='none',switcherVisible:!$('profile-switcher').hidden,ready:reenableReady,loads};
  `,{withProfiles:true,profilesEnabled:true,configured:true,rules:{settings:{mode:'pin'},advanced:{mode:'guardian'}},live:true});
  assert.equal(gated.cogHidden,true);
  assert.equal(gated.switcherVisible,true);
@@ -851,7 +855,7 @@ test('header Settings entry switches cleanly by Family Profiles mode, honors Set
  assert.equal(gated.openedAfterPin,true);
  assert.equal(gated.returnFocus,'profile-switcher');
  assert.deepEqual(gated.afterDisable,{cogVisible:true,switcherHidden:true,menuHidden:true});
- assert.deepEqual(gated.afterReenable,{cogHidden:true,switcherVisible:true});
+ assert.deepEqual(gated.afterReenable,{cogHidden:true,switcherVisible:true,ready:true,loads:1});
 
  // 3. Family Profiles enabled + profile with session PIN proof opens settings:pin without repeat PIN, while Child (disabled/hidden) hides Settings completely.
  const sessionAndChild=fullUI(`
