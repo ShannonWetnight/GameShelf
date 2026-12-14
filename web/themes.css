@@ -131,48 +131,39 @@ body.gs-no-animations::before,body.gs-no-animations::after { animation:none !imp
   content:'';position:absolute;inset:0;z-index:1;pointer-events:none;border-radius:inherit;
 }
 :root[data-theme="winter"] .gs-grid .gs-winter-left::before { transform:scaleX(-1); }
-:root[data-theme="winter"] .gs-evergreen {
-  --pine:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' preserveAspectRatio='none' viewBox='0 0 64 16'%3E%3Cpath d='M-2 6 Q14 16 32 6 T66 6' fill='none' stroke='%23083731' stroke-width='7'/%3E%3Cpath d='M0 6L8 12 5 4 14 12 13 7 20 11 28 4 26 9 37 1 36 6 46 0 45 5 56 0 54 5 65 4' fill='none' stroke='%23248464' stroke-width='4'/%3E%3Cpath d='M0 4L7 10 2 11M10 5L14 11 10 15M18 6L21 11 17 15M23 11L31 4M31 11L36 5 41 8M41 1L47 5 52 0M51 7L60 3M59 9L64 6' stroke='%2392d6a9' stroke-width='1.4' fill='none'/%3E%3Cpath fill='%2358ad5e' d='M23 9Q18 6 17 1Q24 1 23 9Q27 2 32 2Q32 8 23 9'/%3E%3Cg fill='%23ff424a' stroke='%239e2435'%3E%3Ccircle cx='22' cy='9' r='2.7'/%3E%3Ccircle cx='27' cy='10' r='2.4'/%3E%3Ccircle cx='24' cy='13' r='2'/%3E%3C/g%3E%3Cg fill='%23ffe586'%3E%3Ccircle cx='7' cy='9' r='2'/%3E%3Ccircle cx='49' cy='4' r='2'/%3E%3C/g%3E%3C/svg%3E");
-  --pine-turn:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' preserveAspectRatio='none' viewBox='0 0 16 64'%3E%3Cg transform='translate(16 0) rotate(90)'%3E%3Cpath d='M-2 6 Q14 16 32 6 T66 6' fill='none' stroke='%23083731' stroke-width='7'/%3E%3Cpath d='M0 6L8 12 5 4 14 12 13 7 20 11 28 4 26 9 37 1 36 6 46 0 45 5 56 0 54 5 65 4' fill='none' stroke='%23248464' stroke-width='4'/%3E%3Cpath d='M0 4L7 10 2 11M10 5L14 11 10 15M18 6L21 11 17 15M23 11L31 4M31 11L36 5 41 8M41 1L47 5 52 0M51 7L60 3M59 9L64 6' stroke='%2392d6a9' stroke-width='1.4' fill='none'/%3E%3Cpath fill='%2358ad5e' d='M23 9Q18 6 17 1Q24 1 23 9Q27 2 32 2Q32 8 23 9'/%3E%3Cg fill='%23ff424a' stroke='%239e2435'%3E%3Ccircle cx='22' cy='9' r='2.7'/%3E%3Ccircle cx='27' cy='10' r='2.4'/%3E%3Ccircle cx='24' cy='13' r='2'/%3E%3C/g%3E%3Cg fill='%23ffe586'%3E%3Ccircle cx='7' cy='9' r='2'/%3E%3Ccircle cx='49' cy='4' r='2'/%3E%3C/g%3E%3C/g%3E%3C/svg%3E");
-}
-/* A border image can extend past the rim without relaxing the shared cover
-   clip. Transparent end slices clear the rounded corners and selection ring. */
-:root[data-theme="winter"] .gs-grid .gs-evergreen:not(:hover,:focus-within,.gs-random-selected) {
-  border-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='100' height='10'%3E%3Cpath d='M19 7L26 3 33 7 42 2 50 6 61 4 69 8 80 5' fill='none' stroke='%230e513f' stroke-width='3'/%3E%3Cpath d='M20 2L28 5 26 0M37 2L42 4 49 1M57 0L64 6 69 3M72 2L76 6 81 3' fill='none' stroke='%2354a882' stroke-width='1.6'/%3E%3C/svg%3E") 9 18 0 / 9px 18px 0 / 4px 0 0 round;
-  outline:1px solid var(--border-subtle);outline-offset:-1px;
-}
+/* A continuous bough follows the rim. Round long rows to whole swags so
+   neither end has a partial ornament. Keep the returns inside the clip. */
 :root[data-theme="winter"] .gs-grid .gs-evergreen::before {
-  background:var(--pine) right top / 64px 16px repeat-x,
-    var(--pine-turn) right top / 16px 64px no-repeat,
-    var(--pine-turn) left top / 11px 44px no-repeat;
-  mask-image:linear-gradient(90deg,#000,transparent 30%,#000 62%);
+  --spray:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 18 80' preserveAspectRatio='none'%3E%3Cpath fill='%230b523e' d='M0 0H15L8 17 16 12 9 29 15 26 7 45 12 41 4 80 0 56Z'/%3E%3Cpath stroke='%2359b782' stroke-width='2' fill='none' d='M6 4L4 69M1 13L6 22 13 15M1 28L5 36 12 27M1 42L5 51 10 44M2 55L4 61 8 57'/%3E%3Cg fill='%23ff4654' stroke='%23951830'%3E%3Ccircle cx='5' cy='20' r='3'/%3E%3Ccircle cx='11' cy='21' r='3'/%3E%3Ccircle cx='7' cy='26' r='3'/%3E%3C/g%3E%3Ccircle cx='6' cy='40' r='2' fill='%23ffe39b'/%3E%3C/svg%3E");
+  background:var(--pine) center top / 100% 20px no-repeat,
+    var(--spray) left top / 18px var(--return) no-repeat;
+}
+:root[data-theme="winter"] .gs-grid.list-view .gs-evergreen::before {
+  background:var(--pine) center top / 218px 10px round no-repeat,
+    var(--spray) left top / 9px min(100%,var(--return)) no-repeat;
 }
 :root[data-theme="winter"] .gs-grid .gs-gingerbread::before {
-  background:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 48 15'%3E%3Cpath fill='%23b75a27' d='M0 0H48V5Q36 22 24 5Q12 22 0 5'/%3E%3Cpath d='M0 4Q12 20 24 4Q36 20 48 4' fill='none' stroke='%23fff9e9' stroke-width='3'/%3E%3Ccircle cx='12' cy='5' r='3' fill='%23ff5058'/%3E%3Ccircle cx='36' cy='5' r='3' fill='%2359e6a6'/%3E%3Ccircle cx='24' cy='2' r='2' fill='%23ffe783'/%3E%3C/svg%3E") left top / 48px 15px repeat-x,
-    radial-gradient(circle,#fff8e6 1.6px,transparent 2px) right / 6px 12px repeat-y,
-    radial-gradient(circle,#fff8e6 1.6px,transparent 2px) left / 6px 12px repeat-y;
-  box-shadow:inset 0 0 0 2px #ac5026,inset 0 0 0 5px #e185433d;
-}
-:root[data-theme="winter"] .gs-grid .gs-present::before {
-  --satin:#9e1838,#f24a53 24%,#ffdc86 30%,#d41f42 40% 70%,#8e1234;
-  --bow:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 56 42'%3E%3Cg fill='%23cf163c' stroke='%23ffd284' stroke-width='1.6'%3E%3Cpath d='M28 16L7 36 15 35 19 41 28 19 40 40 42 33 51 34Z'/%3E%3Cpath d='M28 16C-5 -22 -9 38 28 16C62 38 61 -22 28 16Z'/%3E%3Crect x='23' y='10' width='10' height='12' rx='4'/%3E%3C/g%3E%3C/svg%3E");
-  background:var(--bow) right 12px top 3px / 56px 42px no-repeat,
-    linear-gradient(90deg,var(--satin)) right 34px top / 12px 100% no-repeat,
-    linear-gradient(var(--satin)) left top 13px / 100% 12px no-repeat;
-}
-/* Compact rows and visible titles keep the decoration in the padding. */
-:root[data-theme="winter"] .gs-grid.list-view .gs-evergreen::before {
-  background:var(--pine) left top / 48px 9px repeat-x,var(--pine) right bottom / 54px 8px repeat-x,
-    var(--pine-turn) right / 9px 48px repeat-y,var(--pine-turn) left / 9px 52px repeat-y;
-  mask-image:none;
+  --icing:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 84 22' preserveAspectRatio='none'%3E%3Cpath fill='%23984722' d='M0 0H84V8Q63 30 42 8Q21 30 0 8Z'/%3E%3Cpath fill='%23ce7639' d='M0 1H84V6Q63 28 42 6Q21 28 0 6Z'/%3E%3Cpath d='M0 6Q21 28 42 6Q63 28 84 6M0 1H84' fill='none' stroke='%23fff6dc' stroke-width='3'/%3E%3Cg transform='translate(42 8)'%3E%3Ccircle r='7' fill='white'/%3E%3Cpath fill='%23df203a' d='M0 0Q-1 -4 -5 -4L-2 -6ZM0 0Q4 -1 4 -5L6 -2ZM0 0Q1 4 5 4L2 6ZM0 0Q-4 1 -4 5L-6 2Z'/%3E%3C/g%3E%3Cpath fill='%233fc477' d='M16 12Q17 -3 26 8L27 12Z'/%3E%3Cpath fill='%23ffb42e' d='M58 12Q59 -3 68 8L69 12Z'/%3E%3Cpath stroke='white' stroke-width='2' d='M19 8l2 -1M61 8l2 -1'/%3E%3C/svg%3E");
+  --sugar:radial-gradient(circle,#fff5d9 1.6px,transparent 2px);
+  --cookie:linear-gradient(90deg,#934521 2px,#c87940 2px 5px,#ffeacd 5px 6px,transparent 6px calc(100% - 6px),
+    #ffeacd calc(100% - 6px) calc(100% - 5px),#c87940 calc(100% - 5px) calc(100% - 2px),#934521 calc(100% - 2px));
+  background:var(--icing) center top / 80px 21px round no-repeat,
+    var(--sugar) right / 6px 10px repeat-y,var(--sugar) left / 6px 10px repeat-y,
+    var(--cookie),linear-gradient(0deg,#934521 2px,#c87940 2px 5px,#ffeacd 5px 6px,transparent 6px);
 }
 :root[data-theme="winter"] .gs-grid.list-view .gs-gingerbread::before {
-  background-size:34px 9px,6px 12px,6px 12px;
+  background-size:48px 11px,6px 10px,6px 10px,auto,auto;
+}
+:root[data-theme="winter"] .gs-grid .gs-present::before {
+  --satin:#ffdf95,var(--silk) 14%,color-mix(in srgb,var(--silk),white 45%) 30%,var(--silk) 48% 74%,color-mix(in srgb,var(--silk),black 38%) 90%,#ffdf95;
+  background:var(--bow) right calc(var(--knot) - 30px) top calc(var(--band) - 12px) / 60px 46px no-repeat,
+    linear-gradient(90deg,var(--satin)) right calc(var(--knot) - 6px) top / 12px 100% no-repeat,
+    linear-gradient(var(--satin)) left top var(--band) / 100% 12px no-repeat;
 }
 :root[data-theme="winter"] :is(.gs-show-game-titles .gs-grid,.gs-grid.list-view) .gs-present::before,
 :root[data-theme="winter"] .gs-grid .gs-present:is(:hover,:focus-within,.gs-random-selected)::before {
-  background-position:right 0 top 0,right 3px top,left top 2px;
-  background-size:22px 16px,6px 100%,100% 6px;
+  background-position:right 0 top 0,right 2px top,left top 4px;
+  background-size:22px 17px,6px 100%,100% 6px;
 }
 /* The existing clipped ambience sits below the title and action trays. Keep its center clear. */
 :root:is([data-theme="winter"],[data-theme="spring"],[data-theme="summer"]) .gs-card-ambience {
@@ -180,8 +171,6 @@ body.gs-no-animations::before,body.gs-no-animations::after { animation:none !imp
 }
 :root[data-theme="winter"] .gs-card-ambience::before {
   box-shadow:inset 0 0 2px 1px #edffffe6,inset 0 0 12px 3px #a4efff88,inset 0 0 30px #79caff36;
-  background:linear-gradient(125deg,transparent 37%,#d8faff26 45%,#efffff44 46%,transparent 48%,
-    #c0f6ff1c 53%,transparent 59%) center / 250% 100%;
 }
 /* Two scales of branching ice and translucent facets fade inward from each edge.
    The corner washes extend further, leaving the artwork free of a central pattern. */
@@ -225,13 +214,9 @@ body.gs-no-animations::before,body.gs-no-animations::after { animation:none !imp
   :root:is([data-theme="winter"],[data-theme="spring"],[data-theme="summer"]) .gs-card-ambience { transition:none; }
 }
 @media (prefers-reduced-motion:no-preference) {
-  :root:is([data-theme="winter"],[data-theme="spring"],[data-theme="summer"]) body:not(.gs-no-animations)
+  :root:is([data-theme="spring"],[data-theme="summer"]) body:not(.gs-no-animations)
     .gs-grid:not(.list-view) .gs-card:not(.gs-hover-suppressed):hover .gs-card-ambience {
     background:radial-gradient(circle 105px at var(--pointer-x,50%) var(--pointer-y,28%),var(--accent-soft),transparent);
-  }
-  :root[data-theme="winter"] body:not(.gs-no-animations) .gs-grid:not(.list-view)
-    .gs-card:not(.gs-hover-suppressed):is(:hover,:focus-within) .gs-card-ambience::before {
-    animation:gs-frost-sheen 6s ease-in-out infinite alternate;
   }
   :root[data-theme="winter"] { --season-motion:gs-rime-grow .75s ease-out both; }
   :root[data-theme="spring"] { --season-motion:gs-petal-fall 6s ease-in-out infinite; }
@@ -241,7 +226,6 @@ body.gs-no-animations::before,body.gs-no-animations::after { animation:none !imp
     animation:var(--season-motion);
   }
 }
-@keyframes gs-frost-sheen { from { background-position:18% center; } to { background-position:82% center; } }
 @keyframes gs-rime-grow { from { transform:scale(1.13);opacity:.3; } to { transform:scale(1);opacity:1; } }
 @keyframes gs-petal-fall {
   0% { background-position:5% 19%,92% 40%;opacity:0; }

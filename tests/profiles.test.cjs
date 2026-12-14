@@ -54,3 +54,197 @@ test('a fresh restore with locked menus offers PIN creation without opening thos
  const r=fullUI(`$('build-info').click();await pause(100);result.settings=$('settings-dialog').open;result.family=$('family-controls-dialog').open;result.create=$('family-pin-dialog').open;`,{configured:false,rules:{settings:{mode:'pin'}}});
  assert.equal(r.settings,false);assert.equal(r.family,true);assert.equal(r.create,true);
 });
+
+test('#profile-guardian handles repeated clicks, closing animations, and PIN cancel/approve across motion speeds',()=>{
+ for(const motion of [0,1.1,0.5]){
+  const r=fullUI(`
+   result.bootVersionRequests=requests.filter(item=>item.url==='/api/version').length;
+   const errors=[];
+   addEventListener('error',e=>errors.push(e.message||'error'));
+   addEventListener('unhandledrejection',e=>errors.push(String(e.reason)));
+   const originalRaw=GameShelfHTTP.raw.bind(GameShelfHTTP);
+   GameShelfHTTP.raw=async(input,init)=>{
+    const url=typeof input==='string'?input:input?.url||'';
+    if(url.includes('/api/access/leave'))await pause(35);
+    return originalRaw(input,init);
+   };
+   // Enforce server-like admin gating on GET /api/access?manage=1 and network delay on enter.
+   GameShelfHTTP.use({
+    name:'test-manage-delay',
+    async prepare(ctx){
+     if(ctx.pathname==='/api/access/enter'&&ctx.attempt===0)await pause(20);
+    },
+    async after(ctx,res){
+     if(ctx.rawUrl==='/api/access?manage=1'&&res.ok){
+      const leaseHeader=ctx.getHeader('X-GameShelf-Menu');
+      const hasLease=leaseHeader&&mockLease&&leaseHeader===mockLease.lease&&mockLease.gates?.admin;
+      const hasGrant=Date.parse(accessState.grants.admin||'')>Date.now();
+      if(!hasLease&&!hasGrant)return new Response(JSON.stringify({code:'pin_required',actions:['admin'],message:'Enter PIN to continue.'}),{status:423,headers:{'Content-Type':'application/json'}});
+     }
+    }
+   });
+   await waitForUI(()=>$('profile-picker').open,'required picker open');
+   result.pickerOpen=$('profile-picker').open;
+   // 1. Rapid double-click on #profile-guardian deduplicates cleanly into one PIN prompt.
+   const entersBefore=requests.filter(item=>item.url==='/api/access/enter').length;
+   $('profile-guardian').click();
+   $('profile-guardian').click();
+   await waitForUI(()=>$('pin-dialog').open&&!$('pin-dialog').dataset.closing,'PIN prompt after double click');
+   await pause(50);
+   result.doubleClickEnters=requests.filter(item=>item.url==='/api/access/enter').length-entersBefore;
+   // 2. Cancel PIN prompt and immediately click #profile-guardian during closing animation.
+   $('pin-cancel').click();
+   if(${motion}>0){await pause(20);}
+   $('profile-guardian').click();
+   await waitForUI(()=>$('pin-dialog').open&&!$('pin-dialog').dataset.closing,'reopened PIN prompt');
+   result.reopenedPin=$('pin-dialog').open&&!$('pin-dialog').dataset.closing;
+   // 3. Approve PIN and verify Family Controls opens cleanly.
+   $('pin-entry').value='7392';
+   $('pin-form').requestSubmit();
+   await waitForUI(()=>$('family-controls-dialog').open&&!$('family-controls-dialog').dataset.closing,'Family Controls opened');
+   result.familyOpened=$('family-controls-dialog').open;
+   // 4. Immediately trigger a fresh PIN prompt while #pin-dialog may still be closing beneath #family-controls-dialog.
+   const freshPromise=GameShelfAccess.ask(['admin'],true);
+   await waitForUI(()=>$('pin-dialog').open&&!$('pin-dialog').dataset.closing,'nested PIN prompt promoted above Family Controls');
+   const topMost=[...document.querySelectorAll('dialog[open]')].filter(d=>!d.dataset.closing);
+   result.nestedPinTop=$('pin-dialog').open&&$('pin-dialog').matches(':modal')&&topMost.includes($('pin-dialog'));
+   $('pin-cancel').click();
+   result.nestedCancelled=(await freshPromise)===false;
+   await waitForUI(()=>!$('pin-dialog').open,'nested PIN closed');
+   // 5. Close Family Controls and immediately click #profile-guardian mid-close (tests leave/enter serialization).
+   $('family-controls-close').click();
+   if(${motion}>0){await pause(25);}
+   $('profile-guardian').click();
+   await waitForUI(()=>$('pin-dialog').open&&!$('pin-dialog').dataset.closing,'PIN prompt after mid-close reclick');
+   $('pin-entry').value='7392';
+   $('pin-form').requestSubmit();
+   await waitForUI(()=>$('family-controls-dialog').open&&!$('family-controls-dialog').dataset.closing,'Family Controls reopened cleanly');
+   result.reopenedFamily=$('family-controls-dialog').open&&!$('family-controls-dialog').dataset.closing;
+   // 6. Close Family Controls and ensure picker remains open and interactive.
+   await waitForClose($('family-controls-dialog'),()=>$('family-controls-close').click(),'Family Controls closed');
+   result.pickerStillOpen=$('profile-picker').open&&!$('profile-picker').dataset.closing;
+   result.errors=errors;
+   result.errorToast=$('notification-banner').classList.contains('gs-notification-error')&&!$('notification-banner').hidden?$('notification-text').textContent:'';
+  `,{withProfiles:true,profileNeeded:true,configured:true,motion,live:true});
+  assert.equal(r.bootVersionRequests,0,`motion=${motion}: signed-out boot should not fetch /api/version`);
+  assert.equal(r.pickerOpen,true,`motion=${motion}`);
+  assert.equal(r.doubleClickEnters,1,`motion=${motion}: double-click should deduplicate enter requests`);
+  assert.equal(r.reopenedPin,true,`motion=${motion}: cancel+reclick should reopen PIN cleanly`);
+  assert.equal(r.familyOpened,true,`motion=${motion}: approving PIN should open Family Controls`);
+  assert.equal(r.nestedPinTop,true,`motion=${motion}: nested PIN prompt should open above Family Controls`);
+  assert.equal(r.nestedCancelled,true,`motion=${motion}`);
+  assert.equal(r.reopenedFamily,true,`motion=${motion}: mid-close reclick should reopen Family Controls without 423 or InvalidStateError`);
+  assert.equal(r.pickerStillOpen,true,`motion=${motion}: picker should stay usable after closing Family Controls`);
+  assert.deepEqual(r.errors,[],`motion=${motion}: unexpected runtime errors`);
+  assert.equal(r.errorToast,'',`motion=${motion}: unexpected error notification`);
+ }
+});
+
+test('window focus and visibilitychange never reload or flash the signed-out picker, PIN prompt, or Family Controls, while still reloading on genuine signed-in session loss',()=>{
+ const r=fullUI(`
+  const loads=Number(sessionStorage.getItem('gs-test-focus-loads')||'0')+1;
+  sessionStorage.setItem('gs-test-focus-loads',String(loads));
+  if(sessionStorage.getItem('gs-test-expect-reload')==='1'){
+   Object.assign(result,JSON.parse(sessionStorage.getItem('gs-test-phase1')||'{}'),{reloadedOnInvalidation:true,finalLoads:loads});
+  }else{
+   let unloaded=false;
+   addEventListener('beforeunload',()=>{unloaded=true;if(sessionStorage.getItem('gs-test-expect-reload')!=='1')sessionStorage.setItem('gs-test-focus-unloaded','1');});
+   await waitForUI(()=>$('profile-picker').open,'picker open');
+   // 1. Focus/blur/visibilitychange while signed out on "Whose shelf?" must not reload.
+   window.dispatchEvent(new Event('blur'));
+   document.dispatchEvent(new Event('visibilitychange'));
+   window.dispatchEvent(new Event('focus'));
+   await pause(120);
+   window.dispatchEvent(new Event('focus'));
+   await pause(120);
+   const pickerAfterFocus=$('profile-picker').open&&!$('profile-picker').dataset.closing;
+   // 2. Simultaneous window focus + clicking #profile-guardian (clicking back into an unfocused window on the shield).
+   window.dispatchEvent(new Event('focus'));
+   $('profile-guardian').click();
+   await waitForUI(()=>$('pin-dialog').open&&!$('pin-dialog').dataset.closing,'PIN prompt with simultaneous focus');
+   // 3. Focus/blur while PIN prompt is open must keep PIN prompt open and intact.
+   window.dispatchEvent(new Event('blur'));
+   window.dispatchEvent(new Event('focus'));
+   await pause(120);
+   const pinAfterFocus=$('pin-dialog').open&&!$('pin-dialog').dataset.closing;
+   // 4. Approve PIN, then focus/blur/visibilitychange while Family Controls is open.
+   $('pin-entry').value='7392';
+   $('pin-form').requestSubmit();
+   await waitForUI(()=>$('family-controls-dialog').open&&!$('family-controls-dialog').dataset.closing,'Family Controls open');
+   window.dispatchEvent(new Event('blur'));
+   document.dispatchEvent(new Event('visibilitychange'));
+   window.dispatchEvent(new Event('focus'));
+   await pause(120);
+   const familyAfterFocus=$('family-controls-dialog').open&&!$('family-controls-dialog').dataset.closing;
+   await waitForClose($('family-controls-dialog'),()=>$('family-controls-close').click(),'Family Controls closed');
+   const phase1={loads,unloaded:unloaded||sessionStorage.getItem('gs-test-focus-unloaded')==='1',pickerAfterFocus,pinAfterFocus,familyAfterFocus,pickerFinal:$('profile-picker').open&&!$('profile-picker').dataset.closing};
+   // 5. Genuine signed-in -> signed-out transition on window focus must still reload.
+   profileState.profiles=[{id:'p-adult',nickname:'Alex',roles:['adult'],pinRequired:true,hasSavedPIN:true,allLibraries:true,allGames:true,preferences:{}}];
+   profileState.active=profileState.profiles[0];
+   window.forceProfileNeeded=false;
+   sessionStorage.setItem('gameshelf:profile-context','p-adult');
+   await GameShelfProfiles.initialize(true);
+   $('profile-picker').close();
+   await waitForUI(()=>!$('profile-picker').open,'picker closed while signed in');
+   sessionStorage.setItem('gs-test-phase1',JSON.stringify(phase1));
+   sessionStorage.setItem('gs-test-expect-reload','1');
+   profileState.active=null;
+   window.forceProfileNeeded=true;
+   window.dispatchEvent(new Event('focus'));
+   await pause(500);
+   Object.assign(result,phase1,{reloadedOnInvalidation:false,finalLoads:loads});
+  }
+ `,{withProfiles:true,profileNeeded:true,configured:true,motion:1.1,live:true});
+ assert.equal(r.loads,1);
+ assert.equal(r.unloaded,false);
+ assert.equal(r.pickerAfterFocus,true);
+ assert.equal(r.pinAfterFocus,true);
+ assert.equal(r.familyAfterFocus,true);
+ assert.equal(r.pickerFinal,true);
+ assert.equal(r.reloadedOnInvalidation,true);
+ assert.equal(r.finalLoads,2);
+});
+
+test('#profile-guardian works from signed-in Switch Profile picker and recovers a closing required picker without getting stuck',()=>{
+ const r=fullUI(`
+  profileState.profiles=[{id:'p-adult',nickname:'Alex',roles:['adult'],pinRequired:true,hasSavedPIN:true,allLibraries:true,allGames:true,preferences:{}}];
+  profileState.active=profileState.profiles[0];
+  window.forceProfileNeeded=false;
+  sessionStorage.setItem('gameshelf:profile-context','p-adult');
+  await GameShelfProfiles.initialize(true);
+  await waitForUI(()=>!$('profile-switcher').hidden,'profile switcher visible');
+  // Open "Whose shelf?" via profile menu -> Switch Profile while signed in.
+  $('profile-switcher').click();
+  await waitForUI(()=>!$('profile-menu').classList.contains('hidden'),'profile menu open');
+  $('profile-menu-switch').click();
+  await waitForUI(()=>$('profile-picker').open&&!$('profile-picker-close').hidden,'signed-in picker open');
+  // Click #profile-guardian, cancel PIN, re-click immediately, then approve.
+  $('profile-guardian').click();
+  await waitForUI(()=>$('pin-dialog').open&&!$('pin-dialog').dataset.closing,'signed-in PIN prompt');
+  $('pin-cancel').click();
+  await pause(25);
+  $('profile-guardian').click();
+  await waitForUI(()=>$('pin-dialog').open&&!$('pin-dialog').dataset.closing,'signed-in PIN reopened');
+  $('pin-entry').value='7392';
+  $('pin-form').requestSubmit();
+  await waitForUI(()=>$('family-controls-dialog').open&&!$('family-controls-dialog').dataset.closing,'signed-in Family Controls open');
+  result.signedInFamilyOpen=$('family-controls-dialog').open;
+  await waitForClose($('family-controls-dialog'),()=>$('family-controls-close').click(),'signed-in Family Controls closed');
+  result.signedInPickerRemains=$('profile-picker').open&&!$('profile-picker-close').hidden;
+  // Start closing #profile-picker, then require profile immediately mid-close: picker must recover instead of leaving a blank stuck screen.
+  $('profile-picker-close').click();
+  await pause(25);
+  result.wasClosing=Boolean($('profile-picker').dataset.closing);
+  profileState.active=null;
+  window.forceProfileNeeded=true;
+  await GameShelfProfiles.initialize(true);
+  await pause(350);
+  result.recoveredPickerOpen=$('profile-picker').open&&!$('profile-picker').dataset.closing;
+  result.closeHiddenNow=$('profile-picker-close').hidden;
+ `,{withProfiles:true,profileNeeded:false,configured:true,motion:0.5,live:true});
+ assert.equal(r.signedInFamilyOpen,true);
+ assert.equal(r.signedInPickerRemains,true);
+ assert.equal(r.wasClosing,true);
+ assert.equal(r.recoveredPickerOpen,true);
+ assert.equal(r.closeHiddenNow,true);
+});

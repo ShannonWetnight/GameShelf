@@ -69,7 +69,7 @@
  function choice(text,value,checked){const label=document.createElement('label'),input=document.createElement('input');label.className='gs-profile-choice';input.type='checkbox';input.value=value;input.checked=checked;label.append(input,document.createTextNode(text));return label;}
  function clearIdentityState(){window.GameShelfLibraryView?.clear();if(document.body.classList.contains('gs-needs-setup'))return;if(typeof gamesCache!=='undefined')gamesCache=[];document.querySelectorAll('.gs-card').forEach(card=>card.remove());document.body.classList.add('gs-profile-required');}
  function persistIdentity(profile){const previous=localStorage.getItem('gameshelf:active-profile')||'',next=profile?.id||'';if(previous!==next){localStorage.setItem('gameshelf:playlist-profile:'+previous,localStorage.getItem('gameshelf:cart')||'[]');localStorage.setItem('gameshelf:cart',localStorage.getItem('gameshelf:playlist-profile:'+next)||'[]');for(const key of preferenceKeys)localStorage.removeItem('gameshelf:'+key);}if(profile)importPreferences(profile.preferences||{});localStorage.setItem('gameshelf:active-profile',next);sessionStorage.setItem('gameshelf:profile-context',next);}
- const genericUser=$('profile-switcher').querySelector('svg').outerHTML;
+ const genericUser='<svg viewBox="2 1 20 20" aria-hidden="true">'+$('profile-switcher').querySelector('svg').innerHTML+'</svg>';
  function avatarImage(value){if(!value){const placeholder=document.createElement('span');placeholder.className='gs-profile-placeholder';placeholder.innerHTML=genericUser;return placeholder;}const img=document.createElement('img');img.alt='';img.loading='lazy';img.addEventListener('error',()=>{if(img.isConnected)img.replaceWith(avatarImage(''));},{once:true});img.src=GameShelfAvatars.url(value);return img;}
  function editorPhoto(value){const button=$('profile-photo'),img=$('profile-photo-image'),hasPhoto=!!value;button.classList.toggle('has-photo',hasPhoto);img.hidden=!hasPhoto;if(hasPhoto)img.src=GameShelfAvatars.url(value);else img.removeAttribute('src');}
  function selfPhoto(value){const button=$('profile-self-photo'),img=$('profile-self-image'),hasPhoto=!!value;button.classList.toggle('has-photo',hasPhoto);img.hidden=!hasPhoto;button.querySelector('.gs-profile-placeholder')?.remove();if(hasPhoto)img.src=GameShelfAvatars.url(value);else {img.removeAttribute('src');button.prepend(avatarImage(''));}}
@@ -87,9 +87,24 @@
   list.classList.toggle('has-more-below',moreBelow);
   list.classList.toggle('has-more-above',moreAbove);
  }
+ function pickerColumns(count,maxFittingCols){
+  if(count<=6||count<=maxFittingCols||maxFittingCols<=2||count%2!==0)return maxFittingCols;
+  const minBalanced=Math.min(4,maxFittingCols);
+  for(let c=maxFittingCols;c>=minBalanced;c--){
+   if(count%c===0)return c;
+  }
+  const minRows=Math.ceil(count/maxFittingCols);
+  for(let c=maxFittingCols-1;c>=minBalanced;c--){
+   if(Math.ceil(count/c)===minRows)return c;
+  }
+  return maxFittingCols;
+ }
  function layoutPicker(){
   const dialog=$('profile-picker'),list=$('profile-picker-list');
   if(!state.profiles.length){
+   dialog.style.removeProperty('max-height');
+   dialog.style.removeProperty('margin-top');
+   dialog.style.removeProperty('margin-bottom');
    list.style.gridTemplateColumns='';
    list.style.gridAutoRows='';
    list.style.removeProperty('--picker-tile-size');
@@ -103,40 +118,65 @@
   const padding=parseFloat(style.paddingLeft)+parseFloat(style.paddingRight)+borderH;
   const padV=parseFloat(style.paddingTop)+parseFloat(style.paddingBottom)+borderV;
   const headerEl=dialog.querySelector('.gs-settings-header');
-  const headerH=dialog.open?(headerEl?.getBoundingClientRect().height/scale||36):36;
   const headerMB=headerEl?(parseFloat(getComputedStyle(headerEl).marginBottom)||0):16;
-  const chrome=Math.ceil(padV+headerH+headerMB);
-  const maxDialogH=(innerHeight-24)/scale;
-  const width=Math.max(130,innerWidth/scale-32-padding),availHeight=Math.max(72,Math.floor(maxDialogH-chrome)),gap=12,count=Math.max(1,state.profiles.length);
-  const minTile=Math.min(130,availHeight);
-  const minColTile=width<420?Math.min(126,availHeight):Math.min(156,availHeight);
-  const maxCols=Math.min(6,count);
-  let columns=1;
-  for(let c=maxCols;c>=1;c--){
-   if(c*minColTile+(c-1)*gap<=width){columns=c;break;}
-  }
-  const totalRows=Math.ceil(count/columns);
+  const viewportW=innerWidth/scale,viewportH=innerHeight/scale;
+  const brandRect=document.querySelector('.gs-brand')?.getBoundingClientRect();
+  const brandGap=viewportH<460?6:12;
+  const bottomGap=viewportH<460?8:12;
+  const rawBrandClear=brandRect&&brandRect.height>0?Math.ceil(brandRect.bottom/scale+brandGap):bottomGap;
+  const minDialogH=140;
+  const brandClear=viewportH-rawBrandClear-bottomGap>=minDialogH?rawBrandClear:Math.max(bottomGap,Math.floor(viewportH-minDialogH-bottomGap));
+  const maxDialogH=Math.max(minDialogH,Math.floor(viewportH-brandClear-bottomGap));
+  const width=Math.max(130,viewportW-24-padding),gap=12,count=Math.max(1,state.profiles.length);
   const hasDesktopScrollbar=!matchMedia('(max-width: 680px), (pointer: coarse)').matches;
-  const calcTile=availW=>{
-   const maxByW=(availW-(columns-1)*gap)/columns;
-   const fitAllH=(availHeight-(totalRows-1)*gap)/totalRows;
-   const desired=totalRows*minTile+(totalRows-1)*gap<=availHeight?Math.min(220,maxByW,fitAllH):Math.min(220,maxByW,availHeight);
-   return Math.max(72,Math.floor(Math.min(220,maxByW,availHeight,Math.max(minTile,desired))));
+  const applySizing=measuredHeaderH=>{
+   const chrome=Math.ceil(padV+measuredHeaderH+headerMB);
+   const availHeight=Math.max(72,Math.floor(maxDialogH-chrome));
+   const minTile=Math.min(width<420?118:130,availHeight);
+   const minColTile=width<420?Math.min(126,availHeight):Math.min(156,availHeight);
+   const maxCols=Math.min(6,count);
+   let maxFittingCols=1;
+   for(let c=maxCols;c>=1;c--){
+    if(c*minColTile+(c-1)*gap<=width){maxFittingCols=c;break;}
+   }
+   const columns=pickerColumns(count,maxFittingCols);
+   const totalRows=Math.ceil(count/columns);
+   const calcTile=availW=>{
+    const maxByW=(availW-(columns-1)*gap)/columns;
+    const fitAllH=(availHeight-(totalRows-1)*gap)/totalRows;
+    const desired=totalRows*minTile+(totalRows-1)*gap<=availHeight?Math.min(220,maxByW,fitAllH):Math.min(220,maxByW,availHeight);
+    return Math.max(72,Math.floor(Math.min(220,maxByW,availHeight,Math.max(minTile,desired))));
+   };
+   let size=calcTile(width);
+   let needsScroll=totalRows*size+(totalRows-1)*gap>availHeight;
+   const scrollGutter=needsScroll&&hasDesktopScrollbar?18:0;
+   if(scrollGutter){
+    size=calcTile(Math.max(130,width-scrollGutter));
+    needsScroll=totalRows*size+(totalRows-1)*gap>availHeight;
+   }
+   const gridWidth=columns*size+(columns-1)*gap;
+   const dialogInner=Math.max(Math.min(width,220),Math.min(width,gridWidth+(needsScroll?scrollGutter:0)));
+   dialog.style.width=Math.ceil(dialogInner+padding)+'px';
+   dialog.style.maxHeight=maxDialogH+'px';
+   list.style.setProperty('--picker-tile-size',size+'px');
+   list.style.gridTemplateColumns='repeat('+columns+','+size+'px)';
+   list.style.gridAutoRows=size+'px';
+   list.style.maxHeight=availHeight+'px';
+   const estHeight=Math.min(maxDialogH,chrome+totalRows*size+(totalRows-1)*gap);
+   if(brandClear>bottomGap&&(viewportH-estHeight)/2<brandClear){
+    dialog.style.marginTop=brandClear+'px';
+    dialog.style.marginBottom='auto';
+   }else{
+    dialog.style.removeProperty('margin-top');
+    dialog.style.removeProperty('margin-bottom');
+   }
   };
-  let size=calcTile(width);
-  let needsScroll=totalRows*size+(totalRows-1)*gap>availHeight;
-  const scrollGutter=needsScroll&&hasDesktopScrollbar?18:0;
-  if(scrollGutter){
-   size=calcTile(Math.max(130,width-scrollGutter));
-   needsScroll=totalRows*size+(totalRows-1)*gap>availHeight;
+  let headerH=dialog.open?(headerEl?.getBoundingClientRect().height/scale||36):36;
+  applySizing(headerH);
+  if(dialog.open&&headerEl){
+   const wrappedHeaderH=headerEl.getBoundingClientRect().height/scale||headerH;
+   if(Math.abs(wrappedHeaderH-headerH)>1)applySizing(wrappedHeaderH);
   }
-  const gridWidth=columns*size+(columns-1)*gap;
-  const dialogInner=Math.max(Math.min(width,220),Math.min(width,gridWidth+(needsScroll?scrollGutter:0)));
-  dialog.style.width=Math.ceil(dialogInner+padding)+'px';
-  list.style.setProperty('--picker-tile-size',size+'px');
-  list.style.gridTemplateColumns='repeat('+columns+','+size+'px)';
-  list.style.gridAutoRows=size+'px';
-  list.style.maxHeight=availHeight+'px';
   syncPickerScrollCue();
  }
  $('profile-picker-list').addEventListener('scroll',syncPickerScrollCue,{passive:true});
@@ -145,7 +185,7 @@
   window.GameShelfTheme?.setSignedOut?.(state.enabled&&!state.active);
   $('profile-picker-list').replaceChildren();$('profile-picker-close').hidden=!canClose;$('profile-sign-out').hidden=!state.active;
   for(const profile of state.profiles){const item=button('',async()=>{if(profile.pinRequired===false)await loginProfile(profile,'');else await GameShelfAccess.promptPIN(profile.nickname,pin=>loginProfile(profile,pin));});item.className='gs-profile-tile';item.autofocus=!$('profile-picker-list').children.length;item.setAttribute('aria-label',profile.nickname);const caption=document.createElement('div'),name=document.createElement('span'),badges=roleBadges(profile.roles,profile),badge=badges.querySelector('.gs-role-badge');if(badge){badge.id='profile-tile-role-'+$('profile-picker-list').children.length;item.setAttribute('aria-describedby',badge.id);}caption.className='gs-profile-caption';name.className='gs-profile-name';name.textContent=profile.nickname;caption.append(name,badges);item.append(avatarImage(profile.avatar),caption);$('profile-picker-list').append(item);}
-  if(!state.profiles.length){const p=document.createElement('p');p.textContent='Ask a Guardian to add a profile.';$('profile-picker-list').append(p);}layoutPicker();if(!$('profile-picker').open)openModal($('profile-picker'));requestAnimationFrame(layoutPicker);
+  if(!state.profiles.length){const p=document.createElement('p');p.textContent='Ask a Guardian to add a profile.';$('profile-picker-list').append(p);}layoutPicker();const picker=$('profile-picker');if(!picker.open||picker.dataset.closing){openModal(picker);layoutPicker();}requestAnimationFrame(layoutPicker);
  }
 
  let switcherTooltip='Family profile',profileMenuFrame=0,profileMenuPressOutside=true;
@@ -228,9 +268,13 @@
  }
  // Re-enabling profiles revokes the shared shelf immediately. Finish the
  // current settings visit before asking for a new identity.
- let pickerPending=false;
- function inProfileSettings(){return $('settings-dialog').open||$('family-controls-dialog').open||$('profiles-dialog').open;}
+ let pickerPending=false,focusChecking=false;
+ const profileSettingsDialogs=['settings-dialog','family-controls-dialog','family-dialog','family-pin-dialog','profiles-dialog','profile-wizard-dialog','profile-editor-dialog','roles-manager-dialog','role-editor-dialog','role-template-confirm-dialog','profile-remove-dialog','profile-no-library-dialog','profile-admin-warning','guardian-link-dialog','guardian-last-dialog','guardian-unlink-dialog','guardian-promote-dialog','guardian-second-dialog','setup-profile-dialog','profiles-disable-dialog','avatar-dialog'];
+ function isDialogActive(id){const dialog=$(id);return !!(dialog&&dialog.open&&!dialog.dataset.closing);}
+ function inProfileSettings(){return profileSettingsDialogs.some(isDialogActive);}
+ function inAuthOrProfileFlow(){return inProfileSettings()||isDialogActive('pin-dialog')||isDialogActive('profile-self-dialog')||!!window.GameShelfAccess?.isBusy?.();}
  $('settings-dialog').addEventListener('close',()=>{
+  if($('settings-dialog').open)return;
   if(pickerPending&&!inProfileSettings())initialize().catch(notifyError);
  });
  async function initialize(refresh=false){if(initializing){const ready=await initializing;if(!refresh)return ready;}initializing=(async()=>{state=await request('/api/profiles');if(typeof state.enabled!=='boolean')return true;$('profile-switcher').hidden=!state.enabled;
@@ -241,7 +285,7 @@
   else {closeProfileMenu(false);syncSwitcherLabel(null);if(!state.enabled&&localStorage.getItem('gameshelf:active-profile'))persistIdentity(null);}
   if(state.enabled&&state.needsProfile){
    closeProfileMenu(false);required=true;clearIdentityState();document.body.classList.remove('gs-booting');
-   if(pickerPending&&inProfileSettings())return false;
+   if(inProfileSettings()||isDialogActive('pin-dialog')){pickerPending=true;return false;}
    pickerPending=false;
    renderPicker();return false;
   }
@@ -314,9 +358,30 @@
  $('profile-menu-logout').addEventListener('click',signOutProfile);
  $('profile-picker-close').addEventListener('click',()=>{if(!required)$('profile-picker').close();});$('profile-picker').addEventListener('cancel',event=>{if(required)event.preventDefault();});
  $('profile-sign-out').addEventListener('click',signOutProfile);
- $('profile-guardian').addEventListener('click',()=>GameShelfAccess.openFamily().catch(notifyError));
+ $('profile-guardian').addEventListener('click',async()=>{
+  if($('profile-picker').dataset.closing)return;
+  const button=$('profile-guardian');
+  button.setAttribute('aria-busy','true');
+  try{await GameShelfAccess.openFamily();}
+  catch(error){notifyError(error);}
+  finally{button.removeAttribute('aria-busy');}
+ });
  addEventListener('storage',event=>{if(event.key==='gameshelf:profile-change'){clearIdentityState();location.reload();}});
- addEventListener('focus',async()=>{if(!state.enabled||management||(pickerPending&&inProfileSettings()))return;try{const next=await request('/api/profiles');if(next.needsProfile||next.active?.id!==state.active?.id){clearIdentityState();location.reload();}}catch{}});
+ addEventListener('focus',async()=>{
+  if(focusChecking||!state.enabled||management||initializing||inAuthOrProfileFlow())return;
+  const prevEnabled=Boolean(state.enabled),prevNeedsProfile=Boolean(state.needsProfile),prevActiveId=state.active?.id||'';
+  focusChecking=true;
+  try{
+   const next=await request('/api/profiles');
+   if(management||initializing||inAuthOrProfileFlow())return;
+   const nextEnabled=Boolean(next.enabled),nextNeedsProfile=Boolean(next.needsProfile),nextActiveId=next.active?.id||'';
+   if(nextEnabled!==prevEnabled||nextNeedsProfile!==prevNeedsProfile||nextActiveId!==prevActiveId){
+    if(nextNeedsProfile)clearIdentityState();
+    location.reload();
+   }
+  }catch{}
+  finally{focusChecking=false;}
+ });
  function setFamilyActions(enabled){
   for(const id of ['family-open-profiles','family-configure']){
    const button=$(id),row=button.closest('.gs-settings-backup');
@@ -478,7 +543,7 @@
    if(!await openProfileWizard({regularOnly:true}))break;
   }
  }
- $('family-controls-dialog').addEventListener('close',()=>{if($('family-controls-dialog').open)return;if(!$('profiles-dialog').open&&!$('profile-wizard-dialog').open){management=null;initialize().catch(notifyError);}});
+ $('family-controls-dialog').addEventListener('close',()=>{if($('family-controls-dialog').open)return;if(!$('profiles-dialog').open&&!$('profile-wizard-dialog').open){management=null;if(!window.GameShelfAccess?.isBusy?.())initialize().catch(notifyError);}});
  $('profiles-close').addEventListener('click',()=>$('profiles-dialog').close());$('profiles-dialog').addEventListener('close',()=>{if($('profiles-dialog').open)return;management=null;if(!$('family-dialog').open&&!$('family-controls-dialog').open&&!$('profile-wizard-dialog').open)GameShelfAccess.leave('admin').catch(()=>{});initialize().catch(notifyError);});
  async function refreshControls(){const current=await request('/api/profiles');state.enabled=current.enabled;if(management)management.enabled=current.enabled;$('profiles-enabled').checked=current.enabled;setFamilyActions(current.enabled);}
  function confirmDisableProfiles(){

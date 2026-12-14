@@ -209,7 +209,7 @@ body.gs-no-animations summary::before{transition:none;}
 #profile-random-name:hover{transform:translateY(-50%) scale(1.08);}
 #profile-random-name svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;}
 :root .gs-profile-placeholder{position:absolute;inset:0;overflow:hidden;display:block;pointer-events:none;color:var(--text-muted);border-radius:inherit;corner-shape:inherit;}
-:root .gs-profile-placeholder svg{position:absolute;inset:12%;width:76%;height:76%;fill:currentColor;stroke:none;}
+:root .gs-profile-placeholder svg{position:absolute;inset:0;width:100%;height:100%;display:block;fill:currentColor;stroke:none;}
 :root body .gs-profile-badges .gs-role-badge{display:inline-flex;align-items:center;justify-content:center;gap:6px;}
 :root body .gs-guardian-mark{display:inline-flex;align-items:center;justify-content:center;vertical-align:middle;line-height:0;}
 :root body .gs-guardian-mark svg{display:block;width:15px;height:15px;}
@@ -236,9 +236,9 @@ body.gs-no-animations summary::before{transition:none;}
 #avatar-options,#source-browser-folders{border-top:1px solid var(--border-subtle);padding-top:12px;}
 :root #profile-picker{box-sizing:border-box;width:450px;}
 :root #profile-picker[open]{display:flex;flex-direction:column;overflow:hidden;}
-#profile-picker>.gs-settings-header{flex:none;gap:6px;}
-#profile-picker>.gs-settings-header:has(#profile-picker-close[hidden]){padding-right:0;}
-#profile-picker .gs-settings-header-actions{gap:4px;}
+#profile-picker>.gs-settings-header{flex:none;flex-wrap:wrap;row-gap:6px;column-gap:6px;}
+#profile-picker>.gs-settings-header>h2{flex:1 1 auto;min-width:min(100%,8.5rem);margin:0;}
+#profile-picker .gs-settings-header-actions{flex:none;margin-left:auto;gap:4px;}
 :root #profile-picker-list{flex:1 1 auto;max-height:none;min-height:0;overflow-y:auto;overflow-x:hidden;justify-content:center;align-content:start;align-items:start;grid-auto-rows:var(--picker-tile-size,auto);}
 .gs-guardian-actions{display:flex;flex-wrap:wrap;gap:10px;margin-top:16px;}
 :root #guardians-dialog{width:min(560px,calc((100dvw - 24px)/var(--ui-scale)));}
@@ -335,7 +335,7 @@ body.gs-no-animations .gs-default-reset{transition:none;}
 .gs-wizard-photo:focus-visible{outline:2px solid var(--accent);outline-offset:2px;}
 .gs-wizard-photo>img{width:100%;height:100%;object-fit:cover;display:block;border-radius:inherit;corner-shape:inherit;}
 .gs-wizard-photo.has-photo>.gs-profile-photo-empty{display:none;}
-.gs-wizard-photo>.gs-profile-photo-empty{display:grid;place-items:center;width:100%;height:100%;}
+.gs-wizard-photo>.gs-profile-photo-empty{display:grid;place-items:center;width:100%;height:100%;overflow:hidden;border-radius:inherit;corner-shape:inherit;}
 .gs-wizard-identity-fields{display:flex;flex-direction:column;justify-content:space-between;gap:10px;min-width:0;width:100%;}
 .gs-wizard-identity-fields .gs-server-field{margin:0;gap:4px;width:100%;}
 .gs-wizard-identity-fields :is(input,select){width:100%;max-width:none;box-sizing:border-box;}
@@ -486,6 +486,12 @@ body.gs-no-animations .gs-default-reset{transition:none;}
 
 
 /* Profile picker scroll cues, accessible disabled explanations, and readable role/Guardian contrast across all themes. */
+:root body.gs-profile-required>.gs-header{background:transparent;background-image:none;box-shadow:none;border-bottom-color:transparent;}
+:root body.gs-profile-required .gs-header .gs-search-wrapper{display:none;}
+:root body.gs-profile-required .gs-brand button{pointer-events:none;cursor:default;}
+#profile-picker::backdrop{background:transparent;backdrop-filter:none;}
+body:has(#profile-picker[open]):not(.gs-profile-required) :is(.gs-main,#source-alert){filter:blur(4px);opacity:.22;}
+body:has(#profile-picker[open]):not(.gs-profile-required) .gs-header .gs-search-wrapper{opacity:.25;}
 #profile-picker-list.has-more-below{-webkit-mask-image:linear-gradient(to bottom,#000 calc(100% - 22px),transparent);mask-image:linear-gradient(to bottom,#000 calc(100% - 22px),transparent);}
 #profile-picker-list.has-more-above.has-more-below{-webkit-mask-image:linear-gradient(to bottom,transparent,#000 18px,#000 calc(100% - 22px),transparent);mask-image:linear-gradient(to bottom,transparent,#000 18px,#000 calc(100% - 22px),transparent);}
 .gs-disabled-note{margin:4px 0 0;font-size:var(--type-help);line-height:1.4;color:var(--text-muted);}

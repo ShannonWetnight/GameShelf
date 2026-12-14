@@ -41,15 +41,14 @@
     ctx.restore();
   }
 
-  // A pair at each trace, then Rudolph alone at the front. Face left so
-  // Santa can lose parcels over the tree shortly after entering the sky.
+  // A pair at each trace, then Rudolph alone at the front. Mirror the entire team at the sleigh origin.
   const deer = new Path2D('M-12 -4 L-17 -6 -20 -4 -15 0 -10 1 Q-9 10 4 7 L13 4 16 0 10 1 Q6 -2 -5 0 L-10 -9Z');
   const antlers = new Path2D('M-12 -6 Q-12 -15 -5 -17 M-10 -12 L-5 -12 -3 -15 M-9 -14 L-10 -18');
   const sled = new Path2D('M-5 -5 Q2 1 20 -3 L40 -12 37 4 Q25 12 3 7Z');
-  function sleigh(ctx, x, y, scale, time) {
+  function sleigh(ctx, x, y, scale, time, direction) {
     ctx.save();
     ctx.translate(x, y);
-    ctx.scale(scale, scale);
+    ctx.scale(-direction * scale, scale);
     ctx.lineCap = 'round';
     ctx.strokeStyle = '#ffcf79';
     ctx.lineWidth = 2;
@@ -114,20 +113,24 @@
       x: x + offset * size, y: base + (i % 3 - 1) * size * .018,
       size: size * (.074 + (i % 3) * .012)
     }));
-    const route = t => ({
-      x: width + 240 * scale - t * (width + 284 * scale) / 14,
-      y: height * .31 + Math.sin(t * 1.4) * height * .038
-    });
-    // Keep the clock and occupied slots across viewport changes. Recalculate
-    // positions in the new coordinate system, including mid-flight parcels.
-    function launch(time, count) {
+    const distance = width + 284 * scale;
+    function route(t) {
+      const direction = progress.flight.direction;
+      const travel = t * distance / 14 - 240 * scale;
+      return {direction, x: direction > 0 ? travel : width - travel,
+        y: height * .31 + Math.sin(t * 1.4) * height * .038};
+    }
+    function launch(count) {
       if (progress.flight) return false;
-      const overTree = (width + 240 * scale - x) * 14 / (width + 284 * scale);
-      progress.flight = {start: time, drops: Array.from({length: Math.min(count, 3 - progress.landed)}, (_, i) => {
-        const at = overTree + (i - 1) * .42;
+      const direction = progress.direction ? -progress.direction : Math.random() < .5 ? -1 : 1;
+      progress.direction = direction;
+      // Approaching from the left, release early enough to land before exiting.
+      const overTree = ((direction > 0 ? x : width - x) + 240 * scale) * 14 / distance;
+      progress.flight = {start: progress.time, direction, drops: Array.from({length: Math.min(count, 3 - progress.landed)}, (_, i) => {
+        const at = Math.min(11, overTree) + (i - 1) * .42;
         return {at, index: 5 + progress.landed + i};
       })};
-      progress.next = time + 35;
+      progress.next = progress.clock + 36 + Math.random() * 16;
       return true;
     }
     const tiers = Array.from({length: 7}, (_, i) => {
@@ -145,9 +148,8 @@
     });
     function draw(time, moving) {
       if (!moving) progress.flight = null;
-      if (moving && time >= progress.next) {
-        progress.next = time + 20;
-        if (Math.random() < .14) launch(time, Math.random() < .55 ? 2 + Math.round(Math.random()) : 0);
+      if (moving && progress.clock >= progress.next) {
+        launch(2 + Math.round(Math.random()));
       }
       ctx.save();
       ctx.translate(x, base - size);
@@ -189,23 +191,23 @@
         present(ctx, p.x, p.y, p.size, i);
       }
       if (!flight) return;
-      const t = time - flight.start, pos = route(t);
-      sleigh(ctx, pos.x, pos.y, scale, t);
+      const t = progress.time - flight.start, pos = route(t);
+      sleigh(ctx, pos.x, pos.y, scale, t, pos.direction);
       for (const {at, index} of flight.drops) {
         if (index < 5 + landed || t < at) continue;
         const from = route(at);
         const slot = slots[index], f = Math.min(1, (t - at) / 2.4);
         present(ctx, from.x + (slot.x - from.x) * f, from.y + (slot.y - from.y) * f * f,
-          slot.size, index, circle * f);
+          slot.size, index, -pos.direction * circle * f);
         if (f === 1) progress.landed++;
       }
       if (t >= 14) progress.flight = null;
     }
-    return {draw, launch, state(time) {
+    return {draw, launch, state() {
       const {flight, landed} = progress;
       return {tree: {x, base, size}, gifts: slots.slice(0, 5 + landed).map(p => ({...p})),
-        santa: flight && {...route(time - flight.start), width: 284 * scale, reindeer: 9, rudolph: true},
-        falling: flight?.drops.filter(d => d.index >= 5 + landed && time >= flight.start + d.at).length || 0};
+        santa: flight && {...route(progress.time - flight.start), width: 284 * scale, reindeer: 9, rudolph: true},
+        falling: flight?.drops.filter(d => d.index >= 5 + landed && progress.time >= flight.start + d.at).length || 0};
     }};
   }
 
@@ -386,6 +388,69 @@
     return {paint, launch: holiday.launch, state: holiday.state};
   }
 
+  // Share a bounded set of SVGs across the shelf, including cards built before
+  // switching themes. Only the Winter scene installs their background rules.
+  function trimImage(width, height, art) {
+    const svg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${width} ${height}" preserveAspectRatio="none">${art}</svg>`;
+    return `url("data:image/svg+xml,${encodeURIComponent(svg)}")`;
+  }
+
+  function garland(seed) {
+    const pick = n => {
+      seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0;
+      return Math.floor(seed / 4294967296 * n);
+    };
+    const waves = 2 + pick(3), depth = 2 + pick(3);
+    const y = x => Math.round(8 - depth * Math.cos(x * waves * circle / 264));
+    const greens = ['#176046', '#28865c', '#419669', '#16735a'];
+    const jewel = wrapping[pick(wrapping.length)];
+    let art = `<defs>
+      <g id="fir"><path d="M-10 0L-1 -2 -5 -7 4 -3 2 -6 12 0 2 6 4 3 -5 7 -1 2Z"/>
+      <path d="M-8 0H9M-3 -4L2 0 -3 4M3 -3L7 0 3 3" stroke="#abe1a2" stroke-width=".9" fill="none"/></g>
+      <g id="berry" fill="#ff3649" stroke="#862034" stroke-width=".8">
+      <circle cx="-3" r="3"/><circle cx="3" r="3"/><circle cy="4" r="3"/>
+      <path stroke="white" d="M-5 -1h2M1 -1h2M-2 3h2"/></g>
+      <g id="ball"><path stroke="#ffe696" stroke-width="3" d="M0 -6V0"/>
+      <circle cy="2" r="5" stroke="#ffe394"/><circle cx="-1.6" cy=".4" r="1.4" fill="white"/></g>
+      </defs>`;
+    const points = [];
+    for (let x = 0; x <= 264; x += 6) points.push(`${x},${y(x)}`);
+    art += `<polyline points="${points.join(' ')}" fill="none" stroke="#094536" stroke-width="9"/>`;
+    for (let x = 0; x <= 264; x += 7 + pick(4)) {
+      art += `<use href="#fir" transform="translate(${x} ${y(x)}) rotate(${pick(51) - 25})" fill="${greens[pick(4)]}"/>`;
+    }
+    for (let x = 14 + pick(16); x < 259; x += 29 + pick(21)) {
+      const fill = pick(2) ? jewel : '#f3ae32';
+      art += `<use href="#${pick(2) ? 'berry' : 'ball'}" x="${x}" y="${y(x)}" fill="${fill}"/>
+        <circle cx="${x + 15}" cy="${y(x + 15)}" r="2" fill="#fff2b2"/>`;
+    }
+    return trimImage(264, 20, art);
+  }
+
+  function winterTrim() {
+    const sheet = document.createElement('style');
+    const rules = [];
+    for (let i = 0; i < 16; i++) {
+      const color = wrapping[i % wrapping.length];
+      const angle = (i % 3 - 1) * 13;
+      const knot = trimImage(60, 46, `<g transform="rotate(${angle} 30 18)" fill="${color}" stroke="#ffe199" stroke-width="1.4">
+        <path d="M30 16L9 36 18 34 20 42 30 20 40 42 42 34 51 36Z"/>
+        <path d="M30 18C-3 -19 -9 39 30 18C69 39 63 -19 30 18Z"/>
+        <path fill="#38092277" stroke="none" d="M28 18Q-8 5 11 20ZM32 18Q68 5 49 20Z"/>
+        <rect x="25" y="12" width="10" height="12" rx="4"/>
+        <circle cx="30" cy="18" r="2" fill="${i % 2 ? '#fff9dd' : '#ffbb32'}"/></g>`);
+      rules.push(`.gs-evergreen.gs-trim-${i}::before {
+        --pine:${garland((i + 1) * 7919)};--return:${36 + i * 3}px;
+      }
+      .gs-present.gs-trim-${i}::before {
+        --bow:${knot};--silk:${color};--knot:${31 + i * 3}px;--band:${13 + i % 4 * 3}px;
+      }`);
+    }
+    sheet.textContent = rules.join('\n');
+    document.head.appendChild(sheet);
+    return sheet;
+  }
+
   function start(theme, speed) {
     const host = document.body;
     const canvas = document.createElement('canvas');
@@ -395,7 +460,8 @@
     if (!ctx) return;
 
     const winter = theme === 'winter', summer = theme === 'summer';
-    const progress = winter && {flight: null, next: 20, landed: 0};
+    const trim = winter ? winterTrim() : null;
+    const progress = winter && {flight: null, clock: 0, time: 0, next: 12, landed: 0};
     const crystals = winter && [crystal(false), crystal(true)];
     const petal = theme === 'spring' && new Path2D('M0 1C-1 .38 -1 -1.45 0 -.73C1 -1.45 1 .38 0 1Z');
     const glow = summer && ctx.createRadialGradient(0, 0, 0, 0, 0, 1);
@@ -488,7 +554,15 @@
       const multiplier = rate();
       // Bound both redraw cost on high-refresh displays and jumps after backgrounding.
       if (!multiplier || last === null || now - last >= 32) {
-        if (last !== null) elapsed += Math.min(80, now - last) * multiplier / 1000;
+        if (last !== null && multiplier) {
+          const seconds = Math.max(0, now - last) / 1000;
+          elapsed += Math.min(.08, seconds) * multiplier;
+          if (winter) {
+            // Schedule visits in real seconds, even at the slowest nonzero setting.
+            progress.clock += seconds;
+            progress.time += Math.min(.25, seconds) * Math.max(.5, multiplier);
+          }
+        }
         last = now;
         paint(multiplier > 0);
       }
@@ -501,6 +575,7 @@
     }
     function stop() {
       observer.disconnect();
+      trim?.remove();
       lights?.remove();
       window.removeEventListener('resize', resize);
       motion.removeEventListener('change', refresh);
@@ -522,8 +597,8 @@
     window.addEventListener('resize', resize);
     resize();
     return {stop, refresh, rate,
-      trigger: () => winter && rate() > 0 && landscape.launch(elapsed, 3),
-      state: () => landscape?.state(elapsed)
+      trigger: () => winter && rate() > 0 && landscape.launch(3),
+      state: () => landscape?.state()
     };
   }
 
@@ -534,7 +609,10 @@
       let hash = 0;
       for (const char of String(id)) hash = (hash * 31 + char.charCodeAt(0)) | 0;
       const style = ['gs-evergreen', 'gs-gingerbread', 'gs-present', null][hash & 3];
-      if (style) card.classList.add(style, hash & 4 ? 'gs-winter-left' : 'gs-winter-right');
+      if (!style) return;
+      // Mix sequential IDs before selecting placement and artwork.
+      const variant = Math.imul(hash ^ (hash >>> 16), 0x9e3779b1) >>> 27;
+      card.classList.add(style, variant & 16 ? 'gs-winter-left' : 'gs-winter-right', 'gs-trim-' + (variant & 15));
     },
     triggerSantaFlyby() { return active?.trigger() ?? false; },
     get winterState() { return active?.state() ?? null; },

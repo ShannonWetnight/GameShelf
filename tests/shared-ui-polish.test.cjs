@@ -33,7 +33,7 @@ test('dialog X targets, inline exceptions and text roles stay consistent in ever
     for(const b of buttons){
      const panel=b.closest('.gs-tour-tooltip,dialog'),box=panel.getBoundingClientRect(),rect=b.getBoundingClientRect();
      const top=rect.top-box.top,right=box.right-rect.right;
-     const group=b.id==='settings-close'||b.id==='logs-close'||b.id==='health-logs-close';
+     const group=b.id==='settings-close'||b.id==='logs-close'||b.id==='health-logs-close'||b.id==='profile-picker-close';
      const heading=b.closest('.gs-settings-header,.gs-tour-tooltip-head').querySelector('h2, #tour-count');
      const neighbor=b.previousElementSibling?.getBoundingClientRect();
      const target=innerWidth<600?44:36;

@@ -26,13 +26,24 @@
   return actions.filter(action=>['pin','guardian'].includes(mode(action))&&!unlocked(action));}
  function clearPinError(){$('pin-status').textContent='';$('pin-entry').removeAttribute('aria-invalid');$('pin-entry').removeAttribute('aria-describedby');}
  function setPinError(message){$('pin-status').textContent=message;$('pin-entry').setAttribute('aria-invalid','true');$('pin-entry').setAttribute('aria-describedby','pin-status');}
- function closePrompt(approved){const resolve=promptResolve;promptResolve=null;promptPromise=null;pinHandler=null;clearPinError();$('pin-dialog').close();$('pin-entry').value='';resolve?.(approved);}
+ let pinFocusTimer=null,initialRefresh=null,familyOpening=null,familyOpeningCancelled=false;
+ const pendingLeaves=new Map();
+ function schedulePinFocus(){clearTimeout(pinFocusTimer);pinFocusTimer=setTimeout(()=>{pinFocusTimer=null;const dialog=$('pin-dialog');if(dialog.open&&!dialog.dataset.closing)$('pin-entry').focus({preventScroll:true});},100);}
+ function closePrompt(approved){clearTimeout(pinFocusTimer);pinFocusTimer=null;if(!approved&&familyOpening)familyOpeningCancelled=true;const resolve=promptResolve;promptResolve=null;promptPromise=null;pinHandler=null;clearPinError();$('pin-dialog').close();$('pin-entry').value='';resolve?.(approved);}
+ function openPinPrompt(){
+  let resolveFn;
+  const nextPromise=new Promise(resolve=>{resolveFn=resolve;});
+  promptPromise=nextPromise;promptResolve=resolveFn;
+  try{openModal($('pin-dialog'));}catch(error){if(promptPromise===nextPromise){promptPromise=null;promptResolve=null;pinHandler=null;}throw error;}
+  schedulePinFocus();
+  return nextPromise;
+ }
  async function ask(actions,force=false){
   actions=[...new Set(actions)];if(promptPromise){const prior=await promptPromise;return prior?ask(actions,force):false;}
   const required=force?actions:locked(actions);if(!required.length)return true;
   if(!state.configured){showNotification('An item requiring a PIN has been selected, but no PIN has been set.','error');return false;}
   pinHandler=null;promptActions=required;$('pin-entry').setAttribute('aria-label',state.personalPIN&&!required.some(a=>mode(a)==='guardian')?'4-digit profile PIN':'4-digit Guardian PIN');const remembrance=state.policy.remember||{enabled:true,minutes:5};const defaultRemember=!force&&remembrance.enabled&&!!state.sessionPIN&&!required.some(a=>a==='wipe'||a==='admin'||mode(a)==='guardian');$('pin-remember-option').hidden=force||!remembrance.enabled;$('pin-remember').checked=defaultRemember;$('pin-remember').disabled=!remembrance.enabled;$('pin-remember-label').textContent='Remember me for '+remembrance.minutes+' minute'+(remembrance.minutes===1?'':'s')+'.';$('pin-action-label').textContent=required.map(action=>action==='admin'?'Family Controls':labels()[action]||action).join(', ');clearPinError();$('pin-entry').value='';
-  promptPromise=new Promise(resolve=>promptResolve=resolve);openModal($('pin-dialog'));setTimeout(()=>$('pin-entry').focus({preventScroll:true}),100);return promptPromise;
+  return openPinPrompt();
  }
  function isProtectedPath(ctx) {
    return ctx.sameOrigin && (
@@ -42,14 +53,22 @@
  }
 
  async function refresh(manage = false) {
-   const response = await http.fetch('/api/access' + (manage ? '?manage=1' : ''), { cache: 'no-store' }, { intercept: false });
-   if (!response.ok) throw new Error('Family controls could not be loaded.');
-   state = await response.json();
-   state.policy ||= { rules: {} };
-   state.grants ||= {};
-   loaded = true;
-   refreshUI();
-   return state;
+   if (!manage && !loaded && initialRefresh) return initialRefresh;
+   const run = (async () => {
+     const response = await http.fetch('/api/access' + (manage ? '?manage=1' : ''), { cache: 'no-store' }, { intercept: false });
+     if (!response.ok) throw new Error('Family controls could not be loaded.');
+     state = await response.json();
+     state.policy ||= { rules: {} };
+     state.grants ||= {};
+     loaded = true;
+     refreshUI();
+     return state;
+   })();
+   if (!manage && !loaded) {
+     initialRefresh = run;
+     try { return await run; } finally { if (initialRefresh === run) initialRefresh = null; }
+   }
+   return run;
  }
 
  http.use({
@@ -323,8 +342,32 @@
      configured: state.configured
    });
  }
- async function prepareFamily(){if(state.configured&&!await enter('admin'))return false;await refresh(true);const remember=state.policy.remember||{enabled:true,minutes:5};$('family-remember-enabled').checked=remember.enabled;$('family-remember-minutes').value=remember.minutes;$('family-remember-minutes').disabled=!remember.enabled;$('family-new-pin').value='';$('family-confirm-pin').value='';$('family-pin-label').textContent=state.configured?'New PIN':'PIN';$('family-status').textContent='';policyRows();return true;}
- async function openFamily(){if(await prepareFamily()){await window.GameShelfProfiles?.refreshControls?.();openModal($('family-controls-dialog'));}}
+ function waitDialogClosed(dialog){
+  if(!dialog||(!dialog.dataset.closing&&!dialog.dataset.closePending))return Promise.resolve();
+  return new Promise(resolve=>{
+   const done=()=>{clearTimeout(timer);resolve();};
+   const timer=setTimeout(done,(typeof motionDuration==='function'?motionDuration(160):160)+60);
+   dialog.addEventListener('close',done,{once:true});
+  });
+ }
+ async function prepareFamily(){if(!loaded)await refresh();if(state.configured&&!await enter('admin'))return false;await refresh(true);const remember=state.policy.remember||{enabled:true,minutes:5};$('family-remember-enabled').checked=remember.enabled;$('family-remember-minutes').value=remember.minutes;$('family-remember-minutes').disabled=!remember.enabled;$('family-new-pin').value='';$('family-confirm-pin').value='';$('family-pin-label').textContent=state.configured?'New PIN':'PIN';$('family-status').textContent='';policyRows();return true;}
+ async function openFamily(){
+  if(familyOpening){
+   if(!familyOpeningCancelled){
+    if($('pin-dialog')?.open&&!$('pin-dialog').dataset.closing)$('pin-entry')?.focus({preventScroll:true});
+    return familyOpening;
+   }
+   await familyOpening.catch(()=>{});
+   if(familyOpening&&!familyOpeningCancelled)return familyOpening;
+  }
+  familyOpeningCancelled=false;
+  const run=(async()=>{
+   await waitDialogClosed($('family-controls-dialog'));
+   if(await prepareFamily()){await window.GameShelfProfiles?.refreshControls?.();openModal($('family-controls-dialog'));}
+  })();
+  familyOpening=run;
+  try{return await run;}finally{if(familyOpening===run){familyOpening=null;familyOpeningCancelled=false;}}
+ }
  async function openPIN(selectedGuardian){
   if(pinSettingsResolve)return false;
   if(!await prepareFamily())return false;
@@ -442,11 +485,14 @@
   else menuLease=null;
   await refresh();
  }
- $('family-pin-dialog').addEventListener('close',()=>{$('family-current-pin').value='';$('family-new-pin').value='';$('family-confirm-pin').value='';const resolve=pinSettingsResolve;pinSettingsResolve=null;resolve?.(pinSettingsSaved);});
+ $('family-pin-dialog').addEventListener('close',()=>{if($('family-pin-dialog').open)return;$('family-current-pin').value='';$('family-new-pin').value='';$('family-confirm-pin').value='';const resolve=pinSettingsResolve;pinSettingsResolve=null;resolve?.(pinSettingsSaved);});
  addEventListener('DOMContentLoaded',()=>closeOnBackdropClick($('family-pin-dialog')));
  addEventListener('DOMContentLoaded',()=>{closeOnBackdropClick($('pin-dialog'),()=>closePrompt(false));closeOnBackdropClick($('family-dialog'));closeOnBackdropClick($('family-controls-dialog'));});
- addEventListener('focus',()=>{if(loaded)refresh().catch(()=>{});});setInterval(()=>{if(loaded&&document.visibilityState==='visible')refresh().catch(()=>{});},30000);
+ function canBackgroundRefresh(){return loaded&&!familyOpening&&!promptPromise&&!$('family-controls-dialog')?.open&&!$('family-dialog')?.open&&!$('family-pin-dialog')?.open&&!$('profiles-dialog')?.open;}
+ addEventListener('focus',()=>{if(canBackgroundRefresh())refresh().catch(()=>{});});setInterval(()=>{if(document.visibilityState==='visible'&&canBackgroundRefresh())refresh().catch(()=>{});},30000);
  async function enter(action){
+  const pending=pendingLeaves.get(action)||pendingLeaves.get('settings');
+  if(pending)await pending.catch(()=>{});
   const level=action==='settings'&&typeof settingsLevel!=='undefined'?settingsLevel:undefined;
   const response=await window.fetch('/api/access/enter',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({action,level})});
   if(response.status===428&&!state.configured&&['settings','advanced'].includes(action)){await openFamily();await openPIN();return false;}
@@ -455,22 +501,31 @@
  async function leave(scope) {
    if (!menuLease) return;
    const headers = { 'Content-Type': 'application/json', 'X-GameShelf-Menu': menuLease.lease };
-   if (scope === 'settings') menuLease = null;
-   else delete menuLease.gates[scope];
-   await http.raw('/api/access/leave', { method: 'POST', headers, body: JSON.stringify({ scope }) });
-   refreshUI();
+   if (scope === 'settings') {
+     menuLease = null;
+   } else {
+     delete menuLease.gates?.[scope];
+     if (!menuLease.gates || !Object.keys(menuLease.gates).length) menuLease = null;
+   }
+   const run = (async () => {
+     await http.raw('/api/access/leave', { method: 'POST', headers, body: JSON.stringify({ scope }) });
+     refreshUI();
+   })();
+   pendingLeaves.set(scope, run);
+   try { await run; } finally { if (pendingLeaves.get(scope) === run) pendingLeaves.delete(scope); }
  }
- for(const [id,scope]of [['settings-dialog','settings'],['family-dialog','admin'],['family-controls-dialog','admin'],['library-manager-dialog','libraryManager']])$(id).addEventListener('close',()=>{if(scope==='admin'&&($('profiles-dialog').open||$('family-controls-dialog').open||$('profile-wizard-dialog')?.open))return;leave(scope).catch(()=>{});});
+ for(const [id,scope]of [['settings-dialog','settings'],['family-dialog','admin'],['family-controls-dialog','admin'],['library-manager-dialog','libraryManager']])$(id).addEventListener('close',()=>{if($(id).open)return;if(scope==='admin'&&($('profiles-dialog').open||$('family-controls-dialog').open||$('family-dialog').open||$('family-pin-dialog').open||$('profile-wizard-dialog')?.open))return;leave(scope).catch(()=>{});});
 
- for(const [id,scope,dialog]of [['open-reset-settings','wipe','reset-settings-dialog'],['open-server-settings','sources','server-settings-dialog'],['open-refresh-settings','refresh','refresh-settings-dialog'],['configure-logs','logging','log-config-dialog'],['view-logs','logs','logs-dialog'],['open-library-health','healthView','health-dialog'],['health-configure','health','health-config-dialog'],['export-library-data','export','export-dialog'],['open-library-restore','restore','restore-dialog'],['edit-game-cover','covers','cover-editor-dialog'],['open-recent-settings','recentRange','recent-settings-dialog']]){if($(id))$(id).dataset.menuScope=scope;if($(dialog)&&scope!=='wipe')$(dialog).addEventListener('close',()=>leave(scope).catch(()=>{}));}
+ for(const [id,scope,dialog]of [['open-reset-settings','wipe','reset-settings-dialog'],['open-server-settings','sources','server-settings-dialog'],['open-refresh-settings','refresh','refresh-settings-dialog'],['configure-logs','logging','log-config-dialog'],['view-logs','logs','logs-dialog'],['open-library-health','healthView','health-dialog'],['health-configure','health','health-config-dialog'],['export-library-data','export','export-dialog'],['open-library-restore','restore','restore-dialog'],['edit-game-cover','covers','cover-editor-dialog'],['open-recent-settings','recentRange','recent-settings-dialog']]){if($(id))$(id).dataset.menuScope=scope;if($(dialog)&&scope!=='wipe')$(dialog).addEventListener('close',()=>{if($(dialog).open)return;leave(scope).catch(()=>{});});}
  for(const id of ['reset-settings-dialog','wipe-final-dialog'])$(id).addEventListener('close',()=>setTimeout(()=>{if(!$('reset-settings-dialog').open&&!$('wipe-final-dialog').open)leave('wipe').catch(()=>{});},0));
- $('family-dialog').addEventListener('close',()=>refresh().catch(()=>{}));
- async function promptPIN(label,handler){if(promptPromise)await promptPromise;pinHandler=handler;promptActions=[];$('pin-title').textContent='PIN Required';$('pin-action-label').textContent=label;$('pin-entry').setAttribute('aria-label','PIN for '+label);$('pin-remember-option').hidden=true;clearPinError();$('pin-entry').value='';promptPromise=new Promise(resolve=>promptResolve=resolve);openModal($('pin-dialog'));setTimeout(()=>$('pin-entry').focus({preventScroll:true}),100);return promptPromise;}
+ $('family-dialog').addEventListener('close',()=>{if($('family-dialog').open)return;refresh().catch(()=>{});});
+ async function promptPIN(label,handler){if(promptPromise)await promptPromise;pinHandler=handler;promptActions=[];$('pin-title').textContent='PIN Required';$('pin-action-label').textContent=label;$('pin-entry').setAttribute('aria-label','PIN for '+label);$('pin-remember-option').hidden=true;clearPinError();$('pin-entry').value='';return openPinPrompt();}
  window.GameShelfAccess = {
    fresh: async actions => { await refresh(); return ask([...new Set(actions)], true); },
    actionsFor,
    available: action => !rule(action).hidden && mode(action) !== 'disable',
    configured: () => state.configured,
+   isBusy: () => Boolean(familyOpening || promptPromise),
    help: controlHelp,
    renderRules,
    readRules,

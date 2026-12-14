@@ -458,6 +458,7 @@ test('spotlight resets through Return to all games or Escape and restores list v
   assert.equal(ui.element('view-toggle').dataset.viewMode, 'list');
   assert.equal(ui.cards().filter(card => card.style.display !== 'none').length, 1);
   ui.click('return-library');
+  assert.equal(ui.element('library-stage').classList.contains('gs-home-enter'), true);
   ui.tick(1091);
   ui.tick(1091);
   assert.equal(ui.element('games-container').classList.contains('list-view'), true);
@@ -466,7 +467,9 @@ test('spotlight resets through Return to all games or Escape and restores list v
   assert.equal(ui.element('random-game').focused, true);
 
   ui.click('random-game');
+  assert.equal(ui.element('library-stage').classList.contains('gs-home-enter'), false);
   ui.document.emit('keydown', { key: 'Escape' });
+  assert.equal(ui.element('library-stage').classList.contains('gs-home-enter'), true);
   ui.tick(1091);
   ui.tick(1091);
   assert.equal(ui.element('games-container').classList.contains('list-view'), true);

@@ -300,9 +300,10 @@ edge at 100% scale). Measure the button box, including on scrolling dialogs,
 at the initial scroll position. The tour uses its tooltip as the panel.
 Reserve room for wrapped titles, neighboring actions and the focus ring.
 Keep the Settings switch and X together in both modes and the Application
-Logs and Library Health Logs actions and X together in their existing inline
-groups. Library Health follows the standard corner rule. Do not move other icon
-buttons that share the close button class.
+Logs, Library Health Logs, and Whose shelf? (`#profile-picker-close`) actions
+and X together in their existing inline groups. Library Health follows the
+standard corner rule. Do not move other icon buttons that share the close
+button class.
 
 Reuse native dialog semantics and the common open/close/backdrop helpers. Keep a
 clear heading, named close control, logical initial focus, and focus within the

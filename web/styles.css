@@ -691,12 +691,12 @@ body {
 }
 
 /* Reserve the hit area even when the heading wraps. Settings, Application Logs,
-   and Library Health Logs keep their inline action groups. The tour panel owns its own corner. */
-dialog:not(#settings-dialog, #logs-dialog, #health-logs-dialog) :is(.gs-settings-header, .gs-tour-tooltip-head):has(.gs-settings-close[id$="-close"]) {
+   Library Health Logs, and Whose shelf? keep their inline action groups. The tour panel owns its own corner. */
+dialog:not(#settings-dialog, #logs-dialog, #health-logs-dialog, #profile-picker) :is(.gs-settings-header, .gs-tour-tooltip-head):has(.gs-settings-close[id$="-close"]) {
   padding-right: 44px;
   min-height: 36px;
 }
-dialog:not(#settings-dialog, #logs-dialog, #health-logs-dialog) .gs-settings-close[id$="-close"] {
+dialog:not(#settings-dialog, #logs-dialog, #health-logs-dialog, #profile-picker) .gs-settings-close[id$="-close"] {
   position: absolute;
   top: 10px;
   right: calc(10px - var(--dialog-gutter, 0px));
@@ -1545,7 +1545,26 @@ input[type="checkbox"]:disabled { cursor: not-allowed; }
   background: var(--bg-elevated); color: var(--text); box-shadow: var(--shadow-soft);
   padding: .75rem; border: 1px solid var(--border-subtle); border-radius: var(--radius-lg);
   font-size: var(--type-control);
+  transform-origin: bottom left;
+  opacity: 0;
+  transform: translateY(8px) scale(.97);
+  pointer-events: none;
+  transition: opacity .16s ease-in, transform .16s ease-in, overlay .16s allow-discrete, display .16s allow-discrete;
 }
+#roll-panel:popover-open {
+  opacity: 1;
+  transform: translateY(0) scale(1);
+  pointer-events: auto;
+  transition: opacity .18s cubic-bezier(.2,.7,.2,1), transform .18s cubic-bezier(.2,.7,.2,1), overlay .18s allow-discrete, display .18s allow-discrete;
+}
+@starting-style {
+  #roll-panel:popover-open {
+    opacity: 0;
+    transform: translateY(8px) scale(.97);
+  }
+}
+.gs-no-animations #roll-panel { transition: none; }
+@media (prefers-reduced-motion: reduce) { #roll-panel { transition: none; } }
 #roll-panel strong { display: block; padding: .4rem; color: var(--accent); }
 #roll-panel label, #roll-history button {
   display: flex; align-items: center; gap: .5rem; padding: .4rem; cursor: pointer;
@@ -2525,6 +2544,7 @@ body.gs-card-depth .gs-grid .gs-card { box-shadow:inset 0 1px 0 color-mix(in srg
 .gs-details-art:not(.gs-no-cover) .gs-details-art-frame[data-cover-shape]:not(.gs-cover-unavailable)::before{display:block;}
 /* Keep the backdrop continuous when one menu hands off to another. */
 .gs-settings-dialog::backdrop{transition:opacity .16s ease,backdrop-filter .16s ease;}
+.gs-settings-dialog[data-closing]{pointer-events:none;}
 .gs-settings-dialog[data-closing]::backdrop{opacity:0;backdrop-filter:blur(0);}
 body.gs-no-animations dialog::backdrop{transition:none;}
 @media(prefers-reduced-motion:reduce){dialog::backdrop{transition:none!important;}}
@@ -2992,8 +3012,8 @@ body.gs-no-animations .gs-cover-tool-row > button svg { transition: none; }
 #settings-dialog .gs-theme-option{min-height:60px;padding:12px 16px;gap:14px;align-items:center;}
 #settings-dialog .gs-theme-option>span{display:flex;align-items:center;}
 #settings-dialog .gs-theme-option strong{cursor:help;}
-/* Keep the shared header aligned while a personal shelf awaits a PIN. */
-.gs-profile-required .gs-search-wrapper,.gs-profile-required .gs-refresh{visibility:hidden;}
+/* Keep the shared header aligned and GameShelf branding visible while a personal shelf awaits sign-in. */
+.gs-profile-required .gs-search-wrapper{visibility:hidden;}
 
 #profile-switcher[hidden],#profile-picker [hidden],#profiles-dialog [hidden],#profile-editor-dialog [hidden],#export-profile-options[hidden],#export-profile-key-field[hidden],#export-unprotected-option[hidden],#restore-profile-option[hidden],#restore-profile-key-field[hidden]{display:none!important;}
 #settings-dialog[data-settings-level="basic"] .gs-settings-section [data-setting-level="advanced"]{display:none;}

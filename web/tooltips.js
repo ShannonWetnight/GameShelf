@@ -185,7 +185,7 @@
   }
 
   function suppressed(target) {
-    return (target.id === 'sort-button' && document.body.classList.contains('gs-sort-open')) || target.matches('select[aria-expanded="true"],button[aria-haspopup="menu"][aria-expanded="true"]');
+    return (target.id === 'sort-button' && document.body.classList.contains('gs-sort-open')) || (target.id === 'roll-options' && target.getAttribute('aria-expanded') === 'true') || target.matches('select[aria-expanded="true"],button[aria-haspopup="menu"][aria-expanded="true"]');
   }
 
   function show(target, immediate = false, overrideText = '') {
@@ -296,6 +296,6 @@
     if (['Escape', 'Enter', ' '].includes(event.key)) hide();
   });
   document.addEventListener('click', event => {
-    if (event.target.closest?.('#sort-button')) hide();
+    if (event.target.closest?.('#sort-button,#roll-options')) hide();
   }, true);
 })();
