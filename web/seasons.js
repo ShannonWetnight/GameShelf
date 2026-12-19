@@ -424,25 +424,19 @@
       ink.restore();
     }
 
-    // Pre-cache Layer 1 (up to 26 unlit background spruces + Hill 1) once per resize;
-    // it translates rigidly with offset while snow settles and is blitted 1:1 once settled.
-    const layer1 = makeLayer();
-    if (layer1) {
-      const ink = layer1.ctx;
-      ink.save();
-      ink.translate(0, height);
+    function drawBackgroundSpruces(ink, offset, time) {
       ink.globalAlpha = .68;
       const count = Math.min(26, Math.max(7, Math.round(width / 84)));
       for (let i = 0; i < count; i++) {
         const x = width * (i + .45 + .28 * Math.sin(i * 2)) / count;
         const size = tallest * (.22 + .23 * Math.sin(i * 3.9) ** 2);
-        spruce(ink, x, hills[1].ridge(x) + size * .08, size, false, 0, false);
+        spruce(ink, x, hills[1].ridge(x) + offset + size * .08, size, false, time, false);
       }
       ink.globalAlpha = 1;
-      drawHill(ink, hills[1], 1, 0);
-      ink.restore();
     }
 
+    // Bake Hills 0-3 and all 31 static spruce silhouettes once snow settles (fullness >= 1)
+    // so steady-state frames blit 1:1 without shifting pre-rasterized layers during settling.
     let settled = null;
     function ensureSettled() {
       if (settled) return settled;
@@ -452,15 +446,8 @@
       ink.save();
       ink.translate(0, height);
       drawHill(ink, hills[0], 0, 0);
-      ink.restore();
-      if (layer1) {
-        ink.save();
-        ink.setTransform(1, 0, 0, 1, 0, 0);
-        ink.drawImage(layer1.canvas, 0, 0);
-        ink.restore();
-      }
-      ink.save();
-      ink.translate(0, height);
+      drawBackgroundSpruces(ink, 0, 0);
+      drawHill(ink, hills[1], 1, 0);
       for (const [at, scale] of trees) {
         const x = width * at, size = tallest * scale;
         spruce(ink, x, hills[2].ridge(x) + hills[2].rise + size * .02, size, scale >= .5, 0, false);
@@ -488,23 +475,7 @@
         ctx.translate(0, height);
         hills.forEach((hill, layer) => {
           const offset = hill.rise * (1 - fullness);
-          if (layer === 1 && layer1) {
-            ctx.save();
-            ctx.setTransform(1, 0, 0, 1, 0, Math.round(offset * ratio));
-            ctx.drawImage(layer1.canvas, 0, 0);
-            ctx.restore();
-            return;
-          }
-          if (layer === 1) {
-            ctx.globalAlpha = .68;
-            const count = Math.min(26, Math.max(7, Math.round(width / 84)));
-            for (let i = 0; i < count; i++) {
-              const x = width * (i + .45 + .28 * Math.sin(i * 2)) / count;
-              const size = tallest * (.22 + .23 * Math.sin(i * 3.9) ** 2);
-              spruce(ctx, x, hill.ridge(x) + offset + size * .08, size, false, time);
-            }
-            ctx.globalAlpha = 1;
-          }
+          if (layer === 1) drawBackgroundSpruces(ctx, offset, time);
           if (layer === 2) {
             for (const [at, scale] of trees) {
               const x = width * at, size = tallest * scale;
@@ -518,7 +489,6 @@
       holiday.draw(time, moving);
     }
     function destroy() {
-      if (layer1) layer1.canvas.width = layer1.canvas.height = 0;
       if (settled) { settled.canvas.width = settled.canvas.height = 0; settled = null; }
     }
     return {paint, destroy, moveTeam: holiday.moveTeam, launch: holiday.launch, state: holiday.state};
