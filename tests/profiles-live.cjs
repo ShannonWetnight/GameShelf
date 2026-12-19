@@ -80,7 +80,7 @@ const assert=require('node:assert/strict'),{spawn}=require('node:child_process')
   assert.equal(await evaluate("fetch('/api/profiles/self/open',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({id:'other-profile',pin:''})}).then(r=>r.status)"),403,'cross-profile self edit open was allowed');
   assert.equal(await evaluate("document.querySelector('#family-dialog').open"),false,'personal editor opened shared controls');
   await evaluate("document.querySelector('#profile-guardian').click()");await waitFor("document.querySelector('#pin-dialog').open");
-  assert.equal(await evaluate("document.querySelector('#pin-title').textContent"),'PIN Required');
+  assert.equal(await evaluate("document.querySelector('#pin-title').textContent"),'Guardian PIN Required');
   await evaluate("document.querySelector('#pin-entry').value='7392';document.querySelector('#pin-form').requestSubmit()");
   await waitFor("document.querySelector('#family-controls-dialog').open&&!document.querySelector('#pin-dialog').open");
   assert.equal(await evaluate("document.querySelector('#profiles-enabled').checked&&!document.querySelector('#family-open-profiles').disabled"),true,'enabled profiles did not expose management');

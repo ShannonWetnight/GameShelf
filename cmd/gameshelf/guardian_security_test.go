@@ -245,7 +245,7 @@ func TestProfileSelfOwnershipAndSessionIsolation(t *testing.T) {
 	}
 	c := familyCreate(t, nil)
 	c = secondGuardianForTest(t, c)
-	familyUnlock(t, "7392", []string{"admin"}, c)
+	familyUnlockGuardian(t, "7392", "guardian-1", []string{"admin"}, c)
 	if w := familyCall(t, handleProfiles, "POST", "/api/profiles", map[string]any{"operation": "linkGuardian", "profile": familyProfile{Nickname: "Pat", Roles: []string{"administrator"}, UsesGuardianPIN: true, GuardianID: "guardian-1", AllLibraries: true, AllGames: true}}, c); w.Code != 200 {
 		t.Fatal(w.Code, w.Body.String())
 	}
@@ -547,7 +547,7 @@ func TestPersonalPreferencesOwnershipPreferencesAndReauth(t *testing.T) {
 	}
 	c := familyCreate(t, nil)
 	c = secondGuardianForTest(t, c)
-	familyUnlock(t, "7392", []string{"admin"}, c)
+	familyUnlockGuardian(t, "7392", "guardian-1", []string{"admin"}, c)
 	if w := familyCall(t, handleProfiles, "POST", "/api/profiles", map[string]any{"operation": "linkGuardian", "profile": familyProfile{Nickname: "Pat", Roles: []string{"administrator"}, UsesGuardianPIN: true, GuardianID: "guardian-1", AllLibraries: true, AllGames: true}}, c); w.Code != 200 {
 		t.Fatal(w.Code, w.Body.String())
 	}
@@ -834,7 +834,7 @@ func TestGuardianNicknameSelfEditSyncsSlotNameAtomicallyWithoutSessionRevocation
 	alice := createProfileForTest(t, "Alice", []string{"child"})
 	c := familyCreate(t, nil)
 	c = secondGuardianForTest(t, c)
-	familyUnlock(t, "7392", []string{"admin"}, c)
+	familyUnlockGuardian(t, "7392", "guardian-1", []string{"admin"}, c)
 	if w := familyCall(t, handleProfiles, "POST", "/api/profiles", map[string]any{
 		"operation": "linkGuardian",
 		"profile":   familyProfile{Nickname: "Pat", Roles: []string{"administrator"}, UsesGuardianPIN: true, GuardianID: "guardian-1", AllLibraries: true, AllGames: true},
@@ -1871,5 +1871,439 @@ func TestAdultServerSettingsCannotDowngradeSetupOrOverwriteGlobalPreferences(t *
 	}
 	if w := profileTestCall(t, handler, "POST", "/api/setup", initial, []*http.Cookie{fc}, nil); w.Code != 200 || setupRequired.Load() || !configuredSettings.SetupCompleted {
 		t.Fatalf("authorized Guardian POST /api/setup failed: %d %s (required=%v)", w.Code, w.Body.String(), setupRequired.Load())
+	}
+}
+
+func TestIssue249DisabledProfilesNoZombieLocksAndCleanTeardown(t *testing.T) {
+	setupFreshServer(t)
+	profileMu.Lock()
+	profileAttempts = map[string]pinBudget{}
+	profileMu.Unlock()
+	accessMu.Lock()
+	accessBudgets = map[string]pinBudget{}
+	accessMu.Unlock()
+
+	fc := familyCreate(t, map[string]accessRule{
+		"theme":      {Mode: "pin"},
+		"downloads":  {Mode: "disable"},
+		"logs":       {Mode: "guardian"},
+		"healthView": {Mode: "disable"},
+		"sources":    {Mode: "guardian"},
+	})
+	enableProfilesForTest(t)
+	setupRequired.Store(false)
+
+	mux := http.NewServeMux()
+	registerAppRoutes(mux)
+	handler := setupGate(profileGate(accessGate(mux)))
+
+	// Disable Family Profiles using a fresh single-use Guardian permit.
+	token, _ := onePIN(t, fc, []string{"admin"}, true)
+	disableRes := profileTestCall(t, handler, "POST", "/api/profiles", map[string]any{
+		"operation": "configure",
+		"enabled":   false,
+	}, []*http.Cookie{fc}, map[string]string{"X-GameShelf-PIN": token})
+	if disableRes.Code != 200 {
+		t.Fatalf("disable profiles: %d %s", disableRes.Code, disableRes.Body.String())
+	}
+
+	// Teardown revokes all accessSessions and expires auth cookies.
+	accessMu.Lock()
+	remainingSessions := len(accessSessions)
+	accessMu.Unlock()
+	if remainingSessions != 0 {
+		t.Fatalf("expected accessSessions cleared on disable, got %d", remainingSessions)
+	}
+	expired := map[string]bool{}
+	for _, c := range disableRes.Result().Cookies() {
+		if c.MaxAge < 0 {
+			expired[c.Name] = true
+		}
+	}
+	for _, name := range []string{"gameshelf-profile", "gameshelf-family", "gameshelf-once"} {
+		if !expired[name] {
+			t.Fatalf("expected cookie %s expired on disable", name)
+		}
+	}
+
+	// GET /api/access exposes profilesEnabled=false and empty rules (no zombie locks).
+	accRes := profileTestCall(t, handler, "GET", "/api/access", nil, nil, nil)
+	if accRes.Code != 200 {
+		t.Fatalf("GET /api/access: %d %s", accRes.Code, accRes.Body.String())
+	}
+	var accBody struct {
+		ProfilesEnabled bool                  `json:"profilesEnabled"`
+		Configured      bool                  `json:"configured"`
+		Policy          accessPolicy          `json:"policy"`
+		Guardians       []publicGuardianSummary `json:"guardians"`
+	}
+	if err := json.Unmarshal(accRes.Body.Bytes(), &accBody); err != nil {
+		t.Fatal(err)
+	}
+	if accBody.ProfilesEnabled || !accBody.Configured || len(accBody.Policy.Rules) != 0 || len(accBody.Guardians) != 1 {
+		t.Fatalf("unexpected disabled /api/access payload: %+v", accBody)
+	}
+
+	// Ordinary shared-shelf operations work without PIN or disable locks.
+	for _, tc := range []struct {
+		method, path string
+		body         any
+	}{
+		{"GET", "/api/logs", nil},
+		{"GET", "/api/health", nil},
+		{"GET", "/api/library-backup?state=1&settings=1", nil},
+		{"POST", "/api/settings-events", map[string]string{"theme": "dark"}},
+	} {
+		w := profileTestCall(t, handler, tc.method, tc.path, tc.body, nil, nil)
+		if w.Code >= 400 {
+			t.Fatalf("disabled profiles blocked ordinary %s %s: %d %s", tc.method, tc.path, w.Code, w.Body.String())
+		}
+	}
+
+	// Library health is NOT restricted when profiles are disabled.
+	if !libraryViewHealthAllowed(httptest.NewRequest("GET", "/api/libraries", nil)) {
+		t.Fatal("expected libraryViewHealthAllowed=true while Family Profiles are disabled")
+	}
+
+	// Saved profile management and profile backup still require Guardian PIN.
+	for _, tc := range []struct{ method, path string }{
+		{"GET", "/api/profiles?manage=1"},
+		{"GET", "/api/access?manage=1"},
+		{"GET", "/api/library-backup?profiles=1"},
+	} {
+		w := profileTestCall(t, handler, tc.method, tc.path, nil, nil, nil)
+		if w.Code != 423 {
+			t.Fatalf("expected 423 for protected %s %s while disabled, got %d %s", tc.method, tc.path, w.Code, w.Body.String())
+		}
+	}
+}
+
+func TestIssue249ReEnableRequiresFreshGuardianPermitAndEstablishesSession(t *testing.T) {
+	setupFreshServer(t)
+	profileMu.Lock()
+	profileAttempts = map[string]pinBudget{}
+	profileMu.Unlock()
+	accessMu.Lock()
+	accessBudgets = map[string]pinBudget{}
+	accessMu.Unlock()
+
+	fc := familyCreate(t, nil)
+	fc = secondGuardianForTest(t, fc)
+	familyUnlockWithGuardian := func(pin, gid string, actions []string, remember bool, cookies []*http.Cookie) *httptest.ResponseRecorder {
+		return profileTestCall(t, http.HandlerFunc(handleAccessUnlock), "POST", "/api/access/unlock", map[string]any{
+			"pin":        pin,
+			"guardianID": gid,
+			"actions":    actions,
+			"remember":   remember,
+		}, cookies, nil)
+	}
+	// Link hidden Guardian 2 profile so hidden sole/second Guardians can always re-enable.
+	if w := familyUnlockWithGuardian("7392", "guardian-1", []string{"admin"}, true, []*http.Cookie{fc}); w.Code != 200 {
+		t.Fatalf("unlock g1: %d %s", w.Code, w.Body.String())
+	}
+	if w := familyCall(t, handleProfiles, "POST", "/api/profiles", map[string]any{
+		"operation": "linkGuardian",
+		"profile": familyProfile{
+			Nickname:        "Hidden Sam",
+			Roles:           []string{"administrator"},
+			UsesGuardianPIN: true,
+			GuardianID:      "guardian-2",
+			Hidden:          true,
+			AllLibraries:    true,
+			AllGames:        true,
+		},
+	}, fc); w.Code != 200 {
+		t.Fatalf("link hidden g2: %d %s", w.Code, w.Body.String())
+	}
+	setupRequired.Store(false)
+
+	mux := http.NewServeMux()
+	registerAppRoutes(mux)
+	handler := setupGate(profileGate(accessGate(mux)))
+
+	// Public /api/profiles exposes hidden Guardian in guardians summary (not in visible profiles list).
+	pubRes := profileTestCall(t, handler, "GET", "/api/profiles", nil, nil, nil)
+	if pubRes.Code != 200 {
+		t.Fatalf("GET /api/profiles: %d %s", pubRes.Code, pubRes.Body.String())
+	}
+	var pubData struct {
+		Guardians []publicGuardianSummary `json:"guardians"`
+		Profiles  []map[string]any        `json:"profiles"`
+	}
+	if err := json.Unmarshal(pubRes.Body.Bytes(), &pubData); err != nil {
+		t.Fatal(err)
+	}
+	if len(pubData.Guardians) != 2 || len(pubData.Profiles) != 0 {
+		t.Fatalf("expected 2 guardians (including hidden) and 0 public profiles: %+v", pubData)
+	}
+
+	// Remembered grant must NOT satisfy re-enablement.
+	remRes := familyUnlockWithGuardian("8642", "guardian-2", []string{"admin"}, true, nil)
+	if remRes.Code != 200 {
+		t.Fatalf("remembered unlock g2: %d %s", remRes.Code, remRes.Body.String())
+	}
+	remCookie := remRes.Result().Cookies()[0]
+	if w := profileTestCall(t, handler, "POST", "/api/profiles", map[string]any{"operation": "configure", "enabled": true}, []*http.Cookie{remCookie}, nil); w.Code != 423 {
+		t.Fatalf("remembered grant re-enabled profiles: got %d %s, want 423", w.Code, w.Body.String())
+	}
+
+	// Fresh single-use permit bound to guardian-2 atomically enables profiles, bumps epoch, signs in guardian-2, and issues admin lease.
+	freshRes := familyUnlockWithGuardian("8642", "guardian-2", []string{"admin"}, false, []*http.Cookie{remCookie})
+	if freshRes.Code != 200 {
+		t.Fatalf("fresh unlock g2: %d %s", freshRes.Code, freshRes.Body.String())
+	}
+	var freshBody struct {
+		Token      string `json:"token"`
+		GuardianID string `json:"guardianID"`
+	}
+	json.Unmarshal(freshRes.Body.Bytes(), &freshBody)
+	if freshBody.Token == "" || freshBody.GuardianID != "guardian-2" {
+		t.Fatalf("unexpected fresh unlock reply: %+v", freshBody)
+	}
+
+	enableRes := profileTestCall(t, handler, "POST", "/api/profiles", map[string]any{"operation": "configure", "enabled": true}, []*http.Cookie{remCookie}, map[string]string{"X-GameShelf-PIN": freshBody.Token})
+	if enableRes.Code != 200 {
+		t.Fatalf("re-enable profiles: %d %s", enableRes.Code, enableRes.Body.String())
+	}
+	var enableBody struct {
+		Enabled    bool          `json:"enabled"`
+		GuardianID string        `json:"guardianID"`
+		Lease      string        `json:"lease"`
+		Profile    familyProfile `json:"profile"`
+	}
+	json.Unmarshal(enableRes.Body.Bytes(), &enableBody)
+	if !enableBody.Enabled || enableBody.GuardianID != "guardian-2" || enableBody.Lease == "" || enableBody.Profile.Nickname != "Hidden Sam" {
+		t.Fatalf("unexpected re-enable payload: %+v", enableBody)
+	}
+	var profileSessCookie *http.Cookie
+	for _, c := range enableRes.Result().Cookies() {
+		if c.Name == "gameshelf-profile" && c.Value != "" {
+			profileSessCookie = c
+		}
+	}
+	if profileSessCookie == nil {
+		t.Fatal("expected gameshelf-profile session cookie on re-enable")
+	}
+
+	// Authorizing Guardian is immediately signed in and needsProfile is false.
+	afterRes := profileTestCall(t, handler, "GET", "/api/profiles", nil, []*http.Cookie{profileSessCookie}, nil)
+	var afterData struct {
+		Enabled      bool           `json:"enabled"`
+		NeedsProfile bool           `json:"needsProfile"`
+		Active       *familyProfile `json:"active"`
+	}
+	json.Unmarshal(afterRes.Body.Bytes(), &afterData)
+	if !afterData.Enabled || afterData.NeedsProfile || afterData.Active == nil || afterData.Active.Nickname != "Hidden Sam" {
+		t.Fatalf("authorizing Guardian not signed in after re-enable: %+v", afterData)
+	}
+}
+
+func TestIssue249MultiGuardianExplicitSelectorAndCrossGuardianAuth(t *testing.T) {
+	setupFreshServer(t)
+	profileMu.Lock()
+	profileAttempts = map[string]pinBudget{}
+	profileMu.Unlock()
+	accessMu.Lock()
+	accessBudgets = map[string]pinBudget{}
+	accessMu.Unlock()
+
+	fc := familyCreate(t, nil)
+	fc = secondGuardianForTest(t, fc)
+	if w := profileTestCall(t, http.HandlerFunc(handleAccessUnlock), "POST", "/api/access/unlock", map[string]any{
+		"pin": "7392", "guardianID": "guardian-1", "actions": []string{"admin"}, "remember": true,
+	}, []*http.Cookie{fc}, nil); w.Code != 200 {
+		t.Fatalf("unlock g1: %d %s", w.Code, w.Body.String())
+	}
+	g1Res := familyCall(t, handleProfiles, "POST", "/api/profiles", map[string]any{
+		"operation": "linkGuardian",
+		"profile":   familyProfile{Nickname: "Pat", Roles: []string{"administrator"}, UsesGuardianPIN: true, GuardianID: "guardian-1", AllLibraries: true, AllGames: true},
+	}, fc)
+	if g1Res.Code != 200 {
+		t.Fatalf("link g1: %d %s", g1Res.Code, g1Res.Body.String())
+	}
+	var g1Saved struct{ Profile familyProfile }
+	json.Unmarshal(g1Res.Body.Bytes(), &g1Saved)
+	enableProfilesForTest(t)
+	setupRequired.Store(false)
+
+	// Sign in as Guardian 1 (Pat), simulating Switch Profile where Pat's cookie stays attached.
+	loginRes := familyCall(t, handleProfileLogin, "POST", "/api/profiles/login", map[string]string{"id": g1Saved.Profile.ID, "pin": "7392"}, nil)
+	if loginRes.Code != 200 {
+		t.Fatalf("login g1: %d %s", loginRes.Code, loginRes.Body.String())
+	}
+	patCookie := loginRes.Result().Cookies()[0]
+
+	mux := http.NewServeMux()
+	registerAppRoutes(mux)
+	handler := setupGate(profileGate(accessGate(mux)))
+
+	// Omitting guardianID with 2 Guardians configured returns 400 guardian_required.
+	noSlot := profileTestCall(t, handler, "POST", "/api/access/unlock", map[string]any{
+		"pin": "8642", "actions": []string{"admin"}, "remember": false,
+	}, []*http.Cookie{patCookie}, nil)
+	if noSlot.Code != 400 || !strings.Contains(noSlot.Body.String(), "guardian_required") {
+		t.Fatalf("expected 400 guardian_required without guardianID, got %d %s", noSlot.Code, noSlot.Body.String())
+	}
+
+	// Guardian 2 explicitly authorizes Family Controls even while Guardian 1's cookie is attached.
+	g2Unlock := profileTestCall(t, handler, "POST", "/api/access/unlock", map[string]any{
+		"pin": "8642", "guardianID": "guardian-2", "actions": []string{"admin"}, "remember": false,
+	}, []*http.Cookie{patCookie}, nil)
+	if g2Unlock.Code != 200 {
+		t.Fatalf("Guardian 2 unlock while Guardian 1 signed in failed: %d %s", g2Unlock.Code, g2Unlock.Body.String())
+	}
+	var g2Reply struct {
+		Token      string `json:"token"`
+		GuardianID string `json:"guardianID"`
+	}
+	json.Unmarshal(g2Unlock.Body.Bytes(), &g2Reply)
+	if g2Reply.GuardianID != "guardian-2" || g2Reply.Token == "" {
+		t.Fatalf("unexpected Guardian 2 unlock reply: %+v", g2Reply)
+	}
+	var famCookie *http.Cookie
+	for _, c := range g2Unlock.Result().Cookies() {
+		if c.Name == "gameshelf-family" {
+			famCookie = c
+		}
+	}
+
+	// Enter admin menu and fetch /api/profiles?manage=1 with Guardian 1's profile cookie + Guardian 2's family session.
+	enterRes := profileTestCall(t, handler, "POST", "/api/access/enter", map[string]string{"action": "admin"}, []*http.Cookie{patCookie, famCookie}, map[string]string{"X-GameShelf-PIN": g2Reply.Token})
+	if enterRes.Code != 200 {
+		t.Fatalf("Guardian 2 enter admin failed while Guardian 1 signed in: %d %s", enterRes.Code, enterRes.Body.String())
+	}
+	var leaseReply struct{ Lease string }
+	json.Unmarshal(enterRes.Body.Bytes(), &leaseReply)
+	manageRes := profileTestCall(t, handler, "GET", "/api/profiles?manage=1", nil, []*http.Cookie{patCookie, famCookie}, map[string]string{"X-GameShelf-Menu": leaseReply.Lease})
+	if manageRes.Code != 200 {
+		t.Fatalf("Guardian 2 manage profiles failed while Guardian 1 signed in: %d %s", manageRes.Code, manageRes.Body.String())
+	}
+}
+
+func TestIssue249AdultSamePINNoEscalationAndGuardianManagedRoleInvariants(t *testing.T) {
+	setupFreshServer(t)
+	profileMu.Lock()
+	profileAttempts = map[string]pinBudget{}
+	profileMu.Unlock()
+	accessMu.Lock()
+	accessBudgets = map[string]pinBudget{}
+	accessMu.Unlock()
+
+	// Create Adult profile with personal PIN 7392 (same PIN as Guardian 1!) and a second Adult with PIN 1111.
+	reqPIN := true
+	adultSameRes := familyCall(t, handleProfiles, "POST", "/api/profiles", map[string]any{
+		"operation":  "profile",
+		"profile":    familyProfile{Nickname: "Adult Same", Roles: []string{"adult"}, PINRequired: &reqPIN, AllLibraries: true, AllGames: true},
+		"pin":        "7392",
+		"confirmPIN": "7392",
+	}, nil)
+	if adultSameRes.Code != 200 {
+		t.Fatalf("create adultSame: %d %s", adultSameRes.Code, adultSameRes.Body.String())
+	}
+	var adultSame struct{ Profile familyProfile }
+	json.Unmarshal(adultSameRes.Body.Bytes(), &adultSame)
+
+	adultDiffRes := familyCall(t, handleProfiles, "POST", "/api/profiles", map[string]any{
+		"operation":  "profile",
+		"profile":    familyProfile{Nickname: "Adult Diff", Roles: []string{"adult"}, PINRequired: &reqPIN, AllLibraries: true, AllGames: true},
+		"pin":        "1111",
+		"confirmPIN": "1111",
+	}, nil)
+	if adultDiffRes.Code != 200 {
+		t.Fatalf("create adultDiff: %d %s", adultDiffRes.Code, adultDiffRes.Body.String())
+	}
+	var adultDiff struct{ Profile familyProfile }
+	json.Unmarshal(adultDiffRes.Body.Bytes(), &adultDiff)
+
+	fc := familyCreate(t, map[string]accessRule{"theme": {Mode: "pin"}})
+	enableProfilesForTest(t)
+	setupRequired.Store(false)
+
+	mux := http.NewServeMux()
+	registerAppRoutes(mux)
+	handler := setupGate(profileGate(accessGate(mux)))
+
+	// 1) Adult with same PIN as Guardian unlocking personal action ("theme") gets a personal session, NEVER Guardian elevation.
+	loginSame := familyCall(t, handleProfileLogin, "POST", "/api/profiles/login", map[string]string{"id": adultSame.Profile.ID, "pin": "7392"}, nil)
+	if loginSame.Code != 200 {
+		t.Fatalf("login adultSame: %d %s", loginSame.Code, loginSame.Body.String())
+	}
+	sameCookie := loginSame.Result().Cookies()[0]
+	unlockPersonal := profileTestCall(t, handler, "POST", "/api/access/unlock", map[string]any{
+		"pin": "7392", "actions": []string{"theme"}, "remember": true,
+	}, []*http.Cookie{sameCookie}, nil)
+	if unlockPersonal.Code != 200 {
+		t.Fatalf("adult personal theme unlock: %d %s", unlockPersonal.Code, unlockPersonal.Body.String())
+	}
+	var famCookie *http.Cookie
+	for _, c := range unlockPersonal.Result().Cookies() {
+		if c.Name == "gameshelf-family" {
+			famCookie = c
+		}
+	}
+	accessMu.Lock()
+	sessGuardian := accessSessions[famCookie.Value].GuardianID
+	accessMu.Unlock()
+	if sessGuardian != "user:"+adultSame.Profile.ID {
+		t.Fatalf("Adult same-PIN escalated to Guardian session %q", sessGuardian)
+	}
+	if w := profileTestCall(t, handler, "GET", "/api/profiles?manage=1", nil, []*http.Cookie{sameCookie, famCookie}, nil); w.Code != 423 {
+		t.Fatalf("Adult personal session reached manage profiles: %d %s", w.Code, w.Body.String())
+	}
+
+	// 2) Adult personal PIN (1111) can NEVER authorize Guardian-managed actions (admin, sources, logs, healthView, etc.).
+	loginDiff := familyCall(t, handleProfileLogin, "POST", "/api/profiles/login", map[string]string{"id": adultDiff.Profile.ID, "pin": "1111"}, nil)
+	diffCookie := loginDiff.Result().Cookies()[0]
+	for _, action := range []string{"admin", "sources", "logs", "healthView", "libraryManager", "setup"} {
+		w := profileTestCall(t, handler, "POST", "/api/access/unlock", map[string]any{
+			"pin": "1111", "actions": []string{action}, "remember": false,
+		}, []*http.Cookie{diffCookie}, nil)
+		if w.Code != 401 {
+			t.Fatalf("Adult personal PIN authorized Guardian-managed %s: got %d %s", action, w.Code, w.Body.String())
+		}
+	}
+
+	// 3) Role saves and migration clamp all Guardian-managed actions on non-Guardian roles to guardian/disable.
+	if w := familyUnlock(t, "7392", []string{"admin"}, fc); w.Code != 200 {
+		t.Fatalf("guardian unlock: %d %s", w.Code, w.Body.String())
+	}
+	weakRules := map[string]accessRule{
+		"admin":          {Mode: "allow"},
+		"libraryManager": {Mode: "pin"},
+		"sources":        {Mode: "allow"},
+		"storage":        {Mode: "pin"},
+		"refresh":        {Mode: "allow"},
+		"health":         {Mode: "pin"},
+		"healthView":     {Mode: "allow"},
+		"logging":        {Mode: "pin"},
+		"logs":           {Mode: "allow"},
+		"setup":          {Mode: "pin"},
+		"export":         {Mode: "allow"},
+		"restore":        {Mode: "pin"},
+		"wipe":           {Mode: "disable"},
+		"theme":          {Mode: "allow"},
+	}
+	roleRes := familyCall(t, handleProfiles, "POST", "/api/profiles", map[string]any{
+		"operation": "role",
+		"role":      familyRole{ID: "adult", Name: "Adult", Template: "adult", Rules: weakRules},
+	}, fc)
+	if roleRes.Code != 200 {
+		t.Fatalf("save adult role: %d %s", roleRes.Code, roleRes.Body.String())
+	}
+	profileMu.Lock()
+	db, _ := readProfileDBLocked()
+	savedAdult := db.Roles["adult"]
+	profileMu.Unlock()
+	for _, action := range guardianManagedActions {
+		if _, ok := accessActions[action]; !ok {
+			continue
+		}
+		got := savedAdult.Rules[action].Mode
+		if got != "guardian" {
+			t.Fatalf("expected Guardian-managed action %s clamped to guardian on Adult role, got %q", action, got)
+		}
+	}
+	if savedAdult.Rules["theme"].Mode != "allow" {
+		t.Fatalf("expected non-Guardian-managed theme to remain allow, got %q", savedAdult.Rules["theme"].Mode)
 	}
 }

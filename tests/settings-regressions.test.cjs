@@ -90,9 +90,10 @@ test('stored Guardian PIN leaves shared-shelf revert open but still protects re-
   review.click();await waitForUI(()=>$('revert-settings-dialog').open,'unlocked review');
   result.pin=$('pin-dialog').open;
   $('revert-cancel').click();await pause();
-  accessState.grants.admin=new Date(Date.now()+60000).toISOString();await GameShelfAccess.refresh();
   await GameShelfAccess.openFamily();window.forceProfileNeeded=true;
-  $('profiles-enabled').click();await waitForUI(()=>profileState.enabled&&!$('profiles-enabled').disabled,'re-enable');
+  $('profiles-enabled').click();await waitForUI(()=>$('pin-dialog').open,'re-enable Guardian PIN prompt');
+  $('pin-entry').value='7392';$('pin-form').dispatchEvent(new Event('submit',{cancelable:true}));
+  await waitForUI(()=>profileState.enabled&&!$('profiles-enabled').disabled,'re-enable');
   result.hub=$('family-controls-dialog').open&&!$('profile-picker').open;
   $('family-controls-close').click();await waitForUI(()=>!$('family-controls-dialog').open,'back to settings');
   await waitForUI(()=>!$('profile-switcher').hidden,'profile state refreshed');

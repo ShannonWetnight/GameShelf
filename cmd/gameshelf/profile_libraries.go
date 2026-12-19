@@ -14,9 +14,16 @@ type libraryView struct {
 }
 
 func libraryViewHealthAllowed(r *http.Request) bool {
-	policy, _, err := currentAccessPolicy()
+	enabled, profErr := profilesEnabledForRequest(r)
+	if profErr != nil {
+		return false
+	}
+	policy, hasPIN, err := currentAccessPolicy()
 	if err != nil {
 		return false
+	}
+	if !enabled && hasPIN {
+		return true
 	}
 	policy = combinedAccessPolicy(r, policy)
 	for _, action := range accessDependencies(policy, []string{"healthView"}, true) {

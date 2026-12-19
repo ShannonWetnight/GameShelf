@@ -36,7 +36,9 @@ func TestTwoGuardiansUniqueAssociationsAndProfileBoundApproval(t *testing.T) {
 	setupFreshServer(t)
 	c := familyCreate(t, nil)
 	c = secondGuardianForTest(t, c)
-	familyUnlock(t, "7392", []string{"admin"}, c)
+	if w := familyUnlockGuardian(t, "7392", "guardian-1", []string{"admin"}, c); w.Code != 200 {
+		t.Fatal(w.Code, w.Body.String())
+	}
 	p := familyProfile{Nickname: "First Guardian", Roles: []string{"administrator"}, UsesGuardianPIN: true, GuardianID: "guardian-1", AllLibraries: true, AllGames: true}
 	w := familyCall(t, handleProfiles, "POST", "/api/profiles", map[string]any{"operation": "linkGuardian", "profile": p}, c)
 	if w.Code != 200 {
@@ -65,14 +67,19 @@ func TestTwoGuardiansUniqueAssociationsAndProfileBoundApproval(t *testing.T) {
 			t.Fatal(entry.pin, w.Code, w.Body.String())
 		}
 	}
-	shared := familyCall(t, handleAccessUnlock, "POST", "/api/access/unlock", map[string]any{"pin": "8642", "actions": []string{"admin", "theme"}}, c)
+	// Omitting guardianID with 2 Guardians returns 400 guardian_required; explicit guardian-2 authorizes even while guardian-1 is signed in (Switch Profile -> Family Controls).
+	ambiguous := familyCall(t, handleAccessUnlock, "POST", "/api/access/unlock", map[string]any{"pin": "8642", "actions": []string{"admin", "theme"}}, c)
+	if ambiguous.Code != 400 {
+		t.Fatal("ambiguous 2-Guardian unlock did not require guardianID", ambiguous.Code, ambiguous.Body.String())
+	}
+	shared := familyCall(t, handleAccessUnlock, "POST", "/api/access/unlock", map[string]any{"pin": "8642", "guardianID": "guardian-2", "actions": []string{"admin", "theme"}, "remember": true}, c)
 	if shared.Code != 200 {
-		t.Fatal("second Guardian cannot approve shared shelf", shared.Code)
+		t.Fatal("second Guardian cannot approve with explicit guardianID", shared.Code, shared.Body.String())
 	}
 	guarded := profileGate(http.HandlerFunc(handleProfiles))
-	wrong := profileTestCall(t, guarded, "GET", "/api/profiles?manage=1", nil, []*http.Cookie{pc, c}, nil)
-	if wrong.Code != 423 {
-		t.Fatal("another Guardian grant authorized management under active Guardian profile", wrong.Code, wrong.Body.String())
+	cross := profileTestCall(t, guarded, "GET", "/api/profiles?manage=1", nil, []*http.Cookie{pc, c}, nil)
+	if cross.Code != 200 {
+		t.Fatal("explicit second Guardian grant did not authorize Family Controls while first Guardian signed in", cross.Code, cross.Body.String())
 	}
 
 	record, _ := readPINRecord()
@@ -306,8 +313,18 @@ func TestHiddenGuardianRemainsManageableAndProfileLogsDefaultOn(t *testing.T) {
 		t.Fatal(saved.Code, saved.Body.String())
 	}
 	picker := familyCall(t, handleProfiles, "GET", "/api/profiles", nil, nil)
-	if strings.Contains(picker.Body.String(), "Hidden Guardian") {
-		t.Fatal("hidden profile exposed")
+	var pickerBody struct {
+		Profiles  []map[string]any        `json:"profiles"`
+		Guardians []publicGuardianSummary `json:"guardians"`
+	}
+	if err := json.Unmarshal(picker.Body.Bytes(), &pickerBody); err != nil {
+		t.Fatal(err)
+	}
+	if len(pickerBody.Profiles) != 0 {
+		t.Fatal("hidden profile exposed in regular profile picker", pickerBody.Profiles)
+	}
+	if len(pickerBody.Guardians) != 1 || pickerBody.Guardians[0].ID != "guardian-1" {
+		t.Fatal("hidden Guardian missing from Guardian selector summary", pickerBody.Guardians)
 	}
 	manager := familyCall(t, handleProfiles, "GET", "/api/profiles?manage=1", nil, c)
 	if !strings.Contains(manager.Body.String(), "Hidden Guardian") {

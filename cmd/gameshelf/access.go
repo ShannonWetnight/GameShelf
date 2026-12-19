@@ -148,6 +148,7 @@ type pinPermit struct {
 	Expires time.Time
 }
 type pinRequestKey struct{}
+type profilesEnabledKey struct{}
 type pinApproval struct {
 	Session *pinSession
 	Epoch   uint64
@@ -375,16 +376,71 @@ func profileSessionAuthorizes(r *http.Request, action, mode string) bool {
 	return action == "settings" && mode == "pin" && profileSessionHasPIN(r)
 }
 
+func profilesEnabledForRequest(r *http.Request) (bool, error) {
+	if r != nil {
+		if enabled, ok := r.Context().Value(profilesEnabledKey{}).(bool); ok {
+			return enabled, nil
+		}
+	}
+	profileMu.Lock()
+	db, err := readProfileDBLocked()
+	profileMu.Unlock()
+	if err != nil {
+		return true, err
+	}
+	return db.Enabled, nil
+}
+
+func isSavedProfileAdminRequest(r *http.Request, actions []string) bool {
+	if r == nil {
+		return false
+	}
+	path := r.URL.Path
+	switch {
+	case path == "/api/profiles":
+		return r.Method != http.MethodGet || r.URL.Query().Get("manage") == "1"
+	case path == "/api/profiles/catalog":
+		return true
+	case path == "/api/access":
+		return r.Method != http.MethodGet || r.URL.Query().Get("manage") == "1"
+	case path == "/api/access/enter":
+		return len(actions) == 1 && actions[0] == "admin"
+	case path == "/api/library-backup":
+		return r.URL.Query().Get("profiles") == "1"
+	case path == "/api/library-restore":
+		return r.URL.Query().Get("apply") == "1" && r.URL.Query().Get("profiles") == "1"
+	}
+	return false
+}
+
 func checkAccess(w http.ResponseWriter, r *http.Request, actions []string) bool {
 	policy, hasPIN, err := currentAccessPolicy()
 	if err != nil {
 		writeAccessError(w, 503, "access_unavailable", nil, "Family controls could not be read. Ask the server owner to check saved data.")
 		return false
 	}
+	enabled, profErr := profilesEnabledForRequest(r)
+	if profErr != nil {
+		writeAccessError(w, 503, "access_unavailable", nil, "Family profiles could not be read. Ask the server owner to check saved data.")
+		return false
+	}
+	// When Family Profiles are disabled, retained family-pin.json rules must never
+	// lock ordinary shared-shelf operations. Only saved profile / Guardian management
+	// and profile backups/restores remain Guardian-protected.
+	if !enabled && hasPIN {
+		if !isSavedProfileAdminRequest(r, actions) {
+			return true
+		}
+		if hasPINGrant(r, "admin") || usePINPermit(w, r, []string{"admin"}) {
+			return true
+		}
+		writeAccessError(w, 423, "pin_required", []string{"admin"}, "Enter a GameShelf Guardian PIN to continue.")
+		return false
+	}
 	policy = combinedAccessPolicy(r, policy)
 	wipeApproved := r.URL.Path == "/api/server-settings/reset" && hasWipeLease(r)
 	// Shared-shelf reset and revert skip PIN prompts, but explicit denials still apply.
-	sharedShelfReset := (r.URL.Path == "/api/server-settings/reset" || r.URL.Path == "/api/server-settings/revert" || r.Context().Value(wipeEntryKey{}) == true) && !wipeRequiresPIN()
+	sharedShelfReset := (r.URL.Path == "/api/server-settings/reset" || r.URL.Path == "/api/server-settings/revert" || r.Context().Value(wipeEntryKey{}) == true) && !enabled
 	required := []string{}
 	seen := map[string]bool{}
 	for _, action := range actions {
@@ -402,7 +458,7 @@ func checkAccess(w http.ResponseWriter, r *http.Request, actions []string) bool 
 		if action == "wipe" && mode != "disable" && hasPIN {
 			mode = "guardian"
 		}
-		if (action == "export" || action == "restore") && mode == "guardian" && !wipeRequiresPIN() {
+		if (action == "export" || action == "restore") && mode == "guardian" && !enabled {
 			mode = "allow"
 		}
 		if mode == "disable" {
@@ -656,9 +712,10 @@ func handleAccessUnlock(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	var request struct {
-		PIN      string   `json:"pin"`
-		Actions  []string `json:"actions"`
-		Remember bool     `json:"remember"`
+		PIN        string   `json:"pin"`
+		GuardianID string   `json:"guardianID"`
+		Actions    []string `json:"actions"`
+		Remember   bool     `json:"remember"`
 	}
 	decoder := json.NewDecoder(http.MaxBytesReader(w, r.Body, 2048))
 	decoder.DisallowUnknownFields()
@@ -676,11 +733,6 @@ func handleAccessUnlock(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 	}
-	if !allowPINAttempt(r) {
-		w.Header().Set("Retry-After", "60")
-		writeAccessError(w, 429, "pin_rate_limited", nil, "Too many PIN attempts. Wait one minute and try again.")
-		return
-	}
 	accessConfigMu.Lock()
 	defer accessConfigMu.Unlock()
 	record, err := readPINRecord()
@@ -692,22 +744,55 @@ func handleAccessUnlock(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, "Create a family PIN first.", 409)
 		return
 	}
-	matched := matchGuardianPIN(record, request.PIN, guardianConstraint(r))
-	if matched == "" {
-		if view := profileView(r); view != nil && !view.Profile.UsesGuardianPIN && profileRequiresPIN(view.Profile) && profilePINMatches(view.Profile, request.PIN) {
-			personal := true
-			for _, action := range request.Actions {
-				if requiresGuardianPIN(r, action) {
-					personal = false
-				}
-			}
-			if personal {
-				matched = "user:" + view.Profile.ID
-			}
+	needsGuardian := request.GuardianID != ""
+	for _, action := range request.Actions {
+		if requiresGuardianPIN(r, action) {
+			needsGuardian = true
+			break
 		}
 	}
+	creds := guardianCredentials(record)
+	targetGuardianSlot := ""
+	if needsGuardian {
+		if request.GuardianID != "" {
+			if (request.GuardianID != "guardian-1" && request.GuardianID != "guardian-2") || func() bool { _, ok := guardianCredentialByID(record, request.GuardianID); return !ok }() {
+				http.Error(w, "Choose a valid GameShelf Guardian.", 400)
+				return
+			}
+			targetGuardianSlot = request.GuardianID
+		} else if len(creds) == 1 {
+			targetGuardianSlot = creds[0].ID
+		} else {
+			writeAccessError(w, 400, "guardian_required", request.Actions, "Choose which GameShelf Guardian is authorizing this PIN.")
+			return
+		}
+	} else if view := profileView(r); view == nil {
+		if len(creds) == 1 {
+			targetGuardianSlot = creds[0].ID
+		} else {
+			writeAccessError(w, 400, "guardian_required", request.Actions, "Choose which GameShelf Guardian is authorizing this PIN.")
+			return
+		}
+	} else if view.Profile.UsesGuardianPIN {
+		targetGuardianSlot = guardianID(view.Profile.GuardianID)
+	}
+	if !allowPINAttempt(r) {
+		w.Header().Set("Retry-After", "60")
+		writeAccessError(w, 429, "pin_rate_limited", nil, "Too many PIN attempts. Wait one minute and try again.")
+		return
+	}
+	matched := ""
+	if targetGuardianSlot != "" {
+		matched = matchGuardianPIN(record, request.PIN, targetGuardianSlot)
+	} else if view := profileView(r); view != nil && !view.Profile.UsesGuardianPIN && profileRequiresPIN(view.Profile) && profilePINMatches(view.Profile, request.PIN) {
+		matched = "user:" + view.Profile.ID
+	}
 	if matched == "" {
-		logEvent("profile", "Guardian PIN attempt rejected")
+		if targetGuardianSlot != "" {
+			logEvent("profile", "Guardian PIN attempt rejected (%s)", targetGuardianSlot)
+		} else {
+			logEvent("profile", "Profile PIN attempt rejected")
+		}
 		writeAccessError(w, 401, "pin_incorrect", nil, "That PIN did not match. Try again.")
 		return
 	}
@@ -766,8 +851,12 @@ func handleAccessUnlock(w http.ResponseWriter, r *http.Request) {
 		session.Permits[token] = pinPermit{Actions: actions, Expires: until}
 	}
 	accessMu.Unlock()
+	reply := map[string]any{"unlocked": request.Actions, "expiresAt": until, "remembered": remembered, "token": token}
+	if !strings.HasPrefix(matched, "user:") {
+		reply["guardianID"] = matched
+	}
 	w.Header().Set("Content-Type", "application/json")
-	json.NewEncoder(w).Encode(map[string]any{"unlocked": request.Actions, "expiresAt": until, "remembered": remembered, "token": token})
+	json.NewEncoder(w).Encode(reply)
 	logEvent("profile", "%s authenticated for %d action(s)", matched, len(request.Actions))
 }
 func handleAccess(w http.ResponseWriter, r *http.Request) {
@@ -778,13 +867,24 @@ func handleAccess(w http.ResponseWriter, r *http.Request) {
 			http.Error(w, "Family controls unavailable.", 503)
 			return
 		}
+		profilesEnabled, profErr := profilesEnabledForRequest(r)
+		if profErr != nil {
+			http.Error(w, "Family profiles unavailable.", 503)
+			return
+		}
 		if r.URL.Query().Get("manage") == "1" {
 			if !checkAccess(w, r, []string{"admin"}) {
 				return
 			}
+		} else if !profilesEnabled && configured {
+			var rem *pinRemembrance
+			if policy != nil {
+				rem = policy.Remember
+			}
+			policy = &accessPolicy{Rules: map[string]accessRule{}, Remember: rem}
 		} else {
 			policy = combinedAccessPolicy(r, policy)
-			if policy != nil && !wipeRequiresPIN() {
+			if policy != nil && !profilesEnabled {
 				filtered := &accessPolicy{Rules: make(map[string]accessRule, len(policy.Rules)), Remember: policy.Remember}
 				for action, rule := range policy.Rules {
 					if (action == "export" || action == "restore" || action == "wipe") && rule.Mode == "guardian" {
@@ -807,13 +907,13 @@ func handleAccess(w http.ResponseWriter, r *http.Request) {
 		}
 		accessMu.Unlock()
 		w.Header().Set("Content-Type", "application/json")
-		json.NewEncoder(w).Encode(map[string]any{"guardians": publicGuardians(), "configured": configured, "guardianProfile": func() bool { view := profileView(r); return view != nil && view.Profile.UsesGuardianPIN }(), "policy": policy, "actions": accessActions, "levels": accessDefaultLevels, "groups": func() map[string]string {
+		json.NewEncoder(w).Encode(map[string]any{"guardians": publicGuardians(), "configured": configured, "profilesEnabled": profilesEnabled, "guardianManagedActions": guardianManagedActions, "guardianProfile": func() bool { view := profileView(r); return view != nil && view.Profile.UsesGuardianPIN }(), "policy": policy, "actions": accessActions, "levels": accessDefaultLevels, "groups": func() map[string]string {
 			groups := map[string]string{}
 			for action := range accessActions {
 				groups[action] = accessGroup(action)
 			}
 			return groups
-		}(), "grants": grants, "personalPIN": profileView(r) != nil && profileRequiresPIN(profileView(r).Profile), "sessionPIN": configured && profileSessionHasPIN(r)})
+		}(), "grants": grants, "personalPIN": profileView(r) != nil && profileRequiresPIN(profileView(r).Profile), "sessionPIN": configured && profilesEnabled && profileSessionHasPIN(r)})
 		return
 	}
 	if r.Method != "PUT" && r.Method != "DELETE" {
@@ -974,6 +1074,12 @@ func handleAccess(w http.ResponseWriter, r *http.Request) {
 	if request.Policy.Rules == nil {
 		request.Policy.Rules = map[string]accessRule{}
 	}
+	for action, rule := range request.Policy.Rules {
+		if isGuardianManagedAction(action) && rule.Mode == "pin" {
+			rule.Mode = "guardian"
+			request.Policy.Rules[action] = rule
+		}
+	}
 	admin := request.Policy.Rules["admin"]
 	admin.Mode = "guardian"
 	admin.Hidden = false
@@ -1102,6 +1208,11 @@ func handleAccessEnter(w http.ResponseWriter, r *http.Request) {
 				return
 			}
 			actions = []string{"wipe"}
+		} else if value.Action != "admin" {
+			if enabled, profErr := profilesEnabledForRequest(r); profErr == nil && !enabled {
+				w.WriteHeader(http.StatusNoContent)
+				return
+			}
 		}
 		issueMenuLease(w, r, actions)
 		return

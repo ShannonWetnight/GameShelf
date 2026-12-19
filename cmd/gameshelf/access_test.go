@@ -42,6 +42,10 @@ func familyUnlock(t *testing.T, pin string, actions []string, cookie *http.Cooki
 	t.Helper()
 	return familyCall(t, handleAccessUnlock, "POST", "/api/access/unlock", map[string]any{"pin": pin, "actions": actions, "remember": true}, cookie)
 }
+func familyUnlockGuardian(t *testing.T, pin, gid string, actions []string, cookie *http.Cookie) *httptest.ResponseRecorder {
+	t.Helper()
+	return familyCall(t, handleAccessUnlock, "POST", "/api/access/unlock", map[string]any{"pin": pin, "guardianID": gid, "actions": actions, "remember": true}, cookie)
+}
 func familyGate(t *testing.T, path, method string, body any, cookie *http.Cookie) *httptest.ResponseRecorder {
 	t.Helper()
 	var data bytes.Buffer
@@ -59,6 +63,7 @@ func familyGate(t *testing.T, path, method string, body any, cookie *http.Cookie
 func TestFamilyPINScopesDisableIsolationAndSecrets(t *testing.T) {
 	setupFreshServer(t)
 	cookie := familyCreate(t, map[string]accessRule{"favoriteRemove": {"pin", false, ""}, "covers": {"disable", false, ""}, "theme": {"pin", true, ""}, "health": {"disable", false, ""}})
+	enableProfilesForTest(t)
 	for _, path := range []string{"/api/favorite/game", "/api/covers/game", "/api/cover-fit/game"} {
 		r := familyGate(t, path, "PUT", map[string]bool{"favorite": false}, nil)
 		if r.Code != 423 && r.Code != 403 {
@@ -108,6 +113,11 @@ func TestFamilyPINScopesDisableIsolationAndSecrets(t *testing.T) {
 	if r := familyCall(t, handleAccess, "DELETE", "/api/access", nil, nil); r.Code != 423 {
 		t.Fatal("unprotected PIN removal", r.Code)
 	}
+	profileMu.Lock()
+	dbOff, _ := readProfileDBLocked()
+	dbOff.Enabled = false
+	saveProfileDBLocked(dbOff, false)
+	profileMu.Unlock()
 	familyUnlock(t, "7392", []string{"admin"}, cookie)
 	if r := familyCall(t, handleAccess, "DELETE", "/api/access", nil, cookie); r.Code != 200 {
 		t.Fatal(r.Code, r.Body.String())
@@ -122,6 +132,7 @@ func TestFamilyPreventsResetRestoreAndPreferenceDeletionBypass(t *testing.T) {
 	configuredSettings.Preferences = map[string]string{"theme": "dark", "settings-level": "basic"}
 	settingsMu.Unlock()
 	cookie := familyCreate(t, map[string]accessRule{"theme": {"pin", false, ""}, "sources": {"pin", false, ""}, "favoriteRemove": {"disable", false, ""}})
+	enableProfilesForTest(t)
 	settingsMu.RLock()
 	value := configuredSettings
 	settingsMu.RUnlock()
@@ -141,7 +152,7 @@ func TestFamilyPreventsResetRestoreAndPreferenceDeletionBypass(t *testing.T) {
 		t.Fatal(r.Code, r.Body.String())
 	}
 	policy, configured, err := currentAccessPolicy()
-	if err != nil || !configured || policyMode(policy, "sources") != "pin" {
+	if err != nil || !configured || policyMode(policy, "sources") != "guardian" {
 		t.Fatal("policy replaced", err)
 	}
 	if r := familyCall(t, handleResetServerSettings, "POST", "/api/server-settings/reset", map[string]any{"confirm": "Game Over", "acknowledgeBackup": true}, cookie); r.Code != 403 {
@@ -155,6 +166,7 @@ func TestFamilyPreventsResetRestoreAndPreferenceDeletionBypass(t *testing.T) {
 func TestFamilyAttemptLimitsAndCorruptionFailClosed(t *testing.T) {
 	setupFreshServer(t)
 	cookie := familyCreate(t, map[string]accessRule{"downloads": {"pin", false, ""}})
+	enableProfilesForTest(t)
 	for i := 0; i < 6; i++ {
 		if r := familyUnlock(t, "0000", []string{"downloads"}, cookie); r.Code != 401 {
 			t.Fatal(i, r.Code)
@@ -242,6 +254,7 @@ func TestFamilyInitialCreationRaceAndPINChangeInvalidateOtherSessions(t *testing
 	if success != 1 || blocked != 1 {
 		t.Fatal("initial PIN overwritten by concurrent creation", success, blocked)
 	}
+	enableProfilesForTest(t)
 	second := familyCall(t, handleAccess, "GET", "/api/access", nil, nil).Result().Cookies()[0]
 	familyUnlock(t, "7392", []string{"downloads"}, second)
 	familyUnlock(t, "7392", []string{"admin"}, cookie)
@@ -275,6 +288,7 @@ func TestFamilyCSRFAndCorruptStoreCannotChangeRules(t *testing.T) {
 func TestFamilyRejectsAmbiguousJSONBeforeAuthorization(t *testing.T) {
 	setupFreshServer(t)
 	familyCreate(t, map[string]accessRule{"theme": {"disable", false, ""}, "favoriteAdd": {"disable", false, ""}, "titles": {"disable", false, ""}})
+	enableProfilesForTest(t)
 	settingsMu.RLock()
 	value := configuredSettings
 	settingsMu.RUnlock()
@@ -365,6 +379,7 @@ func TestCoverSourceEnforcesCoversAuthorization(t *testing.T) {
 	}
 
 	cookie := familyCreate(t, map[string]accessRule{"covers": {Mode: "disable"}})
+	enableProfilesForTest(t)
 	if w := fetchCover(cookie); w.Code != http.StatusForbidden {
 		t.Fatalf("disabled covers allowed /api/cover-source/: got %d %s", w.Code, w.Body.String())
 	}

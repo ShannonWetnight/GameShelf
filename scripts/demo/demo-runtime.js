@@ -232,6 +232,12 @@
     imageExpand: 'advanced', libraryManager: 'advanced', logging: 'advanced', wipe: 'advanced', admin: 'advanced'
   };
 
+  const GUARDIAN_MANAGED_ACTIONS = [
+    'admin', 'wipe', 'export', 'restore', 'revert',
+    'libraryManager', 'sources', 'storage', 'refresh',
+    'health', 'healthView', 'logging', 'logs', 'setup'
+  ];
+
   const ACCESS_GROUPS = {};
   for (const action of Object.keys(ACCESS_ACTIONS)) {
     if (['settings', 'advanced'].includes(action)) ACCESS_GROUPS[action] = 'Settings access';
@@ -638,20 +644,47 @@
       return libs;
     }
 
+    function publicGuardiansSummary() {
+      return (state.access.guardians || []).slice(0, 2).map(g => {
+        const linked = state.profiles.profiles.find(p => p.usesGuardianPIN && (p.guardianID || 'guardian-1') === g.id);
+        return {
+          id: g.id,
+          name: linked?.nickname || g.name || (g.id === 'guardian-2' ? 'Guardian 2' : 'Guardian 1'),
+          avatar: linked ? (linked.avatar || '') : 'builtin:ember-knight',
+          profileID: linked?.id || '',
+          standalone: !linked
+        };
+      });
+    }
+
+    function enforceGuardianManagedDemoRules(roleId, rules) {
+      if (roleId === 'administrator' || !rules) return;
+      for (const action of GUARDIAN_MANAGED_ACTIONS) {
+        if (!Object.hasOwn(ACCESS_ACTIONS, action)) continue;
+        const rule = { ...(rules[action] || {}) };
+        if (action === 'wipe') rule.mode = 'guardian';
+        else if (rule.mode !== 'disable') rule.mode = 'guardian';
+        rules[action] = rule;
+      }
+    }
+
     function effectiveRulesForActive() {
+      if (!state.profiles.enabled) return {};
       const shared = clone(state.access.policy?.rules || {});
       const active = getActiveProfile();
-      if (!state.profiles.enabled || !active) return shared;
+      if (!active) return shared;
       const roleId = active.roles?.[0];
       if (active.usesGuardianPIN || roleId === 'administrator') {
         return { wipe: { mode: 'guardian', hidden: false } };
       }
       const role = state.profiles.roles[roleId];
-      if (!role?.rules) return shared;
       const merged = clone(shared);
-      for (const [action, rule] of Object.entries(role.rules)) {
-        merged[action] = { ...(merged[action] || {}), ...rule };
+      if (role?.rules) {
+        for (const [action, rule] of Object.entries(role.rules)) {
+          merged[action] = { ...(merged[action] || {}), ...rule };
+        }
       }
+      enforceGuardianManagedDemoRules(roleId, merged);
       return merged;
     }
 
@@ -739,7 +772,9 @@
       const isGuardian = Boolean(active?.usesGuardianPIN);
       return {
         configured: state.access.configured,
-        guardians: clone(state.access.guardians),
+        profilesEnabled: state.profiles.enabled,
+        guardianManagedActions: GUARDIAN_MANAGED_ACTIONS,
+        guardians: publicGuardiansSummary(),
         policy: {
           rules,
           remember: clone(state.access.policy?.remember || { enabled: true, minutes: 5 })
@@ -748,7 +783,7 @@
         groups: ACCESS_GROUPS,
         levels: ACCESS_LEVELS,
         grants: clone(state.access.grants || {}),
-        sessionPIN: Boolean(active && state.profiles.activeSessionPIN),
+        sessionPIN: Boolean(state.profiles.enabled && active && state.profiles.activeSessionPIN),
         guardianProfile: isGuardian,
         personalPIN: Boolean(active && !isGuardian && active.pinRequired !== false)
       };
@@ -772,7 +807,8 @@
         needsProfile: Boolean(state.profiles.enabled && !active),
         active: active ? sanitizeProfile(active) : null,
         profiles: list,
-        guardians: clone(state.access.guardians),
+        guardians: publicGuardiansSummary(),
+        guardianConfigured: state.access.configured,
         roleNames,
         roleColors,
         hasProfileData: state.profiles.profiles.length > 0,
@@ -785,13 +821,15 @@
         base.actions = ACCESS_ACTIONS;
         base.groups = ACCESS_GROUPS;
         base.levels = ACCESS_LEVELS;
-        base.pinProtectedActions = ['settings', 'advanced', 'admin', 'libraryManager', 'sources', 'storage', 'refresh', 'logging', 'health', 'covers', 'titles', 'metadata'];
+        base.pinProtectedActions = ['settings', 'advanced', 'admin', 'libraryManager', 'sources', 'storage', 'refresh', 'logging', 'logs', 'health', 'healthView', 'covers', 'titles', 'metadata'];
+        base.guardianManagedActions = GUARDIAN_MANAGED_ACTIONS;
       }
       return base;
     }
 
     function actionMode(action) {
       if (action === 'admin') return state.access.configured ? 'guardian' : 'allow';
+      if (!state.profiles.enabled && state.access.configured) return 'allow';
       const rules = effectiveRulesForActive();
       const m = rules[action]?.mode || 'allow';
       if (action === 'wipe') return m === 'disable' ? 'disable' : (state.access.configured && state.profiles.enabled ? 'guardian' : 'allow');
@@ -799,7 +837,7 @@
       return m;
     }
 
-    function guardActions(actions, headers) {
+    function guardActions(actions, headers, { requireFresh = false } = {}) {
       const blocked = actions.find(a => actionMode(a) === 'disable');
       if (blocked) {
         return jsonResponse({
@@ -814,18 +852,21 @@
       const needed = actions.filter(action => {
         const m = actionMode(action);
         if (!['pin', 'guardian'].includes(m)) return false;
-        if (action === 'settings' && m === 'pin' && state.access.configured && state.profiles.activeSessionPIN) return false;
-        if (action !== 'wipe' && Date.parse(state.access.grants[action] || '') > now) return false;
-        if (action !== 'wipe' && leaseHeader && menuLease && leaseHeader === menuLease.lease && Date.parse(menuLease.expiresAt) > now && menuLease.gates[action]) return false;
+        if (!requireFresh && action === 'settings' && m === 'pin' && state.access.configured && state.profiles.enabled && state.profiles.activeSessionPIN) return false;
+        if (!requireFresh && action !== 'wipe' && Date.parse(state.access.grants[action] || '') > now) return false;
+        if (!requireFresh && action !== 'wipe' && leaseHeader && menuLease && leaseHeader === menuLease.lease && Date.parse(menuLease.expiresAt) > now && menuLease.gates[action]) return false;
         return true;
       });
       if (!needed.length) return null;
       if (!state.access.configured) {
         return jsonResponse({ code: 'pin_setup_required', actions: needed, message: 'Create a Guardian PIN first.' }, 428);
       }
-      if (pinHeader && permits[pinHeader] && needed.every(a => permits[pinHeader].includes(a))) {
+      const permitEntry = pinHeader && permits[pinHeader];
+      const permitActions = Array.isArray(permitEntry) ? permitEntry : permitEntry?.actions;
+      if (permitActions && needed.every(a => permitActions.includes(a))) {
+        const guardianID = Array.isArray(permitEntry) ? '' : (permitEntry.guardianID || '');
         delete permits[pinHeader];
-        return new Response(null, { status: 204, headers: { 'X-GameShelf-PIN-Consumed': 'true' } });
+        return new Response(null, { status: 204, headers: { 'X-GameShelf-PIN-Consumed': 'true', ...(guardianID ? { 'X-Demo-Guardian': guardianID } : {}) } });
       }
       return jsonResponse({ code: 'pin_required', actions: needed, message: 'Enter PIN to continue.' }, 423);
     }
@@ -835,10 +876,21 @@
       if (specificGuardianId) {
         return state.access.guardianPins[specificGuardianId] === pin;
       }
-      if (Object.values(state.access.guardianPins).includes(pin)) return true;
-      if (!guardianOnly) {
-        const active = getActiveProfile();
-        if (active && !active.usesGuardianPIN && state.profiles.profilePins[active.id] === pin) return true;
+      if (guardianOnly) {
+        if (state.access.guardians.length === 1) {
+          return state.access.guardianPins[state.access.guardians[0].id] === pin;
+        }
+        return false;
+      }
+      const active = getActiveProfile();
+      if (active && !active.usesGuardianPIN) {
+        return active.pinRequired !== false && state.profiles.profilePins[active.id] === pin;
+      }
+      if (active && active.usesGuardianPIN) {
+        return state.access.guardianPins[active.guardianID || 'guardian-1'] === pin;
+      }
+      if (state.access.guardians.length === 1) {
+        return state.access.guardianPins[state.access.guardians[0].id] === pin;
       }
       return false;
     }
@@ -1574,8 +1626,20 @@
       if (pathname === '/api/access/unlock' && method === 'POST') {
         const payload = JSON.parse(await readBodyAsText(body) || '{}');
         const actions = Array.isArray(payload.actions) ? payload.actions : [];
-        const guardianOnly = actions.some(a => a === 'admin' || a === 'wipe' || actionMode(a) === 'guardian');
-        if (!verifyPin(payload.pin, guardianOnly)) {
+        const guardianOnly = Boolean(payload.guardianID) || actions.some(a => GUARDIAN_MANAGED_ACTIONS.includes(a) || actionMode(a) === 'guardian');
+        let targetGuardianId = payload.guardianID || '';
+        if (guardianOnly) {
+          if (targetGuardianId) {
+            if (!state.access.guardians.some(g => g.id === targetGuardianId)) {
+              return textResponse('Choose a valid GameShelf Guardian.', 400);
+            }
+          } else if (state.access.guardians.length === 1) {
+            targetGuardianId = state.access.guardians[0].id;
+          } else if (state.access.guardians.length >= 2) {
+            return jsonResponse({ code: 'guardian_required', actions, message: 'Choose which GameShelf Guardian is authorizing this PIN.' }, 400);
+          }
+        }
+        if (!verifyPin(payload.pin, guardianOnly, targetGuardianId)) {
           return jsonResponse({ message: `That PIN did not match. (Demo Guardian PIN is ${DEFAULT_DEMO_PIN}.)` }, 401);
         }
         const rem = state.access.policy?.remember || { enabled: true, minutes: 5 };
@@ -1587,10 +1651,10 @@
           saveState();
         } else {
           token = 'demo-permit-' + (++permitSeq);
-          permits[token] = actions;
+          permits[token] = { actions, guardianID: targetGuardianId };
         }
         appendLog('profile', `PIN unlocked (${actions.join(', ') || 'access'})`);
-        return jsonResponse({ unlocked: actions, expiresAt, remembered, token });
+        return jsonResponse({ unlocked: actions, expiresAt, remembered, token, ...(targetGuardianId ? { guardianID: targetGuardianId } : {}) });
       }
 
       if (pathname === '/api/access') {
@@ -1783,14 +1847,44 @@
           }
 
           if (op === 'configure') {
-            state.profiles.enabled = Boolean(payload.enabled);
-            if (!state.profiles.enabled) {
+            const nextEnabled = Boolean(payload.enabled);
+            const wasEnabled = Boolean(state.profiles.enabled);
+            let authGuardianId = '';
+            if (nextEnabled !== wasEnabled) {
+              const fresh = guardActions(['admin'], headers, { requireFresh: true });
+              if (fresh && fresh.status !== 204) return fresh;
+              authGuardianId = fresh?.headers?.get('X-Demo-Guardian') || state.access.guardians[0]?.id || 'guardian-1';
+            }
+            state.profiles.enabled = nextEnabled;
+            if (!nextEnabled) {
               state.profiles.activeId = null;
               state.profiles.activeSessionPIN = false;
+              state.access.grants = {};
+              permits = {};
+              menuLease = null;
+              saveState();
+              appendLog('profile', 'Disabled Family Profiles');
+              return jsonResponse({ saved: true, enabled: false });
             }
+            const linked = state.profiles.profiles.find(p => p.usesGuardianPIN && (p.guardianID || 'guardian-1') === authGuardianId);
+            if (linked) {
+              state.profiles.activeId = linked.id;
+              state.profiles.activeSessionPIN = true;
+            }
+            menuLease = {
+              lease: 'demo-lease-' + (++permitSeq),
+              expiresAt: new Date(Date.now() + 30 * 60 * 1000).toISOString(),
+              gates: { admin: true }
+            };
             saveState();
-            appendLog('profile', state.profiles.enabled ? 'Enabled Family Profiles' : 'Disabled Family Profiles');
-            return jsonResponse({ saved: true, enabled: state.profiles.enabled });
+            appendLog('profile', 'Enabled Family Profiles');
+            return jsonResponse({
+              saved: true,
+              enabled: true,
+              guardianID: authGuardianId,
+              ...(linked ? { profile: sanitizeProfile(linked) } : {}),
+              ...menuLease
+            });
           }
 
           if (op === 'profile' || op === 'linkGuardian' || op === 'unlinkGuardian') {
@@ -1909,12 +2003,14 @@
           if (op === 'role') {
             const role = payload.role || {};
             const id = role.id || ('role-' + Math.random().toString(36).slice(2, 8));
+            const rules = clone(role.rules || {});
+            enforceGuardianManagedDemoRules(id, rules);
             state.profiles.roles[id] = {
               id,
               name: String(role.name || 'Custom Role').trim(),
               color: role.color || '',
               template: role.template || '',
-              rules: role.rules || {}
+              rules
             };
             saveState();
             appendLog('profile', `Saved role ${state.profiles.roles[id].name}`);

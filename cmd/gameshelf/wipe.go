@@ -38,6 +38,20 @@ func checkFreshPIN(w http.ResponseWriter, r *http.Request, actions []string) boo
 	return false
 }
 
+func approvedGuardianID(r *http.Request) string {
+	approved, ok := r.Context().Value(pinRequestKey{}).(pinApproval)
+	if !ok || approved.Session == nil {
+		return ""
+	}
+	accessMu.Lock()
+	id := approved.Session.GuardianID
+	accessMu.Unlock()
+	if id == "guardian-1" || id == "guardian-2" {
+		return id
+	}
+	return ""
+}
+
 // Stage only known application-owned paths beneath the original data home.
 // A rename failure is rolled back before anything is deleted. OpenRoot keeps
 // symlinks from turning a Wipe into deletion of games or unrelated host files.

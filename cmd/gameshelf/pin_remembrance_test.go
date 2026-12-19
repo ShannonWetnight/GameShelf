@@ -40,6 +40,7 @@ func permitRequest(t *testing.T, cookie *http.Cookie, token string, actions []st
 func TestPINRemembranceOneRequestScopeReplayAndConcurrency(t *testing.T) {
 	setupFreshServer(t)
 	cookie := familyCreate(t, map[string]accessRule{"covers": {"pin", false, ""}, "titles": {"pin", false, ""}})
+	enableProfilesForTest(t)
 	token, unlock := onePIN(t, cookie, []string{"covers"}, false)
 	check := httptest.NewRequest("GET", "/", nil)
 	check.AddCookie(cookie)
@@ -84,6 +85,7 @@ func TestPINRemembranceOneRequestScopeReplayAndConcurrency(t *testing.T) {
 func TestPINRemembranceLimitsDisabledAndPersisted(t *testing.T) {
 	setupFreshServer(t)
 	cookie := familyCreate(t, map[string]accessRule{"covers": {"pin", false, ""}})
+	enableProfilesForTest(t)
 	if options := remembrance(nil); !options.Enabled || options.Minutes != 5 {
 		t.Fatal("wrong migration defaults")
 	}
@@ -127,6 +129,7 @@ func TestPINRemembranceLimitsDisabledAndPersisted(t *testing.T) {
 func TestPINOneRequestAdminSaveAndRevocation(t *testing.T) {
 	setupFreshServer(t)
 	cookie := familyCreate(t, map[string]accessRule{"covers": {"pin", false, ""}})
+	enableProfilesForTest(t)
 	token, _ := onePIN(t, cookie, []string{"admin"}, false)
 	body := strings.NewReader("{\"policy\":{\"rules\":{\"covers\":{\"mode\":\"pin\"}},\"remember\":{\"enabled\":false,\"minutes\":5}}}")
 	request := httptest.NewRequest("PUT", "/api/access", body)
@@ -172,6 +175,7 @@ func TestNewLoggingAndScaleDefaults(t *testing.T) {
 func TestPINOneUseDownloadCookieAndPolicyRevocation(t *testing.T) {
 	setupFreshServer(t)
 	cookie := familyCreate(t, map[string]accessRule{"downloads": {"pin", false, ""}})
+	enableProfilesForTest(t)
 	token, _ := onePIN(t, cookie, []string{"downloads"}, false)
 	request := httptest.NewRequest("GET", "/download/game", nil)
 	request.AddCookie(cookie)

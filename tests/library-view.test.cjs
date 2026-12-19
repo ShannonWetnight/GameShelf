@@ -7,7 +7,7 @@ const sample=`
  window.libraryViewSources=[{id:'family',name:'Family Games',state:'healthy',games:2},{id:'archive',name:'Archive Games',state:'critical',games:1}];
  window.libraryViewGames=[{id:'orbital',name:'Orbital Runner',libraryID:'family',hasCover:false,favorite:false,fileCount:3,sizeBytes:2048000},{id:'castle',name:'Castle Quest',libraryID:'family',hasCover:false,favorite:true,fileCount:8,sizeBytes:10485760},{id:'archive-game',name:'Deep Archive',libraryID:'archive',hasCover:false,favorite:false,unavailable:true,fileCount:4,sizeBytes:4194304}];
  await loadGames();await GameShelfLibraryView.refresh();
- const choose=id=>{$('sort-button').click();$('library-view').click();[...$('library-view-select').children].find(item=>item.dataset.library===id).click();};
+ const choose=id=>{if($('sort-menu').classList.contains('hidden'))$('sort-button').click();if($('library-menu').hidden)$('library-view').click();if(id){const cur=GameShelfLibraryView.selectedIds();if(cur.length&&!(cur.length===1&&cur[0]===id))$('library-view-select').querySelector('[data-library=""]').click();}[...$('library-view-select').children].find(item=>item.dataset.library===id).click();if(!$('sort-menu').classList.contains('hidden'))$('sort-button').click();};
  const summary=()=>$('library-view-select').querySelector('.active small').textContent.split(' · ');
  const visible=()=>[...document.querySelectorAll('.gs-card')].filter(card=>card.style.display!=='none').map(card=>card.dataset.id).sort();
 `;
@@ -24,13 +24,13 @@ test('Sort by opens Library with keyboard navigation and restores focus one leve
  result.refresh=document.activeElement.dataset.library;
  key('Escape');result.back=document.activeElement.id;
  key('ArrowRight');key('ArrowDown');document.activeElement.click();
- result.chosen=[GameShelfLibraryView.selected(),document.activeElement.id,visible()];
- $('sort-button').click();key('End');key('ArrowRight');key('ArrowLeft');key('Escape');
+ result.chosen=[GameShelfLibraryView.selected(),!$('sort-menu').classList.contains('hidden'),!$('library-menu').hidden,document.activeElement.dataset.library,visible()];
+ key('ArrowLeft');key('Escape');
  result.closed=[$('sort-button').getAttribute('aria-expanded'),document.activeElement.id];
  `,{width:320,live:true});
  assert.equal(r.initial,'');assert.equal(r.parent,'library-view');assert.equal(r.all,'true');
  assert.equal(r.refresh,'archive');assert.equal(r.back,'library-view');
- assert.deepEqual(r.chosen,['family','sort-button',['castle','orbital']]);
+ assert.deepEqual(r.chosen,['family',true,true,'family',['castle','orbital']]);
  assert.deepEqual(r.closed,['false','sort-button']);
 });
 
@@ -185,15 +185,13 @@ test('Library sources extend Sort by inline without a harsh outline, wrap long n
    // Toggle collapse via clicking Library row again keeps Sort by open.
    lv.click();
    result.toggledCollapsed=panel.hidden&&lv.getAttribute('aria-expanded')==='false'&&!menu.classList.contains('hidden');
-   // Re-expand, choose the long-named library, verify readout + sort intact, then switch back to All libraries.
+   // Re-expand, choose the long-named library (keeps Sort by menu open), verify readout + sort intact, then switch back to All libraries.
    lv.click();
    opts.querySelector('[data-library="long"]').click();
    result.longChosen=[GameShelfLibraryView.selected(),$('library-current').textContent,currentSort,menu.classList.contains('hidden')];
-   $('sort-button').click();lv.click();
    opts.querySelector('[data-library=""]').click();
    result.allRestored=[GameShelfLibraryView.selected(),$('library-current').textContent];
    // Check softened boundary & focus visibility across all 17 palettes.
-   $('sort-button').click();lv.click();
    const paletteFailures=[];
    for(const theme of ['classic','light','dark','retro','neon','cartridge','cosmos','ion','rose','midnight','lattice','rain','storm','autumn','spring','summer','winter']){
     document.documentElement.dataset.theme=theme;
@@ -216,9 +214,99 @@ test('Library sources extend Sort by inline without a harsh outline, wrap long n
   assert.equal(r.afterExpand.inViewport,true,JSON.stringify({width,height,afterExpand:r.afterExpand}));
   assert.equal(r.lastReachable,true,`${width}x${height}`);
   assert.equal(r.toggledCollapsed,true,`${width}x${height}`);
-  assert.deepEqual(r.longChosen,['long','ExtremelyLongUnbrokenLibrarySourceNameForWrappingAndScrollVerification2026','all',true],`${width}x${height}`);
+  assert.deepEqual(r.longChosen,['long','ExtremelyLongUnbrokenLibrarySourceNameForWrappingAndScrollVerification2026','all',false],`${width}x${height}`);
   assert.deepEqual(r.allRestored,['','All libraries'],`${width}x${height}`);
   assert.deepEqual(r.paletteFailures,[],`${width}x${height}`);
   assert.equal(r.reducedMotionTransition,'0s',`${width}x${height}`);
  }
+});
+
+test('Sort by removes on-page heading, shows sort toast, hides restricted health, unifies padding, and multi-selects libraries in place (#249)',()=>{
+ const r=fullUI(`
+  window.libraryViewSources=[
+   {id:'lib-a',name:'PC Shelf',state:'restricted',games:2},
+   {id:'lib-b',name:'NAS Archive',state:'healthy',games:1},
+   {id:'lib-c',name:'Handhelds',state:'degraded',games:1}
+  ];
+  window.libraryViewGames=[
+   {id:'g1',name:'Alpha',libraryID:'lib-a',hasCover:false,favorite:true,fileCount:1,sizeBytes:100},
+   {id:'g2',name:'Beta',libraryID:'lib-a',hasCover:false,favorite:false,fileCount:1,sizeBytes:200},
+   {id:'g3',name:'Gamma',libraryID:'lib-b',hasCover:false,favorite:false,fileCount:1,sizeBytes:300},
+   {id:'g4',name:'Delta',libraryID:'lib-c',hasCover:false,favorite:false,fileCount:1,sizeBytes:400}
+  ];
+  await loadGames();await GameShelfLibraryView.refresh();
+  result.noHeading=!$('sort-heading');
+  $('sort-button').click();
+  $('library-view').click();
+  await pause(40);
+  const sortBtn=$('sort-menu').querySelector('[data-sort="az"]');
+  const allLibBtn=$('library-view-select').querySelector('[data-library=""]');
+  const libABtn=$('library-view-select').querySelector('[data-library="lib-a"]');
+  const libBBtn=$('library-view-select').querySelector('[data-library="lib-b"]');
+  const libCBtn=$('library-view-select').querySelector('[data-library="lib-c"]');
+  // Restricted health omits "Health hidden" text and tooltip completely.
+  result.restrictedText=libABtn.querySelector('small').textContent;
+  result.restrictedTitle=libABtn.querySelector('small').title;
+  result.roles=[allLibBtn.getAttribute('role'),libABtn.getAttribute('role')];
+  // Uniform button widths, left edges, and padding between Sort options and Library options.
+  const sr=sortBtn.getBoundingClientRect(),ar=allLibBtn.getBoundingClientRect(),lr=libABtn.getBoundingClientRect();
+  const sp=getComputedStyle(sortBtn),ap=getComputedStyle(allLibBtn),lp=getComputedStyle(libABtn);
+  result.uniform={
+   widthDelta:Math.max(Math.abs(sr.width-ar.width),Math.abs(sr.width-lr.width)),
+   leftDelta:Math.max(Math.abs(sr.left-ar.left),Math.abs(sr.left-lr.left)),
+   padLeft:[sp.paddingLeft,ap.paddingLeft,lp.paddingLeft],
+   padRight:[sp.paddingRight,ap.paddingRight,lp.paddingRight]
+  };
+  const visible=()=>[...document.querySelectorAll('.gs-card')].filter(c=>c.style.display!=='none').map(c=>c.dataset.id).sort();
+  // Select first library: menu stays open!
+  libABtn.click();
+  result.afterA={
+   menuOpen:!$('sort-menu').classList.contains('hidden'),
+   panelOpen:!$('library-menu').hidden,
+   current:$('library-current').textContent,
+   ids:GameShelfLibraryView.selectedIds(),
+   visible:visible()
+  };
+  // Select second library: multi-select works, menu stays open!
+  $('library-view-select').querySelector('[data-library="lib-b"]').click();
+  result.afterAB={
+   menuOpen:!$('sort-menu').classList.contains('hidden'),
+   current:$('library-current').textContent,
+   ariaLabel:$('sort-button').getAttribute('aria-label'),
+   ids:GameShelfLibraryView.selectedIds(),
+   visible:visible()
+  };
+  // Selecting third (all libraries) gracefully switches back to All libraries.
+  $('library-view-select').querySelector('[data-library="lib-c"]').click();
+  result.afterAll={
+   menuOpen:!$('sort-menu').classList.contains('hidden'),
+   current:$('library-current').textContent,
+   ids:GameShelfLibraryView.selectedIds(),
+   allChecked:$('library-view-select').querySelector('[data-library=""]').getAttribute('aria-checked'),
+   visible:visible()
+  };
+  // Select A then click A again deselects back to All libraries.
+  $('library-view-select').querySelector('[data-library="lib-a"]').click();
+  $('library-view-select').querySelector('[data-library="lib-a"]').click();
+  result.afterToggleOff=[$('library-current').textContent,GameShelfLibraryView.selectedIds(),!$('sort-menu').classList.contains('hidden')];
+  // Clicking a Sort option above closes the menu and shows toast feedback.
+  $('sort-menu').querySelector('[data-sort="favorites"]').click();
+  result.afterSort={
+   menuClosed:$('sort-menu').classList.contains('hidden'),
+   toast:$('notification-text').textContent
+  };
+ `,{width:1280,height:900,live:true});
+ assert.equal(r.noHeading,true);
+ assert.equal(r.restrictedText,'2 games');
+ assert.equal(r.restrictedTitle,'');
+ assert.deepEqual(r.roles,['menuitemcheckbox','menuitemcheckbox']);
+ assert.ok(r.uniform.widthDelta<1,JSON.stringify(r.uniform));
+ assert.ok(r.uniform.leftDelta<1,JSON.stringify(r.uniform));
+ assert.deepEqual(r.uniform.padLeft,['14px','14px','14px']);
+ assert.deepEqual(r.uniform.padRight,['34px','34px','34px']);
+ assert.deepEqual(r.afterA,{menuOpen:true,panelOpen:true,current:'PC Shelf',ids:['lib-a'],visible:['g1','g2']});
+ assert.deepEqual(r.afterAB,{menuOpen:true,current:'2 libraries',ariaLabel:'Sort by, Libraries: PC Shelf, NAS Archive',ids:['lib-a','lib-b'],visible:['g1','g2','g3']});
+ assert.deepEqual(r.afterAll,{menuOpen:true,current:'All libraries',ids:[],allChecked:'true',visible:['g1','g2','g3','g4']});
+ assert.deepEqual(r.afterToggleOff,['All libraries',[],true]);
+ assert.deepEqual(r.afterSort,{menuClosed:true,toast:'Showing: Favorites'});
 });

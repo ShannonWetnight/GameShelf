@@ -3,9 +3,21 @@
  const get=id=>document.getElementById(id);
  const menu=get('sort-menu'),sort=get('sort-button'),trigger=get('library-view'),sep=get('library-view-sep');
  const panel=get('library-menu'),options=get('library-view-select');
- const labels={healthy:'Online',degraded:'Connection issue',critical:'Offline',unknown:'Not checked',disabled:'Not monitored',restricted:'Health hidden'};
- let libraries=[],selected='',generation=0,unavailable=false;
- const allows=game=>!selected||game?.libraryID===selected;
+ const labels={healthy:'Online',degraded:'Connection issue',critical:'Offline',unknown:'Not checked',disabled:'Not monitored',restricted:''};
+ let libraries=[],selected=new Set(),generation=0,unavailable=false;
+ const allows=game=>selected.size===0||selected.has(game?.libraryID);
+
+ function selectedLibraries(){
+  return libraries.filter(item=>selected.has(item.id));
+ }
+ function selectedValue(){
+  if(selected.size===0)return '';
+  const ids=selectedLibraries().map(item=>item.id);
+  return ids.length===1?ids[0]:ids.join(',');
+ }
+ function selectedIds(){
+  return selectedLibraries().map(item=>item.id);
+ }
 
  function back(){
   panel.hidden=true;
@@ -22,33 +34,47 @@
 
  function render(){
   const focused=options.contains(document.activeElement)?document.activeElement.dataset.library:null;
-  const current=libraries.find(item=>item.id===selected);
+  const active=selectedLibraries();
   trigger.hidden=libraries.length<2;
   if(sep)sep.hidden=trigger.hidden;
-  const name=current?.name||'All libraries';
+  const name=active.length===0
+   ?'All libraries'
+   :active.length===1
+    ?active[0].name
+    :active.length+' libraries';
   get('library-current').textContent=name;
-  sort.setAttribute('aria-label',current?'Sort by, Library: '+name:'Sort by');
-  sort.classList.toggle('gs-filtered',Boolean(current));
+  sort.setAttribute(
+   'aria-label',
+   active.length===0
+    ?'Sort by'
+    :active.length===1
+     ?'Sort by, Library: '+active[0].name
+     :'Sort by, Libraries: '+active.map(item=>item.name).join(', ')
+  );
+  sort.classList.toggle('gs-filtered',active.length>0);
   if(trigger.hidden&&!panel.hidden){
    back();
    menu.querySelector('[data-sort].active')?.focus({preventScroll:true});
   }
   options.replaceChildren();
   for(const item of [{id:'',name:'All libraries'},...libraries]){
+   const isSelected=item.id===''?selected.size===0:selected.has(item.id);
    const button=document.createElement('button');
    button.type='button';
    button.tabIndex=-1;
    button.dataset.library=item.id;
-   button.setAttribute('role','menuitemradio');
-   button.setAttribute('aria-checked',String(item.id===selected));
-   button.classList.toggle('active',item.id===selected);
+   button.setAttribute('role','menuitemcheckbox');
+   button.setAttribute('aria-checked',String(isSelected));
+   button.classList.toggle('active',isSelected);
    button.textContent=item.name;
    if(item.id){
     const info=document.createElement('small');
-    info.textContent=(unavailable?'Status unavailable':labels[item.state])+' · '+item.games+(item.games===1?' game':' games');
-    if(!unavailable)info.title=item.state==='restricted'
-     ?'Your current profile or shared permissions hide library health.'
-     :'Last recorded connection check. Use Library Manager to check again.';
+    const gamesText=item.games+(item.games===1?' game':' games');
+    const statusText=unavailable?'Status unavailable':labels[item.state];
+    info.textContent=statusText?statusText+' · '+gamesText:gamesText;
+    if(!unavailable&&item.state!=='restricted'){
+     info.title='Last recorded connection check. Use Library Manager to check again.';
+    }
     button.append(info);
    }
    options.append(button);
@@ -67,9 +93,14 @@
   options.addEventListener('click',event=>{
    const choice=event.target.closest('button[data-library]');
    if(!choice)return;
-   selected=choice.dataset.library;
-   close(true);
-   sort.focus({preventScroll:true});
+   const id=choice.dataset.library;
+   if(!id){
+    selected.clear();
+   }else{
+    if(selected.has(id))selected.delete(id);
+    else selected.add(id);
+    if(libraries.length>0&&selected.size>=libraries.length)selected.clear();
+   }
    clearSuggestion();
    render();
    applySearchFilter();
@@ -132,14 +163,18 @@
    if(!Array.isArray(data)||data.some(item=>!item||typeof item.id!=='string'||!item.id||typeof item.name!=='string'||!Object.hasOwn(labels,item.state)||!Number.isInteger(item.games)||item.games<0))throw Error('Invalid library list');
    libraries=data;
    unavailable=false;
-   if(libraries.length<2||!libraries.some(item=>item.id===selected))selected='';
+   const valid=new Set(libraries.map(item=>item.id));
+   for(const id of [...selected]){
+    if(!valid.has(id))selected.delete(id);
+   }
+   if(libraries.length<2||selected.size>=libraries.length)selected.clear();
    render();
    applySearchFilter();
   }catch{if(request===generation){unavailable=true;render();}}
  }
- function clear(){generation++;libraries=[];selected='';unavailable=false;render();}
- function reset(){selected='';render();}
+ function clear(){generation++;libraries=[];selected.clear();unavailable=false;render();}
+ function reset(){selected.clear();render();}
  render();
  setInterval(()=>{if(hasLoadedGames&&!document.hidden&&!document.body.classList.contains('gs-profile-required')&&!document.body.classList.contains('gs-needs-setup'))refresh();},30000);
- window.GameShelfLibraryView={allows,back,bindMenu,clear,reset,refresh,selected:()=>selected};
+ window.GameShelfLibraryView={allows,back,bindMenu,clear,reset,refresh,selected:selectedValue,selectedIds};
 })();

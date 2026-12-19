@@ -10,13 +10,27 @@ import (
 
 // A Guardian can use the shared PIN without creating a persistent profile.
 // Associated profiles reference that private verifier; backups never copy it.
-func standaloneGuardian() familyProfile {
+func standaloneGuardianFor(slot string) familyProfile {
 	required := true
-	return familyProfile{ID: "guardian", Nickname: "GameShelf Guardian", Avatar: "builtin:ember-knight", Roles: []string{"administrator"}, PINRequired: &required, UsesGuardianPIN: true, AllLibraries: true, AllGames: true}
+	if slot == "" {
+		if record, err := readPINRecord(); err == nil && record != nil {
+			creds := guardianCredentials(record)
+			if len(creds) == 1 {
+				slot = creds[0].ID
+			}
+		}
+	}
+	if slot == "" {
+		slot = "guardian-1"
+	}
+	return familyProfile{ID: "guardian", Nickname: "GameShelf Guardian", Avatar: "builtin:ember-knight", GuardianID: slot, Roles: []string{"administrator"}, PINRequired: &required, UsesGuardianPIN: true, AllLibraries: true, AllGames: true}
+}
+func standaloneGuardian() familyProfile {
+	return standaloneGuardianFor("")
 }
 func sessionProfile(db *profileDatabase, session profileSession) (familyProfile, bool) {
 	if session.Guardian {
-		return standaloneGuardian(), true
+		return standaloneGuardianFor(session.GuardianID), true
 	}
 	p, ok := db.Profiles[session.Profile]
 	return p, ok

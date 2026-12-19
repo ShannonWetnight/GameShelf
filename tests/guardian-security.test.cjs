@@ -194,3 +194,144 @@ test('export, restore, and wipe stay Guardian-locked in role/family editors and 
  assert.deepEqual(r.familyRestore,{value:'guardian',options:['guardian','disable']});
  assert.deepEqual(r.disabledModes,['allow','allow','allow']);
 });
+
+test('issue #249: disabled Family Profiles clear all badges & open Family Controls without PIN; re-enable & two-Guardian Family Controls use Guardian selector; Role Editor enforces Guardian-managed actions',()=>{
+ const r=fullUI(`
+  accessState.actions={...accessState.actions,admin:'Family Controls',libraryManager:'Library Manager',sources:'Library Sources',storage:'Saved data location',refresh:'Refresh Interval',logging:'Logging configuration',logs:'View and export logs',health:'Configure health monitoring',healthView:'View Library Health',export:'Export Data',restore:'Restore Data',setup:'First-Time Setup',wipe:'Wipe GameShelf',theme:'Theme'};
+  accessState.groups={...accessState.groups,admin:'Data and Diagnostics',libraryManager:'Library Manager',sources:'Library Manager',storage:'Library Manager',refresh:'Library Manager',logging:'Data and Diagnostics',logs:'Data and Diagnostics',health:'Library Manager',healthView:'Library Manager',export:'Data and Diagnostics',restore:'Data and Diagnostics',setup:'Data and Diagnostics',wipe:'Data and Diagnostics',theme:'Appearance'};
+  accessState.policy.rules={theme:{mode:'pin'},logs:{mode:'guardian'},logging:{mode:'guardian'},sources:{mode:'guardian'},export:{mode:'guardian'},restore:{mode:'guardian'},wipe:{mode:'guardian'}};
+  accessState.guardians=[
+   {id:'guardian-1',name:'Pat',avatar:'builtin:ember-knight',profileID:'pat',standalone:false},
+   {id:'guardian-2',name:'Sam',avatar:'builtin:star-pilot',profileID:'sam',standalone:false}
+  ];
+  profileState.guardians=accessState.guardians;
+  profileState.profiles=[
+   {id:'pat',nickname:'Pat',usesGuardianPIN:true,guardianID:'guardian-1',avatar:'builtin:ember-knight',roles:['administrator'],pinRequired:true},
+   {id:'sam',nickname:'Sam',usesGuardianPIN:true,guardianID:'guardian-2',avatar:'builtin:star-pilot',roles:['administrator'],pinRequired:true,hidden:true}
+  ];
+  window.mockGuardianPins={'guardian-1':'7392','guardian-2':'8642'};
+
+  // 1) Disabled Family Profiles: zero lock badges in Settings, Family Controls opens without PIN.
+  await GameShelfProfiles.initialize(true);
+  await GameShelfAccess.refresh();
+  $('build-info').click();await waitForUI(()=>$('settings-dialog').open,'settings open');
+  $('settings-advanced').click();await pause(30);
+  result.disabledLockBadges=$('settings-dialog').querySelectorAll('.gs-access-locked,.gs-access-guardian-locked').length;
+  $('open-family-controls').click();await waitForUI(()=>$('family-controls-dialog').open,'Family Controls open without PIN');
+  result.noPinOnDisabledOpen=!$('pin-dialog').open&&!$('guardian-picker').open;
+
+  // 2) Toggling Enable family profiles ON with 2 Guardians opens Guardian-filtered Whose shelf? picker with explainer.
+  $('profiles-enabled').click();
+  await waitForUI(()=>$('guardian-picker').open,'Guardian picker for re-enable');
+  result.picker={
+   title:$('guardian-picker-title').textContent,
+   explainer:$('guardian-picker-explainer').textContent,
+   tiles:[...$('guardian-picker-list').querySelectorAll('button')].map(b=>b.dataset.guardianId)
+  };
+  // Cancel leaves Family Profiles disabled.
+  $('guardian-picker-close').click();
+  await waitForUI(()=>!$('guardian-picker').open&&!$('profiles-enabled').disabled,'cancelled re-enable');
+  result.cancelledStillOff=!profileState.enabled&&!$('profiles-enabled').checked;
+
+  // Re-toggle ON, choose Guardian 2 (Sam, even though hidden!), enter Sam's PIN 8642 -> re-enabled and Sam signed in.
+  $('profiles-enabled').click();
+  await waitForUI(()=>$('guardian-picker').open,'Guardian picker reopen');
+  $('guardian-picker-list').querySelector('[data-guardian-id="guardian-2"]').click();
+  await waitForUI(()=>$('pin-dialog').open,'Guardian 2 PIN dialog');
+  result.g2Pin={
+   title:$('pin-title').textContent,
+   actorName:$('pin-actor-name').textContent,
+   explainer:$('pin-explainer').textContent
+  };
+  $('pin-entry').value='8642';
+  $('pin-form').dispatchEvent(new Event('submit',{cancelable:true}));
+  await waitForUI(()=>profileState.enabled&&!$('profiles-enabled').disabled,'re-enabled by Guardian 2');
+  const unlockReq=requests.filter(x=>x.url==='/api/access/unlock').map(x=>JSON.parse(x.body)).at(-1);
+  result.reenabled={enabled:profileState.enabled,guardianID:unlockReq?.guardianID,activeId:profileState.active?.id};
+
+  // 3) Settings overview shows Guardian PIN badges on Family Controls, Application Logs, Export, etc., vs PIN badge on personal theme rule.
+  $('family-controls-close').click();
+  await waitForUI(()=>!$('family-controls-dialog').open,'closed family controls');
+  accessState.grants={};
+  await GameShelfAccess.applyLease(null);
+  const fcRow=$('open-family-controls').closest('.gs-settings-backup');
+  const logsRow=$('logs-setting');
+  const themeRow=$('theme-select').closest('.gs-theme-option,.gs-settings-option');
+  result.badges={
+   familyGuardian:fcRow.classList.contains('gs-access-guardian-locked'),
+   logsGuardian:logsRow.classList.contains('gs-access-guardian-locked'),
+   themePin:themeRow.classList.contains('gs-access-locked')&&!themeRow.classList.contains('gs-access-guardian-locked')
+  };
+  $('settings-close').click();await waitForUI(()=>!$('settings-dialog').open,'closed settings');
+
+  // 4) Role Editor enforces canonical guardianManagedActions on non-Guardian roles (Adult cannot set Allow or Require PIN).
+  profileState.actions=accessState.actions;
+  profileState.groups=accessState.groups;
+  GameShelfAccess.enter=async()=>true;
+  await GameShelfProfiles.open();
+  await waitForUI(()=>$('profiles-dialog').open,'Profile Manager');
+  $('roles-manage').click();await waitForUI(()=>$('roles-manager-dialog').open,'Roles manager');
+  $('roles-list').querySelector('[aria-label="Edit Adult"]').click();await waitForUI(()=>$('role-editor-dialog').open,'Edit Adult');
+  result.roleOptions={};
+  for(const act of ['admin','libraryManager','sources','storage','refresh','health','healthView','logging','logs','setup','export','restore']){
+   result.roleOptions[act]=[...$('role-rules').querySelector('[data-action="'+act+'"] .gs-role-mode').options].map(o=>o.value);
+  }
+  result.themeOptions=[...$('role-rules').querySelector('[data-action="theme"] .gs-role-mode').options].map(o=>o.value);
+ `,{withProfiles:true,configured:true,profilesEnabled:false,live:true});
+ assert.equal(r.disabledLockBadges,0);
+ assert.equal(r.noPinOnDisabledOpen,true);
+ assert.equal(r.picker.title,'Whose shelf?');
+ assert.match(r.picker.explainer,/Guardian.*re-enable Family Profiles/i);
+ assert.deepEqual(r.picker.tiles,['guardian-1','guardian-2']);
+ assert.equal(r.cancelledStillOff,true);
+ assert.equal(r.g2Pin.title,'Guardian PIN Required');
+ assert.equal(r.g2Pin.actorName,'Sam');
+ assert.match(r.g2Pin.explainer,/re-enable Family Profiles/i);
+ assert.deepEqual(r.reenabled,{enabled:true,guardianID:'guardian-2',activeId:'sam'});
+ assert.deepEqual(r.badges,{familyGuardian:true,logsGuardian:true,themePin:true});
+ for(const act of ['admin','libraryManager','sources','storage','refresh','health','healthView','logging','logs','setup','export','restore']){
+  assert.deepEqual(r.roleOptions[act],['guardian','disable'],act);
+ }
+ assert.deepEqual(r.themeOptions,['allow','pin','guardian','disable']);
+});
+
+test('issue #249: Export Data Backup Passphrase buttons have uniform sizing, spacing, contained focus, and centered theme-highlighted checkmark morph across palettes',()=>{
+ const r=fullUI(`
+  profileState.hasProfileData=true;
+  $('build-info').click();await waitForUI(()=>$('settings-dialog').open,'settings');
+  $('export-library-data').click();await waitForUI(()=>$('export-dialog').open&&!$('export-profile-key-field').hidden,'export dialog');
+  Object.defineProperty(navigator,'clipboard',{configurable:true,value:{writeText:async()=>{}}});
+  $('backup-key-generate').click();
+  const input=$('export-profile-key'),gen=$('backup-key-generate'),copy=$('backup-key-copy'),show=$('backup-key-show');
+  result.themes=[];
+  for(const theme of ['classic','light','cartridge','winter']){
+   window.GameShelfTheme.preview(theme);await pause(20);
+   const ir=input.getBoundingClientRect(),gr=gen.getBoundingClientRect(),cr=copy.getBoundingClientRect(),sr=show.getBoundingClientRect();
+   const gSvg=gen.querySelector('svg').getBoundingClientRect(),cSvg=copy.querySelector('.gs-copy-icon').getBoundingClientRect(),kSvg=copy.querySelector('.gs-copy-check').getBoundingClientRect(),sSvg=show.querySelector('svg').getBoundingClientRect();
+   copy.click();await pause(20);
+   const copiedStyle=getComputedStyle(copy);
+   const accentProbe=document.createElement('span');accentProbe.style.cssText='background:var(--accent);color:var(--bg);';document.body.append(accentProbe);
+   const accentBg=getComputedStyle(accentProbe).backgroundColor,accentFg=getComputedStyle(accentProbe).color;
+   accentProbe.remove();
+   const gap1=cr.left-gr.right,gap2=sr.left-cr.right;
+   result.themes.push({
+    theme,
+    uniformBtns:Math.abs(gr.width-cr.width)<0.5&&Math.abs(cr.width-sr.width)<0.5&&Math.abs(gr.height-cr.height)<0.5&&Math.abs(cr.height-sr.height)<0.5,
+    uniformSvgs:Math.abs(gSvg.width-cSvg.width)<0.5&&Math.abs(cSvg.width-sSvg.width)<0.5&&Math.abs(gSvg.height-sSvg.height)<0.5,
+    evenGaps:Math.abs(gap1-gap2)<0.5&&gap1>=3,
+    insideInput:gr.top>=ir.top+1&&gr.bottom<=ir.bottom-1&&sr.right<=ir.right-1,
+    centeredMorph:Math.abs((cSvg.left+cSvg.width/2)-(kSvg.left+kSvg.width/2))<1&&Math.abs((cSvg.top+cSvg.height/2)-(kSvg.top+kSvg.height/2))<1,
+    themeHighlight:copiedStyle.backgroundColor===accentBg&&copiedStyle.color===accentFg
+   });
+   input.dispatchEvent(new Event('input'));
+  }
+ `,{withProfiles:true,configured:false,profilesEnabled:true,live:true});
+ for(const row of r.themes){
+  assert.equal(row.uniformBtns,true,JSON.stringify(row));
+  assert.equal(row.uniformSvgs,true,JSON.stringify(row));
+  assert.equal(row.evenGaps,true,JSON.stringify(row));
+  assert.equal(row.insideInput,true,JSON.stringify(row));
+  assert.equal(row.centeredMorph,true,JSON.stringify(row));
+  assert.equal(row.themeHighlight,true,JSON.stringify(row));
+ }
+});
