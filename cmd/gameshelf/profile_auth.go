@@ -5,8 +5,8 @@ package main
 // unprotected shelf into a privileged identity.
 var profileAdministrativeActions = []string{
 	"settings", "advanced", "admin", "libraryManager", "sources", "storage",
-	"refresh", "logging", "health", "export", "restore", "wipe", "setup",
-	"covers", "titles", "metadata",
+	"refresh", "logging", "logs", "health", "healthView", "export", "restore",
+	"wipe", "setup", "covers", "titles", "metadata",
 }
 
 func profileRequiresPIN(p familyProfile) bool { return p.PINRequired == nil || *p.PINRequired }

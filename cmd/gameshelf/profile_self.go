@@ -1,6 +1,7 @@
 package main
 
 import (
+	"context"
 	"crypto/pbkdf2"
 	"crypto/sha256"
 	"crypto/subtle"
@@ -94,6 +95,9 @@ func setProfilePIN(p *familyProfile, pin string) error {
 }
 
 func profileThemeRuleMode(db *profileDatabase, p familyProfile) string {
+	if db != nil && !db.Enabled {
+		return "allow"
+	}
 	policy, _, _ := currentAccessPolicy()
 	rules := mergedProfileRules(db, p)
 	mode := "allow"
@@ -124,6 +128,7 @@ func handleProfileSelf(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, "Profile data is unavailable.", 503)
 		return
 	}
+	r = r.WithContext(context.WithValue(r.Context(), profilesEnabledKey{}, db.Enabled))
 	if r.URL.Path == "/api/profiles/self/open" {
 		if r.Method != "POST" {
 			http.Error(w, "method not allowed", 405)

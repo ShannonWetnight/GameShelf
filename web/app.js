@@ -2195,7 +2195,6 @@ document.addEventListener('DOMContentLoaded', () => {
       currentSort = 'all';
       currentView = 'grid';
       localStorage.setItem('gameshelf:view', currentView);recordSettingChange({view:currentView});
-      document.getElementById('sort-heading').classList.add('hidden');
       closeSortMenu();
       updateSortIcon('all');
       applySort();
@@ -2555,8 +2554,9 @@ document.addEventListener('DOMContentLoaded', () => {
         const options = await GameShelfProfiles.backupOptions();
         canSkipKey = options.canSkip;
         document.getElementById('export-profile-options').hidden = !options.available;
-        document.getElementById('export-profiles').checked = !!options.available;
+        document.getElementById('export-profiles').checked = !!options.available && (options.defaultChecked !== false);
         syncExportProfileOptions();
+        syncExportSelection();
       } catch {
         document.getElementById('export-status').textContent = 'Family Profiles unavailable. Reopen Export Data to retry.';
       }
@@ -3236,7 +3236,9 @@ document.addEventListener('DOMContentLoaded', () => {
 
   sortButtons.forEach(btn => {
     btn.addEventListener('click', () => {
-      currentSort = btn.dataset.sort;
+      const nextSort = btn.dataset.sort;
+      const changed = currentSort !== nextSort;
+      currentSort = nextSort;
       updateSortIcon(currentSort);
       updateActiveSort();
       closeSortMenu(true);
@@ -3244,10 +3246,14 @@ document.addEventListener('DOMContentLoaded', () => {
       (suggestedGameId||isShuffling?change=>change():transitionLibrary)(() => {
         applySort();
         applySearchFilter();
-        const heading = document.getElementById('sort-heading');
-        heading.classList.toggle('hidden', currentSort === 'all');
-        heading.textContent = currentSort === 'all' ? '' : `${currentSort === 'favorites' || currentSort === 'recent' ? 'Showing' : 'Sorted by'}: ${btn.textContent.trim()}`;
       });
+      if (changed) {
+        const label = btn.textContent.trim();
+        const message = currentSort === 'all'
+          ? 'Showing: All games'
+          : `${currentSort === 'favorites' || currentSort === 'recent' ? 'Showing' : 'Sorted by'}: ${label}`;
+        showNotification(message);
+      }
     });
   });
 

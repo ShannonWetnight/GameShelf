@@ -89,8 +89,14 @@ func encodeProfilesBackup(header string) ([]byte, error) {
 	}
 	copy := cloneProfileDB(db)
 	copy.GuardianNames = map[string]string{}
-	for _, g := range publicGuardians() {
-		copy.GuardianNames[g["id"]] = g["name"]
+	if record, recErr := readPINRecord(); recErr == nil && record != nil {
+		for _, c := range guardianCredentials(record) {
+			name := c.Name
+			if name == "" {
+				name = strings.Replace(c.ID, "guardian-", "Guardian ", 1)
+			}
+			copy.GuardianNames[c.ID] = name
+		}
 	}
 	if len(copy.GuardianNames) == 0 {
 		copy.GuardianNames = db.GuardianNames

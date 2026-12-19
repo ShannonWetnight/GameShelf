@@ -69,6 +69,9 @@ test('only an explicit, acknowledged opt-out sends a plaintext profile export',(
   profileState.hasProfileData=true;
   profileState.backupRequiresPassphrase=false;
   $('build-info').click();await pause(80);$('export-library-data').click();await pause(80);
+  // When Family Profiles are disabled, export-profiles starts unchecked by default (#249).
+  result.defaultUnchecked=$('export-profiles').checked;
+  $('export-profiles').click();
   const skip=$('export-skip-key'),ack=$('export-unprotected-ack'),warning=$('export-unprotected-option');
   result.initial=[skip.checked,$('export-skip-option').hidden,warning.hidden,$('export-profile-key-field').hidden];
   const original=window.fetch, exports=[];
@@ -84,6 +87,7 @@ test('only an explicit, acknowledged opt-out sends a plaintext profile export',(
   $('backup-key-generate').click();$('export-confirm').click();await pause(30);
   result.exports=exports;
  `,{configured:false,withProfiles:true,profilesEnabled:false,live:true});
+ assert.equal(r.defaultUnchecked,false);
  assert.deepEqual(r.initial,[false,false,true,false]);
  assert.deepEqual(r.blank,[0,'export-profile-key']);
  assert.deepEqual(r.skipped,[false,true,false]);

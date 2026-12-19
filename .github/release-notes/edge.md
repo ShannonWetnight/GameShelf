@@ -18,6 +18,7 @@
 
 ## Changes
 
+- Sort by removes the redundant on-page sort/showing heading, shows toast feedback on sort changes, unifies Sort by and Library dropdown padding, omits restricted health text, and supports multi-selecting libraries without closing the menu.
 - Improved high-refresh framerate and scrolling performance across Winter, Cosmos, and Rain themes by replacing whole-body `:has()` selectors with synced body classes, caching static Winter terrain layers, removing unused Winter pointer-layout work and extra card compositing overhead, and throttling high-refresh background canvases.
 - Settings moves into the profile menu when Family Profiles is enabled, and Library sources expand inline within Sort by.
 - Game cards and profile tiles use softer hover and selection outlines.
@@ -60,6 +61,8 @@
 
 ## Fixed
 
+- Turning off Family Profiles now clears lingering PIN locks and sessions across shared-shelf settings, unchecks profile export by default, and uses a Guardian-filtered Whose shelf? selector when re-enabling.
+- Export Data Backup Passphrase action buttons now share uniform icon sizing, spacing, contained focus rings, and a centered in-place checkmark highlight using the active theme's accent colors.
 - Manage Roles stays centered without shifting section borders on hover, and Guardian removal respects custom role colors.
 - Header menus close when another menu opens or an unrelated button is clicked, while keeping page scrolling available.
 - Revert Settings no longer prompts for a profile PIN while Family Profiles are off. Turning profiles back on waits until you leave settings to show Whose shelf?
@@ -97,6 +100,7 @@
 
 ## Security
 
+- Require explicit Guardian selection on multi-Guardian PIN prompts across GameShelf (including Whose shelf? Family Controls), enforce canonical Guardian-only management of administrative and infrastructure settings across roles and Settings overviews, and prevent personal PIN unlocks from falling back to Guardian credentials.
 - Preserve server-owned setup status and global preferences against non-Guardian `PUT /api/server-settings` requests, and require Guardian approval for `POST /api/setup` when a Guardian PIN is configured.
 - Enforce `covers` authorization on `GET /api/cover-source/`, enforce rate limiting and explicit body caps on profile login/edit payloads, and clear active profile edit sessions on profile restore.
 - Updated the runtime and network connector dependencies to address published security advisories.

@@ -131,11 +131,11 @@ type profileDatabase struct {
 	Profiles             map[string]familyProfile `json:"profiles"`
 }
 type profileSession struct {
-	Home, Profile    string
-	Guardian         bool
-	PINAuthenticated bool
-	Epoch            uint64
-	Until            time.Time
+	Home, Profile, GuardianID string
+	Guardian                  bool
+	PINAuthenticated          bool
+	Epoch                     uint64
+	Until                     time.Time
 }
 type profileContext struct {
 	Profile          familyProfile
@@ -516,6 +516,8 @@ func legacyGroupRules(db *profileDatabase, p familyProfile) map[string]accessRul
 				result[action] = accessRule{Mode: "allow", Level: "basic"}
 			}
 		}
+	} else {
+		enforceGuardianManagedRoleRules("", result)
 	}
 	wipe := result["wipe"]
 	wipe.Mode = "guardian"
@@ -597,6 +599,9 @@ func combinedAccessPolicy(r *http.Request, policy *accessPolicy) *accessPolicy {
 		}
 		result.Rules[action] = rule
 	}
+	if !view.Profile.UsesGuardianPIN {
+		enforceGuardianManagedRoleRules("", result.Rules)
+	}
 	if !view.Profile.AllLibraries || !view.Profile.AllGames {
 		for _, action := range []string{"libraryManager", "sources", "storage", "refresh", "logging", "logs", "health", "healthView", "export", "restore", "wipe", "setup"} {
 			rule := result.Rules[action]
@@ -626,6 +631,7 @@ func profileGate(next http.Handler) http.Handler {
 			return
 		}
 		enabled := db.Enabled && !setupRequired.Load()
+		r = r.WithContext(context.WithValue(r.Context(), profilesEnabledKey{}, db.Enabled))
 		// A Guardian menu or setup can reach the access gate without a profile.
 		if db.Enabled {
 			r = r.WithContext(context.WithValue(r.Context(), familyExportKey{}, true))
@@ -781,7 +787,7 @@ func handleProfiles(w http.ResponseWriter, r *http.Request) {
 			for action := range accessActions {
 				groups[action] = accessGroup(action)
 			}
-			profileReply(w, map[string]any{"enabled": db.Enabled, "profiles": profiles, "roles": db.Roles, "roleDefaults": defaultProfileDB().Roles, "libraries": profileLibraries(), "actions": accessActions, "levels": accessDefaultLevels, "groups": groups, "pinProtectedActions": profileAdministrativeActions, "guardians": publicGuardians(), "guardianConfigured": guardianAvailable()})
+			profileReply(w, map[string]any{"enabled": db.Enabled, "profiles": profiles, "roles": db.Roles, "roleDefaults": defaultProfileDB().Roles, "libraries": profileLibraries(), "actions": accessActions, "levels": accessDefaultLevels, "groups": groups, "pinProtectedActions": profileAdministrativeActions, "guardianManagedActions": guardianManagedActions, "guardians": publicGuardiansWithDB(db), "guardianConfigured": guardianAvailable()})
 			return
 		}
 		roleNames := map[string]string{}
@@ -801,7 +807,7 @@ func handleProfiles(w http.ResponseWriter, r *http.Request) {
 		if active && db.Enabled {
 			current = publicProfile(p)
 		}
-		profileReply(w, map[string]any{"enabled": db.Enabled, "needsProfile": db.Enabled && !setupRequired.Load() && !active, "profiles": profiles, "roleNames": roleNames, "roleColors": func() map[string]string {
+		profileReply(w, map[string]any{"enabled": db.Enabled, "needsProfile": db.Enabled && !setupRequired.Load() && !active, "profiles": profiles, "guardians": publicGuardiansWithDB(db), "guardianConfigured": guardianAvailable(), "roleNames": roleNames, "roleColors": func() map[string]string {
 			colors := map[string]string{}
 			for id, role := range db.Roles {
 				colors[id] = role.Color
@@ -836,18 +842,116 @@ func handleProfiles(w http.ResponseWriter, r *http.Request) {
 			http.Error(w, "Choose whether profiles are enabled.", 400)
 			return
 		}
+		wasEnabled := copy.Enabled
+		reEnabling := !wasEnabled && *body.Enabled
+		disabling := wasEnabled && !*body.Enabled
+		authGuardianSlot := ""
 		if *body.Enabled {
 			record, err := readPINRecord()
 			if err != nil || record == nil {
 				writeAccessError(w, 428, "pin_setup_required", nil, "Create a Guardian profile and PIN before enabling profiles.")
 				return
 			}
-
+			if reEnabling {
+				if !checkFreshPIN(w, r, []string{"admin"}) {
+					return
+				}
+				authGuardianSlot = approvedGuardianID(r)
+				if authGuardianSlot == "" {
+					writeAccessError(w, 403, "guardian_required", []string{"admin"}, "Sign in with a GameShelf Guardian PIN to re-enable Family Profiles.")
+					return
+				}
+			}
 		}
-		if copy.Enabled && !*body.Enabled && !checkFreshPIN(w, r, []string{"admin"}) {
+		if disabling && !checkFreshPIN(w, r, []string{"admin"}) {
 			return
 		}
 		copy.Enabled = *body.Enabled
+		if err := validateProfileDB(copy); err != nil {
+			http.Error(w, err.Error(), 400)
+			return
+		}
+		if err := saveProfileDBLocked(copy, true); err != nil {
+			http.Error(w, err.Error(), 400)
+			return
+		}
+		if disabling {
+			accessMu.Lock()
+			accessSessions = map[string]*pinSession{}
+			accessMu.Unlock()
+			for _, name := range []string{"gameshelf-profile", "gameshelf-family", "gameshelf-once", "gameshelf-profile-edit"} {
+				path := "/"
+				if name == "gameshelf-profile-edit" {
+					path = "/api/profiles"
+				}
+				http.SetCookie(w, &http.Cookie{Name: name, Value: "", Path: path, MaxAge: -1, HttpOnly: true, SameSite: http.SameSiteStrictMode, Secure: r.TLS != nil})
+			}
+			auditProfile(r, "Family profiles disabled")
+			profileReply(w, map[string]any{"saved": true, "enabled": false})
+			return
+		}
+		if reEnabling {
+			now := time.Now()
+			activeProf := standaloneGuardianFor(authGuardianSlot)
+			isStandalone := true
+			for _, candidate := range copy.Profiles {
+				if candidate.UsesGuardianPIN && guardianID(candidate.GuardianID) == authGuardianSlot {
+					activeProf = candidate
+					isStandalone = false
+					break
+				}
+			}
+			profileToken, tokenErr := randomKey()
+			if tokenErr != nil {
+				http.Error(w, "Could not establish Guardian session.", 503)
+				return
+			}
+			profileSessions[profileToken] = profileSession{
+				Home:             settingsHome,
+				Profile:          activeProf.ID,
+				Guardian:         isStandalone,
+				GuardianID:       authGuardianSlot,
+				Epoch:            copy.Epoch,
+				Until:            now.Add(8 * time.Hour),
+				PINAuthenticated: true,
+			}
+			http.SetCookie(w, &http.Cookie{Name: "gameshelf-profile", Value: profileToken, Path: "/", HttpOnly: true, SameSite: http.SameSiteStrictMode, Secure: r.TLS != nil})
+			replaceRequestCookie(r, "gameshelf-profile", profileToken)
+
+			accessID := ensurePINSession(w, r)
+			accessMu.Lock()
+			for _, session := range accessSessions {
+				session.Grants = map[string]time.Time{}
+				session.Permits = map[string]pinPermit{}
+				session.Menus = nil
+				session.Epoch++
+			}
+			if accessID != "" {
+				if session := accessSessions[accessID]; session != nil {
+					session.GuardianID = authGuardianSlot
+				}
+			}
+			accessMu.Unlock()
+
+			leaseToken, lease, leased := grantMenuLease(w, r, []string{"admin"})
+			auditProfile(r, "Family profiles re-enabled by "+authGuardianSlot)
+			reply := map[string]any{
+				"saved":      true,
+				"enabled":    true,
+				"guardianID": authGuardianSlot,
+				"profile":    publicProfile(activeProf),
+			}
+			if leased {
+				reply["lease"] = leaseToken
+				reply["expiresAt"] = lease.Until
+				reply["gates"] = lease.Scopes
+			}
+			profileReply(w, reply)
+			return
+		}
+		auditProfile(r, "Family profile configuration changed (configure)")
+		profileReply(w, map[string]any{"saved": true, "enabled": copy.Enabled})
+		return
 	case "createGuardianProfile", "promoteGuardianProfile":
 		if !validPIN(body.PIN) || body.PIN != body.ConfirmPIN {
 			http.Error(w, "Enter the same 4-digit PIN twice.", 400)
@@ -1118,13 +1222,7 @@ func handleProfiles(w http.ResponseWriter, r *http.Request) {
 			role.Template = "administrator"
 			role.Color = ""
 		} else {
-			for _, action := range []string{"export", "restore"} {
-				rule := role.Rules[action]
-				if rule.Mode != "disable" {
-					rule.Mode = "guardian"
-				}
-				role.Rules[action] = rule
-			}
+			enforceGuardianManagedRoleRules(role.ID, role.Rules)
 		}
 		wipe := role.Rules["wipe"]
 		wipe.Mode = "guardian"
@@ -1234,7 +1332,11 @@ func handleProfileLogin(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, "Too many attempts. Wait one minute.", 429)
 		return
 	}
-	var value struct{ ID, PIN string }
+	var value struct {
+		ID         string `json:"id"`
+		PIN        string `json:"pin"`
+		GuardianID string `json:"guardianID"`
+	}
 	if !decodeProfileBody(w, r, maxProfileAuthBody, &value) {
 		return
 	}
@@ -1250,7 +1352,7 @@ func handleProfileLogin(w http.ResponseWriter, r *http.Request) {
 	}
 	p, ok := db.Profiles[value.ID]
 	if value.ID == "guardian" && db.Enabled && guardianAvailable() {
-		p = standaloneGuardian()
+		p = standaloneGuardianFor(value.GuardianID)
 		ok = true
 	}
 	if !ok {
@@ -1322,7 +1424,7 @@ func handleProfileLogin(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 	}
-	profileSessions[token] = profileSession{Home: settingsHome, Profile: p.ID, Epoch: db.Epoch, Until: now.Add(8 * time.Hour), Guardian: p.ID == "guardian", PINAuthenticated: profileRequiresPIN(p)}
+	profileSessions[token] = profileSession{Home: settingsHome, Profile: p.ID, GuardianID: p.GuardianID, Epoch: db.Epoch, Until: now.Add(8 * time.Hour), Guardian: p.ID == "guardian", PINAuthenticated: profileRequiresPIN(p)}
 	http.SetCookie(w, &http.Cookie{Name: "gameshelf-profile", Value: token, Path: "/", HttpOnly: true, SameSite: http.SameSiteStrictMode, Secure: r.TLS != nil})
 	// Switching identities must never carry a Guardian unlock into the next profile.
 	accessMu.Lock()
@@ -1603,6 +1705,8 @@ func migrateFamilyRoles(db *profileDatabase) {
 		if id == "administrator" {
 			role.Color = ""
 			role.Rules = defaultProfileDB().Roles["administrator"].Rules
+		} else {
+			enforceGuardianManagedRoleRules(id, role.Rules)
 		}
 		if role.Template == "" && containsProfileID([]string{"administrator", "adult", "child"}, id) {
 			role.Template = id

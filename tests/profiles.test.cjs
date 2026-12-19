@@ -42,7 +42,7 @@ test('Family Controls keep PIN editing out of requirements and prevent PIN polic
 });
 test('required Settings and Advanced gates are authorized together for the open menu',()=>{
  const r=fullUI(`settingsLevel='advanced';$('build-info').click();await waitForUI(()=>$('pin-dialog').open,'Settings PIN prompt');result.title=$('pin-title').textContent;$('pin-entry').value='7392';$('pin-form').dispatchEvent(new Event('submit',{cancelable:true}));await waitForUI(()=>$('settings-dialog').open&&!$('pin-dialog').open,'authorized Settings menu');result.settings=$('settings-dialog').open;result.prompt=!$('pin-dialog').open;const inputs=requests.filter(x=>x.url==='/api/access/unlock').map(x=>JSON.parse(x.body));result.actions=inputs[0].actions;$('show-game-titles').click();await pause();result.noPrompt=!$('pin-dialog').open;result.unlocks=requests.filter(x=>x.url==='/api/access/unlock').length;`,{rules:{settings:{mode:'pin'},advanced:{mode:'pin'}}});
- assert.equal(r.title,'PIN Required');assert.equal(r.settings,true);assert.equal(r.prompt,true);assert.ok(r.actions.includes('settings')&&r.actions.includes('advanced'));assert.equal(r.noPrompt,true);assert.equal(r.unlocks,1);
+ assert.equal(r.title,'Guardian PIN Required');assert.equal(r.settings,true);assert.equal(r.prompt,true);assert.ok(r.actions.includes('settings')&&r.actions.includes('advanced'));assert.equal(r.noPrompt,true);assert.equal(r.unlocks,1);
 });
 
 test('Family Controls column labels center over their corresponding controls',()=>{

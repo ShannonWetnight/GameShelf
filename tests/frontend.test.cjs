@@ -787,17 +787,17 @@ test('pinned favorite stars default on independently, and All clears filtering',
   assert.equal(storage.get('gameshelf:favorite-stars-only'), 'false');
   ui.click('sort-button');
   ui.element('sort-menu').children.find(button => button.dataset.sort === 'favorites').emit('click');
-  assert.equal(ui.hidden('sort-heading'), false);
+  assert.equal(ui.element('sort-heading'), undefined);
+  assert.equal(ui.element('notification-text').textContent, 'Showing: Favorites');
   ui.click('sort-button');
   ui.element('sort-menu').children.find(button => button.dataset.sort === 'all').emit('click');
-  assert.equal(ui.hidden('sort-heading'), true);
+  assert.equal(ui.element('notification-text').textContent, 'Showing: All games');
   ui.element('search-input').value = 'alpha';
   ui.element('search-input').emit('input');
   ui.click('view-toggle');
   ui.click('gs-home-trigger');
   assert.equal(ui.element('games-container').classList.contains('list-view'), false);
   assert.equal(ui.element('search-input').value, '');
-  assert.equal(ui.hidden('sort-heading'), true);
 });
 
 test('empty Favorites view explains the filter and refresh text responds to hover', async () => {

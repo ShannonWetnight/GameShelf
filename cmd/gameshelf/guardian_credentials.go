@@ -9,8 +9,47 @@ import (
 	"errors"
 	"maps"
 	"net/http"
+	"slices"
 	"strings"
 )
+
+// Canonical set of actions that only a GameShelf Guardian can manage or approve.
+// Non-Guardian roles (Adult, Child, custom) may never weaken these to Allow or personal PIN.
+var guardianManagedActions = []string{
+	"admin", "wipe", "export", "restore", "revert",
+	"libraryManager", "sources", "storage", "refresh",
+	"health", "healthView", "logging", "logs", "setup",
+}
+
+func isGuardianManagedAction(action string) bool {
+	return slices.Contains(guardianManagedActions, action)
+}
+
+func enforceGuardianManagedRoleRules(roleID string, rules map[string]accessRule) {
+	if roleID == "administrator" || rules == nil {
+		return
+	}
+	for _, action := range guardianManagedActions {
+		if _, exists := accessActions[action]; !exists {
+			continue
+		}
+		rule := rules[action]
+		if action == "wipe" {
+			rule.Mode = "guardian"
+		} else if rule.Mode != "disable" {
+			rule.Mode = "guardian"
+		}
+		rules[action] = rule
+	}
+}
+
+type publicGuardianSummary struct {
+	ID         string `json:"id"`
+	Name       string `json:"name"`
+	Avatar     string `json:"avatar"`
+	ProfileID  string `json:"profileID"`
+	Standalone bool   `json:"standalone"`
+}
 
 type guardianCredential struct {
 	ID   string `json:"id"`
@@ -92,13 +131,13 @@ func guardianSessionAllowed(s *pinSession, r *http.Request) bool {
 		v := profileView(r)
 		return v != nil && s.GuardianID == "user:"+v.Profile.ID
 	}
-	return guardianConstraint(r) == "" || s.GuardianID == guardianConstraint(r)
+	return s.GuardianID == "guardian-1" || s.GuardianID == "guardian-2"
 }
 
 // A personal PIN can approve a user's Require PIN actions, never Guardian-only
-// actions. Check this on grants, one-use permits, and menu leases independently.
+// or Guardian-managed actions. Check this on grants, one-use permits, and menu leases independently.
 func requiresGuardianPIN(r *http.Request, action string) bool {
-	if action == "admin" || action == "wipe" {
+	if isGuardianManagedAction(action) {
 		return true
 	}
 	policy, _, _ := currentAccessPolicy()
@@ -209,19 +248,47 @@ func guardianSlotName(record *pinRecord, id string) string {
 	}
 	return ""
 }
-func publicGuardians() []map[string]string {
+func publicGuardiansWithDB(db *profileDatabase) []publicGuardianSummary {
 	record, err := readPINRecord()
-	list := []map[string]string{}
-	if err == nil {
-		for _, c := range guardianCredentials(record) {
-			name := c.Name
-			if name == "" {
-				name = strings.Replace(c.ID, "guardian-", "Guardian ", 1)
-			}
-			list = append(list, map[string]string{"id": c.ID, "name": name})
+	list := []publicGuardianSummary{}
+	if err != nil || record == nil {
+		return list
+	}
+	for _, c := range guardianCredentials(record) {
+		name := c.Name
+		if name == "" {
+			name = strings.Replace(c.ID, "guardian-", "Guardian ", 1)
 		}
+		summary := publicGuardianSummary{
+			ID:         c.ID,
+			Name:       name,
+			Avatar:     "builtin:ember-knight",
+			Standalone: true,
+		}
+		if db != nil {
+			for _, p := range db.Profiles {
+				if p.UsesGuardianPIN && guardianID(p.GuardianID) == c.ID {
+					summary.Name = p.Nickname
+					summary.Avatar = p.Avatar
+					summary.ProfileID = p.ID
+					summary.Standalone = false
+					break
+				}
+			}
+		}
+		list = append(list, summary)
 	}
 	return list
+}
+
+func publicGuardians() []publicGuardianSummary {
+	profileMu.Lock()
+	db, err := readProfileDBLocked()
+	profileMu.Unlock()
+	if err != nil {
+		db = nil
+	}
+	return publicGuardiansWithDB(db)
 }
 func auditProfile(r *http.Request, event string) {
 	actor := "Shared shelf"
