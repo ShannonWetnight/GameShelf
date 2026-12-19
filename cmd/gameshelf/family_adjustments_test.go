@@ -146,7 +146,7 @@ func TestRoleResetPreservesAssignmentsAndAdminProfileRequiresConsent(t *testing.
 	}
 	// An unprotected profile with an administrative custom role requires explicit acknowledgment.
 	custom := familyRole{ID: "r-admin-helper", Name: "Helper", Template: "child", Rules: defaultProfileDB().Roles["child"].Rules}
-	custom.Rules["admin"] = accessRule{Mode: "allow"}
+	custom.Rules["covers"] = accessRule{Mode: "allow"}
 	if w := familyCall(t, handleProfiles, "POST", "/api/profiles", map[string]any{"operation": "role", "role": custom}, nil); w.Code != 200 {
 		t.Fatal(w.Code, w.Body.String())
 	}

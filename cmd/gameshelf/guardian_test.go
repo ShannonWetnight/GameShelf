@@ -16,6 +16,7 @@ func TestGuardianMenuGatesAndCategoryPersistence(t *testing.T) {
 	rules := map[string]accessRule{"settings": {"pin", false, ""}, "advanced": {"pin", false, ""}, "libraryManager": {"pin", false, "advanced"}, "theme": {"allow", false, "advanced"}, "admin": {"pin", false, "basic"}}
 	cookie := familyCreate(t, rules)
 	enableProfilesForTest(t)
+	setupRequired.Store(true)
 	enter := func(action string) *httptest.ResponseRecorder {
 		return familyCall(t, handleAccessEnter, "POST", "/api/access/enter", map[string]string{"action": action}, cookie)
 	}

@@ -465,7 +465,7 @@ func TestProfileSelfOwnershipAndSessionIsolation(t *testing.T) {
 	// E) Legitimate Guardian administrative profile management remains intact.
 	cAdmin := familyCall(t, handleAccess, "GET", "/api/access", nil, nil)
 	fc := cookieNamed(t, cAdmin, "gameshelf-family")
-	familyUnlock(t, "9513", []string{"admin"}, fc)
+	familyUnlockGuardian(t, "9513", "guardian-1", []string{"admin"}, fc)
 	if w := familyCall(t, handleProfiles, "POST", "/api/profiles", map[string]any{"operation": "profile", "profile": familyProfile{ID: bob.ID, Nickname: "Bob Managed", Roles: []string{"child"}, AllLibraries: true, AllGames: true}, "pin": "5555", "confirmPIN": "5555"}, fc); w.Code != 200 {
 		t.Fatalf("Guardian admin update failed: %d %s", w.Code, w.Body.String())
 	}
@@ -2131,7 +2131,7 @@ func TestIssue249MultiGuardianExplicitSelectorAndCrossGuardianAuth(t *testing.T)
 	if loginRes.Code != 200 {
 		t.Fatalf("login g1: %d %s", loginRes.Code, loginRes.Body.String())
 	}
-	patCookie := loginRes.Result().Cookies()[0]
+	patCookie := cookieNamed(t, loginRes, "gameshelf-profile")
 
 	mux := http.NewServeMux()
 	registerAppRoutes(mux)
@@ -2228,7 +2228,7 @@ func TestIssue249AdultSamePINNoEscalationAndGuardianManagedRoleInvariants(t *tes
 	if loginSame.Code != 200 {
 		t.Fatalf("login adultSame: %d %s", loginSame.Code, loginSame.Body.String())
 	}
-	sameCookie := loginSame.Result().Cookies()[0]
+	sameCookie := cookieNamed(t, loginSame, "gameshelf-profile")
 	unlockPersonal := profileTestCall(t, handler, "POST", "/api/access/unlock", map[string]any{
 		"pin": "7392", "actions": []string{"theme"}, "remember": true,
 	}, []*http.Cookie{sameCookie}, nil)
@@ -2253,7 +2253,7 @@ func TestIssue249AdultSamePINNoEscalationAndGuardianManagedRoleInvariants(t *tes
 
 	// 2) Adult personal PIN (1111) can NEVER authorize Guardian-managed actions (admin, sources, logs, healthView, etc.).
 	loginDiff := familyCall(t, handleProfileLogin, "POST", "/api/profiles/login", map[string]string{"id": adultDiff.Profile.ID, "pin": "1111"}, nil)
-	diffCookie := loginDiff.Result().Cookies()[0]
+	diffCookie := cookieNamed(t, loginDiff, "gameshelf-profile")
 	for _, action := range []string{"admin", "sources", "logs", "healthView", "libraryManager", "setup"} {
 		w := profileTestCall(t, handler, "POST", "/api/access/unlock", map[string]any{
 			"pin": "1111", "actions": []string{action}, "remember": false,

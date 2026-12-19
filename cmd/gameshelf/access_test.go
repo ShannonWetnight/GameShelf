@@ -127,8 +127,9 @@ func TestFamilyPINScopesDisableIsolationAndSecrets(t *testing.T) {
 	}
 }
 func TestFamilyPreventsResetRestoreAndPreferenceDeletionBypass(t *testing.T) {
-	setupFreshServer(t)
+	root, _ := setupFreshServer(t)
 	settingsMu.Lock()
+	configuredSettings.RootDir = root
 	configuredSettings.Preferences = map[string]string{"theme": "dark", "settings-level": "basic"}
 	settingsMu.Unlock()
 	cookie := familyCreate(t, map[string]accessRule{"theme": {"pin", false, ""}, "sources": {"pin", false, ""}, "favoriteRemove": {"disable", false, ""}})
@@ -202,7 +203,7 @@ func TestFamilyBackupRulesWithoutSecretsAndFreshRestoreRequiresNewPIN(t *testing
 	}
 	var saved serverSettings
 	json.Unmarshal(archive.settings, &saved)
-	if policyMode(saved.Access, "wipe") != "pin" {
+	if policyMode(saved.Access, "wipe") != "guardian" || policyMode(saved.Access, "downloads") != "pin" {
 		t.Fatal("rules not exported")
 	}
 	if strings.Contains(string(archive.settings), "family-pin") {
