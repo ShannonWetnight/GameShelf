@@ -4,16 +4,18 @@
   function start(host,theme,speed,viewport=false) {
     const canvas=document.createElement('canvas');canvas.className=viewport?'gs-space-canvas':'gs-sparkle-canvas';canvas.setAttribute('aria-hidden','true');
     const context=canvas.getContext('2d');if(!context)return {move(){},stop(){},refresh(){}};
-    const ratio=Math.min(devicePixelRatio||1,1.5);let width,height;
-    const resize=()=>{const b=host.getBoundingClientRect();width=Math.max(1,viewport?innerWidth:b.width);height=Math.max(1,viewport?innerHeight:b.height);canvas.width=width*ratio;canvas.height=height*ratio;context.scale(ratio,ratio);};
+    const ratio=Math.min(devicePixelRatio||1,viewport?1.25:1.5);let width,height;
+    const resize=()=>{if(viewport){width=Math.max(1,innerWidth);height=Math.max(1,innerHeight);}else{const b=host.getBoundingClientRect();width=Math.max(1,b.width);height=Math.max(1,b.height);}canvas.width=width*ratio;canvas.height=height*ratio;context.scale(ratio,ratio);};
     resize();host.appendChild(canvas);
     const palette=theme==='rose'?['#fff3f9','#ffc5e5','#e7bfff']:theme==='retro'?['#f46dff','#78c9ff','#d2afff']:['#d8e7ff','#a9bfff','#f6d9ff','#fff5d9'];
     const count=viewport?Math.min(650,Math.max(150,Math.round(width*height/3500))):Math.round(Math.max(35,width*height/1400));
     const stars=Array.from({length:count},()=>({x:Math.random(),y:Math.random(),radius:(viewport ? .35 : .55)+Math.random()*(viewport?1:1.4),phase:Math.random()*Math.PI*2,frequency:.9+Math.random()*2.2,glint:Math.random()<.2,color:palette[Math.floor(Math.random()*palette.length)]}));
-    const media=matchMedia('(prefers-reduced-motion: reduce)');let frame=null,last=0,time=0,stopped=false,pointer=null;
+    const media=matchMedia('(prefers-reduced-motion: reduce)'),minInterval=viewport?32:14;let frame=null,last=null,time=0,stopped=false,pointer=null;
     function draw(now) {
       frame=null;if(stopped)return;if(!host.isConnected){effect.stop();return;}
-      const rate=media.matches?0:speed();time+=Math.min(40,last?now-last:16)/1000*rate;last=now;
+      const rate=media.matches?0:speed();
+      if(rate>0&&last!==null&&now-last<minInterval){frame=requestAnimationFrame(draw);return;}
+      time+=Math.min(40,last!==null?now-last:16)/1000*rate;last=now;
       context.clearRect(0,0,width,height);
       for(const star of stars){const pulse=(.5+.5*Math.sin(star.phase+time*star.frequency))**3;const x=star.x*width,y=star.y*height;
         const near=pointer?Math.max(0,1-Math.hypot(x-pointer.x,y-pointer.y)/100):0;
@@ -23,7 +25,7 @@
       }
       context.globalAlpha=1;if(rate>0)frame=requestAnimationFrame(draw);
     }
-    const onResize=()=>{resize();effect.refresh();};
+    const onResize=()=>{resize();last=null;if(frame){cancelAnimationFrame(frame);frame=null;}effect.refresh();};
     const effect={get stopped(){return stopped;},move(x,y){pointer={x,y};effect.refresh();},refresh(){if(!frame&&!stopped)draw(performance.now());},stop(){stopped=true;cancelAnimationFrame(frame);canvas.remove();covers.delete(effect);if(viewport)window.removeEventListener('resize',onResize);media.removeEventListener?.('change',effect.refresh);}};
     if(viewport)window.addEventListener('resize',onResize);else covers.add(effect);media.addEventListener?.('change',effect.refresh);draw(performance.now());return effect;
   }

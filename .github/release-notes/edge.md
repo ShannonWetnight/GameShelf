@@ -18,6 +18,7 @@
 
 ## Changes
 
+- Improved high-refresh framerate and scrolling performance across Winter, Cosmos, and Rain themes by replacing whole-body `:has()` selectors with synced body classes, caching static Winter terrain layers, removing unused Winter pointer-layout work and extra card compositing overhead, and throttling high-refresh background canvases.
 - Settings moves into the profile menu when Family Profiles is enabled, and Library sources expand inline within Sort by.
 - Game cards and profile tiles use softer hover and selection outlines.
 - Winter has smoother Santa movement, wider festive bows, subtle frost cracks, and gifts that settle into snow.

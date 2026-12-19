@@ -251,7 +251,7 @@
 
   // All distances in the tree drawing are relative to a 100-unit spruce. Reuse
   // the paths and lamp gradients across trees, frames and motion changes.
-  function winterScene(ctx, width, height, strand, progress) {
+  function winterScene(ctx, width, height, ratio, strand, progress) {
     const depth = Math.min(225, height * .21, 80 + width * .145);
     const tallest = Math.min(width * .31, depth);
     const branch = new Path2D('M0 0 Q-8 16 -30 26 L-23 26 L-33 31 Q-21 33 -13 30 L-16 33 Q-5 32 0 29 Q9 34 19 32 L15 30 Q27 33 33 30 L23 26 L30 26 Q10 16 0 0Z');
@@ -330,34 +330,45 @@
       }
     }
 
-    function spruce(x, base, size, lit, time) {
-      ctx.save();
-      ctx.translate(x, base - size);
-      ctx.scale(size / 100, size / 100);
-      ctx.fillStyle = '#183647';
-      ctx.fillRect(-3, 81, 6, 19);
+    function spruce(ink, x, base, size, lit, time, withBulbs = true) {
+      ink.save();
+      ink.translate(x, base - size);
+      ink.scale(size / 100, size / 100);
+      ink.fillStyle = '#183647';
+      ink.fillRect(-3, 81, 6, 19);
       for (let i = 4; i >= 0; i--) {
-        ctx.save();
-        ctx.translate(0, i * 15);
-        ctx.scale(.31 + i * .17, .77 + i * .06);
-        ctx.fillStyle = i % 2 ? '#134657' : '#0c3846';
-        ctx.fill(branch);
-        ctx.fillStyle = '#b4dcf5';
-        ctx.fill(dust);
-        ctx.fillStyle = '#6695be';
-        ctx.fill(shade);
-        ctx.restore();
+        ink.save();
+        ink.translate(0, i * 15);
+        ink.scale(.31 + i * .17, .77 + i * .06);
+        ink.fillStyle = i % 2 ? '#134657' : '#0c3846';
+        ink.fill(branch);
+        ink.fillStyle = '#b4dcf5';
+        ink.fill(dust);
+        ink.fillStyle = '#6695be';
+        ink.fill(shade);
+        ink.restore();
       }
       if (lit) {
-        ctx.strokeStyle = '#80603e';
-        ctx.lineWidth = .85;
-        ctx.stroke(strings);
-        const start = Math.round(x);
-        bulbs.forEach(({x, y}, i) => bulb(ctx, x, y, 8, start + i, time));
-        ctx.fillStyle = '#ffdf83';
-        ctx.fill(star);
+        ink.strokeStyle = '#80603e';
+        ink.lineWidth = .85;
+        ink.stroke(strings);
+        if (withBulbs) {
+          const start = Math.round(x);
+          bulbs.forEach(({x, y}, i) => bulb(ink, x, y, 8, start + i, time));
+        }
+        ink.fillStyle = '#ffdf83';
+        ink.fill(star);
       }
-      ctx.restore();
+      ink.restore();
+    }
+
+    function spruceBulbs(ink, x, base, size, time) {
+      ink.save();
+      ink.translate(x, base - size);
+      ink.scale(size / 100, size / 100);
+      const start = Math.round(x);
+      bulbs.forEach(({x, y}, i) => bulb(ink, x, y, 8, start + i, time));
+      ink.restore();
     }
 
     // Build contours once per viewport. The overlapping banks rise independently
@@ -387,42 +398,130 @@
     const trees = width < 600
       ? [[.07,.55], [.23,.33]]
       : [[.055,.95], [.145,.56], [.31,.4], [.57,.68], [.65,.38]];
+    const litTrees = trees.filter(([, scale]) => scale >= .5).map(([at, scale]) => {
+      const x = width * at, size = tallest * scale;
+      return {x, base: hills[2].ridge(x) + hills[2].rise + size * .02, size};
+    });
+
+    function makeLayer() {
+      const layer = document.createElement('canvas');
+      layer.width = ctx.canvas.width;
+      layer.height = ctx.canvas.height;
+      const ink = layer.getContext('2d');
+      if (!ink) return null;
+      ink.scale(ratio, ratio);
+      return {canvas: layer, ctx: ink};
+    }
+
+    function drawHill(ink, {path, wash}, layer, offset) {
+      ink.save();
+      ink.translate(0, offset);
+      ink.fillStyle = wash;
+      ink.fill(path);
+      ink.lineWidth = layer < 2 ? 1 : 1.6;
+      ink.strokeStyle = layer < 2 ? '#d2eeff80' : '#f6ffffba';
+      ink.stroke(path);
+      ink.restore();
+    }
+
+    // Pre-cache Layer 1 (up to 26 unlit background spruces + Hill 1) once per resize;
+    // it translates rigidly with offset while snow settles and is blitted 1:1 once settled.
+    const layer1 = makeLayer();
+    if (layer1) {
+      const ink = layer1.ctx;
+      ink.save();
+      ink.translate(0, height);
+      ink.globalAlpha = .68;
+      const count = Math.min(26, Math.max(7, Math.round(width / 84)));
+      for (let i = 0; i < count; i++) {
+        const x = width * (i + .45 + .28 * Math.sin(i * 2)) / count;
+        const size = tallest * (.22 + .23 * Math.sin(i * 3.9) ** 2);
+        spruce(ink, x, hills[1].ridge(x) + size * .08, size, false, 0, false);
+      }
+      ink.globalAlpha = 1;
+      drawHill(ink, hills[1], 1, 0);
+      ink.restore();
+    }
+
+    let settled = null;
+    function ensureSettled() {
+      if (settled) return settled;
+      settled = makeLayer();
+      if (!settled) return null;
+      const ink = settled.ctx;
+      ink.save();
+      ink.translate(0, height);
+      drawHill(ink, hills[0], 0, 0);
+      ink.restore();
+      if (layer1) {
+        ink.save();
+        ink.setTransform(1, 0, 0, 1, 0, 0);
+        ink.drawImage(layer1.canvas, 0, 0);
+        ink.restore();
+      }
+      ink.save();
+      ink.translate(0, height);
+      for (const [at, scale] of trees) {
+        const x = width * at, size = tallest * scale;
+        spruce(ink, x, hills[2].ridge(x) + hills[2].rise + size * .02, size, scale >= .5, 0, false);
+      }
+      drawHill(ink, hills[2], 2, 0);
+      drawHill(ink, hills[3], 3, 0);
+      ink.restore();
+      return settled;
+    }
+
     const holiday = christmas(ctx, width, height, bulb, star, progress);
     function paint(time, fullness, moving) {
       if (strand) divider(time);
-      ctx.save();
-      ctx.translate(0, height);
-      hills.forEach(({ridge, path, wash, rise}, layer) => {
-        const offset = rise * (1 - fullness);
-        if (layer === 1) {
-          ctx.globalAlpha = .68;
-          const count = Math.min(26, Math.max(7, Math.round(width / 84)));
-          for (let i = 0; i < count; i++) {
-            const x = width * (i + .45 + .28 * Math.sin(i * 2)) / count;
-            const size = tallest * (.22 + .23 * Math.sin(i * 3.9) ** 2);
-            spruce(x, ridge(x) + offset + size * .08, size, false, time);
-          }
-          ctx.globalAlpha = 1;
-        }
-        if (layer === 2) {
-          for (const [at, scale] of trees) {
-            const x = width * at, size = tallest * scale;
-            spruce(x, ridge(x) + rise + size * .02, size, scale >= .5, time);
-          }
-        }
+      if (fullness >= 1 && ensureSettled()) {
         ctx.save();
-        ctx.translate(0, offset);
-        ctx.fillStyle = wash;
-        ctx.fill(path);
-        ctx.lineWidth = layer < 2 ? 1 : 1.6;
-        ctx.strokeStyle = layer < 2 ? '#d2eeff80' : '#f6ffffba';
-        ctx.stroke(path);
+        ctx.setTransform(1, 0, 0, 1, 0, 0);
+        ctx.drawImage(settled.canvas, 0, 0);
         ctx.restore();
-      });
-      ctx.restore();
+        ctx.save();
+        ctx.translate(0, height);
+        for (const tree of litTrees) spruceBulbs(ctx, tree.x, tree.base, tree.size, time);
+        ctx.restore();
+      } else {
+        ctx.save();
+        ctx.translate(0, height);
+        hills.forEach((hill, layer) => {
+          const offset = hill.rise * (1 - fullness);
+          if (layer === 1 && layer1) {
+            ctx.save();
+            ctx.setTransform(1, 0, 0, 1, 0, Math.round(offset * ratio));
+            ctx.drawImage(layer1.canvas, 0, 0);
+            ctx.restore();
+            return;
+          }
+          if (layer === 1) {
+            ctx.globalAlpha = .68;
+            const count = Math.min(26, Math.max(7, Math.round(width / 84)));
+            for (let i = 0; i < count; i++) {
+              const x = width * (i + .45 + .28 * Math.sin(i * 2)) / count;
+              const size = tallest * (.22 + .23 * Math.sin(i * 3.9) ** 2);
+              spruce(ctx, x, hill.ridge(x) + offset + size * .08, size, false, time);
+            }
+            ctx.globalAlpha = 1;
+          }
+          if (layer === 2) {
+            for (const [at, scale] of trees) {
+              const x = width * at, size = tallest * scale;
+              spruce(ctx, x, hill.ridge(x) + hill.rise + size * .02, size, scale >= .5, time);
+            }
+          }
+          drawHill(ctx, hill, layer, offset);
+        });
+        ctx.restore();
+      }
       holiday.draw(time, moving);
     }
-    return {paint, moveTeam: holiday.moveTeam, launch: holiday.launch, state: holiday.state};
+    function destroy() {
+      if (layer1) layer1.canvas.width = layer1.canvas.height = 0;
+      if (settled) { settled.canvas.width = settled.canvas.height = 0; settled = null; }
+    }
+    return {paint, destroy, moveTeam: holiday.moveTeam, launch: holiday.launch, state: holiday.state};
   }
 
   // Share a bounded set of SVGs across the shelf, including cards built before
@@ -580,7 +679,8 @@
         strand.scale(ratio, ratio);
       }
       if (winter) {
-        landscape = winterScene(ctx, width, height, strand, progress);
+        landscape?.destroy?.();
+        landscape = winterScene(ctx, width, height, ratio, strand, progress);
         const scale = teamScale(width);
         team.style.width = 300 * scale / width * 100 + '%';
         team.style.height = 80 * scale / height * 100 + '%';
@@ -636,12 +736,13 @@
       }
     }
 
-    let lastFlightFrame = null;
+    let lastFlightFrame = null, lastTeamMove = null;
     function tick(now) {
       frame = null;
       const multiplier = rate();
       // Bound both redraw cost on high-refresh displays and jumps after backgrounding.
       const repaint = !multiplier || last === null || now - last >= 32;
+      const moveTeam = repaint || lastTeamMove === null || now - lastTeamMove >= 8;
       if (winter && multiplier) {
         const dt = Math.max(0, now - (lastFlightFrame ?? now)) / 1000;
         progress.time += Math.min(.25, dt) * Math.max(.5, multiplier);
@@ -659,24 +760,29 @@
         last = now;
         paint(multiplier > 0);
       }
-      if (winter) landscape.moveTeam(team, repaint);
+      if (winter && moveTeam) {
+        lastTeamMove = now;
+        landscape.moveTeam(team, repaint);
+      }
       if (multiplier > 0) frame = requestAnimationFrame(tick);
     }
     function refresh() {
       if (frame !== null) cancelAnimationFrame(frame);
-      last = lastFlightFrame = null;
+      last = lastFlightFrame = lastTeamMove = null;
       tick(performance.now());
     }
     function stop() {
       observer.disconnect();
-      if (team) team.remove();
+      landscape?.destroy?.();
+      if (team) { team.remove(); team.width = team.height = 0; }
       trim?.remove();
       clearFrost?.();
-      lights?.remove();
+      if (lights) { lights.remove(); lights.width = lights.height = 0; }
       window.removeEventListener('resize', resize);
       motion.removeEventListener('change', refresh);
       if (frame !== null) cancelAnimationFrame(frame);
       canvas.remove();
+      canvas.width = canvas.height = 0;
       active = null;
     }
 

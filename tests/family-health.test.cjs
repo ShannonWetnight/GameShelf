@@ -93,6 +93,12 @@ test('seasonal previews keep one background behind controls and frost only the a
    const edge=getComputedStyle(layer,'::after');
    const still=edge.animationName;
    speed(1);
+   if(theme==='spring'){
+    card.dispatchEvent(new PointerEvent('pointermove',{clientX:60,clientY:200}));
+    result.tracking=!!card.querySelector('.gs-card-cover').style.getPropertyValue('--pointer-x');
+    card.querySelector('.gs-card-cover').style.removeProperty('--pointer-x');
+    card.querySelector('.gs-card-cover').style.removeProperty('--pointer-y');
+   }
    result.edges.push({effect:edge.animationName,still,visible:edge.backgroundImage!=='none'});
    speed(0);
   }
@@ -108,7 +114,7 @@ test('seasonal previews keep one background behind controls and frost only the a
   speed(1);
   result.sheen=getComputedStyle(layer,'::before').animationName;
   card.dispatchEvent(new PointerEvent('pointermove',{clientX:60,clientY:200}));
-  result.tracking=!!card.querySelector('.gs-card-cover').style.getPropertyValue('--pointer-x');
+  result.winterTracking=!!card.querySelector('.gs-card-cover').style.getPropertyValue('--pointer-x');
   $('games-container').classList.add('list-view');
   result.list=getComputedStyle(layer,'::before').animationName;
   // Present rows reuse ::after for the bow, never for the grid's icy lip.
@@ -125,7 +131,7 @@ test('seasonal previews keep one background behind controls and frost only the a
  assert.match(r.mask,/linear-gradient/);assert.match(r.mask,/radial-gradient/);
  assert.equal(r.frost.visible,'1');assert.equal(r.frost.hidden,'true');assert.equal(r.frost.events,'none');
  assert.match(r.frost.edge,/inset/);assert.equal(r.frost.still,'none');
- assert.equal(r.sheen,'none');assert.ok(r.tracking);assert.equal(r.list,'none');
+ assert.equal(r.sheen,'none');assert.equal(r.winterTracking,false);assert.ok(r.tracking);assert.equal(r.list,'none');
  assert.ok(r.still&&r.removed);
 });
 
@@ -384,7 +390,7 @@ test('Winter hangs divider lights and keeps festive card variants stable in grid
   }
   card.querySelector('.gs-card-info').focus();
   result.focus=decorated([card]).length;
-  host.classList.add('list-view');result.list=decorated(cards).length;
+  host.classList.add('list-view');await Promise.resolve();result.list=decorated(cards).length;
   result.listSizes=dimensions(cards);
   result.safe=decorated(cards).every(c=>getComputedStyle(c,'::before').pointerEvents==='none');
   result.listTrim=trim();sample.forEach(c=>c.remove());
@@ -738,4 +744,37 @@ test('mocked Adult Advanced defaults remove preference prompts while retaining a
   assert.equal(r.preferences,mode==='guardian'?1:0,JSON.stringify({mode,r}));
   if(mode==='guardian')assert.equal(r.cancelled,true);else {assert.equal(r.scale,'1.25');assert.equal(r.admin,1);}
  }
+});
+
+test('high-refresh viewport canvases throttle 240Hz ticks and repaint immediately on resize',()=>{
+ const runThrottle=(file,runScript)=>{
+  const vm=require('node:vm');
+  let now=0,next=0,clears=0,resizeHandler=null;
+  const frames=new Map();
+  const ctx={scale(){},clearRect(){clears++;},beginPath(){},moveTo(){},lineTo(){},stroke(){},arc(){},fill(){},ellipse(){}};
+  const canvas={className:'',width:0,height:0,setAttribute(){},getContext:()=>ctx,remove(){}};
+  const body={isConnected:true,appendChild(){},getBoundingClientRect(){throw new Error('viewport resize should not force body layout');}};
+  const document={body,documentElement:{style:{setProperty(){}}},createElement:()=>canvas};
+  const window={document,innerWidth:2560,innerHeight:1440,devicePixelRatio:2,addEventListener:(e,fn)=>{if(e==='resize')resizeHandler=fn;},removeEventListener(){}};
+  vm.runInNewContext(fs.readFileSync(path.join(root,file),'utf8'),{document,window,innerWidth:2560,innerHeight:1440,devicePixelRatio:2,performance:{now:()=>now},Math,matchMedia:()=>({matches:false,addEventListener(){},removeEventListener(){}}),requestAnimationFrame:cb=>{frames.set(++next,cb);return next;},cancelAnimationFrame:id=>frames.delete(id)});
+  const step=ms=>{now+=ms;const cbs=[...frames.values()];frames.clear();for(const cb of cbs)cb(now);};
+  runScript(window);
+  const initial=clears;
+  for(let i=0;i<6;i++)step(4.17);
+  const after240Hz=clears;
+  resizeHandler();
+  const afterResize=clears;
+  return {initial,after240Hz,afterResize,pending:frames.size,width:canvas.width};
+ };
+ const rain=runThrottle('web/rain.js',w=>w.GameShelfRain.setTheme('rain',()=>1));
+ assert.equal(rain.initial,1);
+ assert.equal(rain.after240Hz,2,'rain should skip sub-14ms 240Hz frames');
+ assert.equal(rain.afterResize,3,'rain resize must repaint immediately');
+ assert.equal(rain.pending,1);
+ const cosmos=runThrottle('web/ambience.js',w=>w.GameShelfAmbience.setTheme('cosmos',()=>1));
+ assert.equal(cosmos.initial,1);
+ assert.equal(cosmos.after240Hz,1,'cosmos viewport should skip sub-32ms 240Hz frames');
+ assert.equal(cosmos.afterResize,2,'cosmos resize must repaint immediately');
+ assert.equal(cosmos.pending,1);
+ assert.equal(cosmos.width,2560*1.25);
 });

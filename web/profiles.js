@@ -184,11 +184,15 @@
  }
  $('profile-picker-list').addEventListener('scroll',syncPickerScrollCue,{passive:true});
  addEventListener('resize',layoutPicker);new MutationObserver(layoutPicker).observe(document.documentElement,{attributes:true,attributeFilter:['style']});
+ const syncPickerOpen=()=>document.body.classList.toggle('gs-profile-picker-open',Boolean($('profile-picker')?.open));
+ syncPickerOpen();
+ if($('profile-picker')&&typeof MutationObserver==='function')new MutationObserver(syncPickerOpen).observe($('profile-picker'),{attributes:true,attributeFilter:['open']});
+ $('profile-picker').addEventListener('close',syncPickerOpen);
  function renderPicker(canClose=false){
   window.GameShelfTheme?.setSignedOut?.(state.enabled&&!state.active);
   $('profile-picker-list').replaceChildren();$('profile-picker-close').hidden=!canClose;$('profile-sign-out').hidden=!state.active;
   for(const profile of state.profiles){const item=button('',async()=>{if(profile.pinRequired===false)await loginProfile(profile,'');else await GameShelfAccess.promptPIN(profile.nickname,pin=>loginProfile(profile,pin));});item.className='gs-profile-tile';item.autofocus=!$('profile-picker-list').children.length;item.setAttribute('aria-label',profile.nickname);const caption=document.createElement('div'),name=document.createElement('span'),badges=roleBadges(profile.roles,profile),badge=badges.querySelector('.gs-role-badge');if(badge){badge.id='profile-tile-role-'+$('profile-picker-list').children.length;item.setAttribute('aria-describedby',badge.id);}caption.className='gs-profile-caption';name.className='gs-profile-name';name.textContent=profile.nickname;caption.append(name,badges);item.append(avatarImage(profile.avatar),caption);$('profile-picker-list').append(item);}
-  if(!state.profiles.length){const p=document.createElement('p');p.textContent='Ask a Guardian to add a profile.';$('profile-picker-list').append(p);}layoutPicker();const picker=$('profile-picker');if(!picker.open||picker.dataset.closing){openModal(picker);layoutPicker();}requestAnimationFrame(layoutPicker);
+  if(!state.profiles.length){const p=document.createElement('p');p.textContent='Ask a Guardian to add a profile.';$('profile-picker-list').append(p);}layoutPicker();const picker=$('profile-picker');if(!picker.open||picker.dataset.closing){openModal(picker);layoutPicker();}syncPickerOpen();requestAnimationFrame(layoutPicker);
  }
 
  let switcherTooltip='Family profile',profileMenuFrame=0;
@@ -312,7 +316,7 @@
   if(pickerPending&&!inProfileSettings())initialize().catch(notifyError);
  });
  async function initialize(refresh=false){if(initializing){const ready=await initializing;if(!refresh)return ready;}initializing=(async()=>{state=await request('/api/profiles');if(typeof state.enabled!=='boolean')return true;syncHeaderSettings();
-  if(!state.enabled){pickerPending=false;closeProfileMenu(false);state.active=null;required=false;$('profile-picker').close();document.body.classList.remove('gs-profile-required');}
+  if(!state.enabled){pickerPending=false;closeProfileMenu(false);state.active=null;required=false;$('profile-picker').close();syncPickerOpen();document.body.classList.remove('gs-profile-required');}
   window.GameShelfTheme?.setSignedOut?.(state.enabled&&!state.active);
   switcherPhoto(state.active?.avatar||'');
   if(state.active){const old=sessionStorage.getItem('gameshelf:profile-context'),changed=old!==state.active.id||Object.entries(state.active.preferences||{}).some(([key,value])=>preferenceKeys.includes(key)&&localStorage.getItem('gameshelf:'+key)!==value);persistIdentity(state.active);if(changed){location.reload();return false;}syncSwitcherLabel(state.active);}
