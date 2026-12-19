@@ -73,8 +73,8 @@ body:not(.gs-show-placeholders) .gs-no-cover .gs-card-ambience .gs-card-reveal {
 body.gs-no-animations::before,body.gs-no-animations::after { animation:none !important; }
 @media(prefers-reduced-motion:reduce) { body::before,body::after { animation:none !important; } }
 /* Snow, blossoms and fireflies sit behind the shelf, including its footer. */
-.gs-season-canvas { position:fixed;inset:0;width:100%;height:100%;z-index:-1;pointer-events:none; }
-.gs-winter-team { position:fixed;top:0;left:0;z-index:-1;pointer-events:none; }
+.gs-season-canvas { position:fixed;inset:0;width:100%;height:100%;z-index:-1;pointer-events:none;contain:strict; }
+.gs-winter-team { position:fixed;top:0;left:0;z-index:-1;pointer-events:none;will-change:transform;contain:strict; }
 :root[data-theme="winter"] {
   color-scheme:dark;
   --bg:#091528; --bg-elevated:#162940;
@@ -122,7 +122,7 @@ body.gs-no-animations::before,body.gs-no-animations::after { animation:none !imp
 }
 .gs-needs-setup .gs-winter-strand { display:none; }
 /* Keep text readable against bright snow when list rows are transparent. */
-:root[data-theme="winter"] body:has(.gs-grid.list-view) :is(.gs-season-canvas,.gs-winter-team) {
+:root[data-theme="winter"] body.gs-list-view :is(.gs-season-canvas,.gs-winter-team) {
   opacity:max(.2,var(--list-opacity-factor,.8));
 }
 /* Draw on the card rim below the action trays. Mirror the whole arrangement
@@ -281,7 +281,7 @@ body.gs-no-animations::before,body.gs-no-animations::after { animation:none !imp
 :root:is([data-theme="retro"],[data-theme="rose"]) .gs-card-ambience::after { background:radial-gradient(circle 110px at var(--pointer-x,50%) var(--pointer-y,50%),#b37bda1a,transparent);animation:none; }
 .gs-sparkle-canvas,.gs-space-canvas { pointer-events:none; }
 .gs-sparkle-canvas { position:absolute;inset:0;width:100%;height:100%; }
-.gs-space-canvas { position:fixed;inset:0;width:100%;height:100%;z-index:-1; }
+.gs-space-canvas { position:fixed;inset:0;width:100%;height:100%;z-index:-1;contain:strict; }
 :root[data-theme="cosmos"] { --page-background:radial-gradient(ellipse at var(--nebula-x,20%) var(--nebula-y,20%),#17244c 0,transparent 55%),radial-gradient(ellipse at var(--nebula-x2,85%) var(--nebula-y2,70%),#291242 0,transparent 50%),#02040e; }
 :root[data-theme="cosmos"] body::before,:root[data-theme="cosmos"] body::after { background:none;animation:none; }
 

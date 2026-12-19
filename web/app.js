@@ -818,6 +818,7 @@ function applyViewMode() {
     }
   }
   container.classList.toggle('list-view', showList);
+  document.body?.classList?.toggle('gs-list-view', showList);
 }
 
 function coverSourceUrl(game) {
@@ -845,7 +846,7 @@ function setCoverImage(image, frame, source, label) {
   };
   if (!fittedImages.has(image)) {
     image.addEventListener('load', fit);
-    image.addEventListener('error', () => { frame.classList.add('gs-cover-unavailable'); frame.style.removeProperty?.('--cover-image'); });
+    image.addEventListener('error', () => { frame.classList.add('gs-cover-unavailable'); delete frame.dataset.coverBackdrop; frame.style.removeProperty?.('--cover-image'); });
     fittedImages.add(image);
   }
   image.src = source;
@@ -864,6 +865,8 @@ function sizeSettingsSelect(select) {
 /* =============================
    Card Creation
    ============================= */
+let pointerLayoutEpoch = 0;
+
 function createGameCard(game, options = {}) {
   const card = document.createElement('article');
   card.className = 'gs-card';
@@ -872,7 +875,9 @@ function createGameCard(game, options = {}) {
   let rainTheme = null;
   let sparkleEffect = null;
   let sparkleTheme = null;
-  card.addEventListener('pointerleave', () => { card.classList.remove('gs-hover-suppressed'); rainEffect?.stop(); rainEffect = null; sparkleEffect?.stop(); sparkleEffect = null; });
+  let cachedBounds = null;
+  let cachedBoundsEpoch = -1;
+  card.addEventListener('pointerleave', () => { card.classList.remove('gs-hover-suppressed'); cachedBounds = null; rainEffect?.stop(); rainEffect = null; sparkleEffect?.stop(); sparkleEffect = null; });
   card.addEventListener('focusout', event => {
     if (!card.contains(event.relatedTarget)) card.classList.remove('gs-hover-suppressed');
   });
@@ -907,25 +912,34 @@ function createGameCard(game, options = {}) {
 
   card.addEventListener('pointermove', event => {
     const theme = document.body.dataset.theme;
-    if (['rain', 'storm', 'autumn'].includes(theme) && !document.getElementById('games-container').classList.contains('list-view')) {
+    const listView = document.getElementById('games-container').classList.contains('list-view');
+    const getBounds = () => {
+      if (!cachedBounds || cachedBoundsEpoch !== pointerLayoutEpoch) {
+        cachedBounds = cover.getBoundingClientRect();
+        cachedBoundsEpoch = pointerLayoutEpoch;
+      }
+      return cachedBounds;
+    };
+    if (['rain', 'storm', 'autumn'].includes(theme) && !listView) {
       if (rainTheme !== theme || rainEffect?.stopped) { rainEffect?.stop(); rainEffect = null; }
       rainTheme = theme;
       rainEffect ||= window.GameShelfRain?.start(ambience, theme, () => animationSpeed);
-      const bounds = cover.getBoundingClientRect();
+      const bounds = getBounds();
       rainEffect?.move(event.clientX - bounds.left, event.clientY - bounds.top);
     } else { rainEffect?.stop(); rainEffect = null; }
-    if (['retro', 'rose'].includes(theme) && !document.getElementById('games-container').classList.contains('list-view')) {
+    if (['retro', 'rose'].includes(theme) && !listView) {
       if (sparkleTheme !== theme || sparkleEffect?.stopped) { sparkleEffect?.stop(); sparkleEffect = null; }
       sparkleTheme = theme;
       sparkleEffect ||= window.GameShelfAmbience?.startCover(ambience, theme, () => animationSpeed);
-      const bounds = cover.getBoundingClientRect();
+      const bounds = getBounds();
       sparkleEffect?.move(event.clientX - bounds.left, event.clientY - bounds.top);
     } else { sparkleEffect?.stop(); sparkleEffect = null; }
-    const seasonal = window.GameShelfSeasons?.supports(theme);
-    if (!seasonal && !['retro', 'rose', 'midnight', 'lattice'].includes(theme)) return;
-    if (document.getElementById('games-container').classList.contains('list-view')) return;
-    if (seasonal && !window.GameShelfSeasons.moving) return;
-    const bounds = cover.getBoundingClientRect();
+    const seasonalPointer = theme === 'spring' || theme === 'summer';
+    if (!seasonalPointer && !['retro', 'rose', 'midnight', 'lattice'].includes(theme)) return;
+    if (listView) return;
+    if (seasonalPointer && !window.GameShelfSeasons?.moving) return;
+    const bounds = getBounds();
+    if (!bounds.width || !bounds.height) return;
     cover.style.setProperty?.('--pointer-x', ((event.clientX - bounds.left) / bounds.width * 100) + '%');
     cover.style.setProperty?.('--pointer-y', ((event.clientY - bounds.top) / bounds.height * 100) + '%');
     if (theme === 'midnight' && reveal.src !== img.src) reveal.src = img.src;
@@ -2198,8 +2212,15 @@ document.addEventListener('DOMContentLoaded', () => {
     uiWindow.scrollTo({ top: 0, behavior: disableEffects || uiWindow.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' });
   });
   const scrollTopButton = document.getElementById('scroll-to-top');
-  const syncScrollTop = () => { scrollTopButton.hidden = uiWindow.scrollY < 420; };
+  const syncScrollTop = () => { pointerLayoutEpoch++; scrollTopButton.hidden = uiWindow.scrollY < 420; };
   uiWindow.addEventListener?.('scroll', syncScrollTop, { passive: true });
+  uiWindow.addEventListener?.('resize', () => { pointerLayoutEpoch++; }, { passive: true });
+  const gamesContainer = document.getElementById('games-container');
+  const syncListBodyClass = () => document.body?.classList?.toggle('gs-list-view', Boolean(gamesContainer?.classList?.contains('list-view')));
+  syncListBodyClass();
+  if (gamesContainer && typeof MutationObserver === 'function') {
+    new MutationObserver(syncListBodyClass).observe(gamesContainer, { attributes: true, attributeFilter: ['class'] });
+  }
   syncScrollTop();
   scrollTopButton.addEventListener('click', () => uiWindow.scrollTo({ top: 0, behavior: disableEffects || uiWindow.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' }));
   document.getElementById('retry-button').addEventListener('click', () => runRefresh(retryRefresh));

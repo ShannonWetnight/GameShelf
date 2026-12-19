@@ -20,9 +20,14 @@
       const context = canvas.getContext('2d');
       if (!context) {splashCanvas?.remove();return { move() {}, refresh() {}, stop() {} };}
       function resize() {
-        const bounds = host.getBoundingClientRect();
-        width = Math.max(1, viewport ? innerWidth : bounds.width);
-        height = Math.max(1, viewport ? innerHeight : bounds.height);
+        if (viewport) {
+          width = Math.max(1, innerWidth);
+          height = Math.max(1, innerHeight);
+        } else {
+          const bounds = host.getBoundingClientRect();
+          width = Math.max(1, bounds.width);
+          height = Math.max(1, bounds.height);
+        }
         canvas.width = width * ratio; canvas.height = height * ratio;
         context.scale(ratio, ratio);
         if(splashContext){splashCanvas.width=width*ratio;splashCanvas.height=Math.min(70,height)*ratio;splashContext.scale(ratio,ratio);}
@@ -36,13 +41,14 @@
       const splashes = [];
       const leaves = viewport && theme === 'autumn' ? Array.from({length:Math.max(4,Math.round(width/180))},()=>({x:Math.random()*width,y:Math.random()*height,phase:Math.random()*6.28,size:2+Math.random()*2,velocity:18+Math.random()*18})) : [];
       let elapsed = 0;
-      let pointer = null, frame = null, last = 0, stopped = false;
+      let pointer = null, frame = null, last = null, stopped = false;
       function draw(now) {
         frame = null;
         if (stopped) return;
         if (!host.isConnected) { effect.stop(); return; }
         const rate = motion.matches ? 0 : speed();
-        const dt = Math.min(32, last ? now - last : 16) / 1000 * rate;
+        if (rate > 0 && last !== null && now - last < 14) { frame = requestAnimationFrame(draw); return; }
+        const dt = Math.min(32, last !== null ? now - last : 16) / 1000 * rate;
         last = now; elapsed += dt; context.clearRect(0, 0, width, height);splashContext?.clearRect(0,0,width,Math.min(70,height));
         for (const drop of drops) {
           const before = drop.y, vy = velocity * drop.depth, vx = wind * drop.depth + drop.vx;
@@ -89,7 +95,7 @@
         }
         if (rate > 0) frame = requestAnimationFrame(draw);
       }
-      const onResize = () => { resize(); effect.refresh(); };
+      const onResize = () => { resize(); last = null; if (frame) { cancelAnimationFrame(frame); frame = null; } effect.refresh(); };
       const effect = {
         get stopped() { return stopped; },
         refresh() { if (!frame && !stopped) draw(performance.now()); },
