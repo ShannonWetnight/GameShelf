@@ -2255,6 +2255,9 @@ func TestIssue249AdultSamePINNoEscalationAndGuardianManagedRoleInvariants(t *tes
 	loginDiff := familyCall(t, handleProfileLogin, "POST", "/api/profiles/login", map[string]string{"id": adultDiff.Profile.ID, "pin": "1111"}, nil)
 	diffCookie := cookieNamed(t, loginDiff, "gameshelf-profile")
 	for _, action := range []string{"admin", "sources", "logs", "healthView", "libraryManager", "setup"} {
+		accessMu.Lock()
+		accessBudgets = map[string]pinBudget{}
+		accessMu.Unlock()
 		w := profileTestCall(t, handler, "POST", "/api/access/unlock", map[string]any{
 			"pin": "1111", "actions": []string{action}, "remember": false,
 		}, []*http.Cookie{diffCookie}, nil)
@@ -2262,6 +2265,9 @@ func TestIssue249AdultSamePINNoEscalationAndGuardianManagedRoleInvariants(t *tes
 			t.Fatalf("Adult personal PIN authorized Guardian-managed %s: got %d %s", action, w.Code, w.Body.String())
 		}
 	}
+	accessMu.Lock()
+	accessBudgets = map[string]pinBudget{}
+	accessMu.Unlock()
 
 	// 3) Role saves and migration clamp all Guardian-managed actions on non-Guardian roles to guardian/disable.
 	if w := familyUnlock(t, "7392", []string{"admin"}, fc); w.Code != 200 {
