@@ -293,6 +293,7 @@ func TestRevertOnboardingDefaults(t *testing.T) {
 		t.Fatal("baseline changed after revert")
 	}
 	familyCreate(t, map[string]accessRule{"logging": {Mode: "disable"}})
+	enableProfilesForTest(t)
 	if w := request("POST", preview.Header().Get("ETag")); w.Code != 403 {
 		t.Fatalf("disabled logging was bypassed: %d", w.Code)
 	}

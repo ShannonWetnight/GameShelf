@@ -360,6 +360,7 @@ func TestFamilyProfilesEncryptedBackupRoundTripTamperingAndZIP(t *testing.T) {
 func TestFamilyMenuLeaseAvoidsRepeatedSettingsPINButPreservesActionRestrictions(t *testing.T) {
 	setupFreshServer(t)
 	cookie := familyCreate(t, map[string]accessRule{"settings": {Mode: "pin"}, "advanced": {Mode: "pin"}, "favoriteRemove": {Mode: "pin"}})
+	enableProfilesForTest(t)
 	unlocked := familyCall(t, handleAccessUnlock, "POST", "/api/access/unlock", map[string]any{"pin": "7392", "actions": []string{"settings", "advanced"}, "remember": false}, cookie)
 	var permit struct{ Token string }
 	json.Unmarshal(unlocked.Body.Bytes(), &permit)

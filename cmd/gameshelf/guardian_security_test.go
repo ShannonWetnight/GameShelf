@@ -1898,7 +1898,7 @@ func TestIssue249DisabledProfilesNoZombieLocksAndCleanTeardown(t *testing.T) {
 	handler := setupGate(profileGate(accessGate(mux)))
 
 	// Disable Family Profiles using a fresh single-use Guardian permit.
-	token, _ := onePIN(t, fc, []string{"admin"}, true)
+	token, _ := onePIN(t, fc, []string{"admin"}, false)
 	disableRes := profileTestCall(t, handler, "POST", "/api/profiles", map[string]any{
 		"operation": "configure",
 		"enabled":   false,

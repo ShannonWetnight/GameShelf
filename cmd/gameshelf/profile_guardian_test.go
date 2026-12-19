@@ -35,8 +35,8 @@ func autoGuardianProfile(id string) error {
 func TestStandaloneGuardianCanSignInWithoutAProfile(t *testing.T) {
 	setupFreshServer(t)
 	cookie := familyCreate(t, nil)
-	familyUnlock(t, "7392", []string{"admin"}, cookie)
-	enabled := familyCall(t, handleProfiles, "POST", "/api/profiles", map[string]any{"operation": "configure", "enabled": true}, cookie)
+	token, _ := onePIN(t, cookie, []string{"admin"}, false)
+	enabled := profileTestCall(t, http.HandlerFunc(handleProfiles), "POST", "/api/profiles", map[string]any{"operation": "configure", "enabled": true}, []*http.Cookie{cookie}, map[string]string{"X-GameShelf-PIN": token})
 	if enabled.Code != 200 {
 		t.Fatal(enabled.Code, enabled.Body.String())
 	}
@@ -416,13 +416,13 @@ func TestLegacyStandaloneGuardianPreservedAndCompletableWithoutReplacingPIN(t *t
 		t.Fatalf("manage GET failed: %d", managed.Code)
 	}
 	var manageData struct {
-		Profiles  []familyProfile     `json:"profiles"`
-		Guardians []map[string]string `json:"guardians"`
+		Profiles  []familyProfile         `json:"profiles"`
+		Guardians []publicGuardianSummary `json:"guardians"`
 	}
 	if err := json.Unmarshal(managed.Body.Bytes(), &manageData); err != nil {
 		t.Fatal(err)
 	}
-	if len(manageData.Profiles) != 0 || len(manageData.Guardians) != 1 || manageData.Guardians[0]["id"] != "guardian-1" {
+	if len(manageData.Profiles) != 0 || len(manageData.Guardians) != 1 || manageData.Guardians[0].ID != "guardian-1" {
 		t.Fatalf("standalone guardian mutated on read: %+v", manageData)
 	}
 
@@ -442,7 +442,7 @@ func TestLegacyStandaloneGuardianPreservedAndCompletableWithoutReplacingPIN(t *t
 		t.Fatalf("linked legacy Guardian did not keep original PIN: %d %s", login.Code, login.Body.String())
 	}
 	// Guardian slot name in publicGuardians() is synced to the linked profile's nickname.
-	if gs := publicGuardians(); len(gs) != 1 || gs[0]["name"] != "Legacy Owner" {
+	if gs := publicGuardians(); len(gs) != 1 || gs[0].Name != "Legacy Owner" {
 		t.Fatalf("expected synced guardian name, got %+v", gs)
 	}
 }
