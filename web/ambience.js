@@ -5,8 +5,8 @@
     const canvas=document.createElement('canvas');canvas.className=viewport?'gs-space-canvas':'gs-sparkle-canvas';canvas.setAttribute('aria-hidden','true');
     const context=canvas.getContext('2d');if(!context)return {move(){},stop(){},refresh(){}};
     const ratio=Math.min(devicePixelRatio||1,viewport?1.25:1.5);let width,height;
-    const resize=()=>{if(viewport){width=Math.max(1,innerWidth);height=Math.max(1,innerHeight);}else{const b=host.getBoundingClientRect();width=Math.max(1,b.width);height=Math.max(1,b.height);}canvas.width=width*ratio;canvas.height=height*ratio;context.scale(ratio,ratio);};
-    resize();host.appendChild(canvas);
+    const resize=()=>{const mobile=viewport&&typeof matchMedia==='function'&&matchMedia('(max-width: 680px), (pointer: coarse)').matches;const b=viewport?(mobile&&typeof getComputedStyle==='function'&&getComputedStyle(canvas).position==='fixed'?canvas.getBoundingClientRect():null):host.getBoundingClientRect();const nextW=Math.max(1,Math.round(b?.width||(viewport?innerWidth:1))),nextH=Math.max(1,Math.round(b?.height||(viewport?innerHeight:1)));if(mobile&&nextW===width&&nextH===height)return false;width=nextW;height=nextH;canvas.width=width*ratio;canvas.height=height*ratio;context.scale(ratio,ratio);return true;};
+    host.appendChild(canvas);resize();
     const palette=theme==='rose'?['#fff3f9','#ffc5e5','#e7bfff']:theme==='retro'?['#f46dff','#78c9ff','#d2afff']:['#d8e7ff','#a9bfff','#f6d9ff','#fff5d9'];
     const count=viewport?Math.min(650,Math.max(150,Math.round(width*height/3500))):Math.round(Math.max(35,width*height/1400));
     const stars=Array.from({length:count},()=>({x:Math.random(),y:Math.random(),radius:(viewport ? .35 : .55)+Math.random()*(viewport?1:1.4),phase:Math.random()*Math.PI*2,frequency:.9+Math.random()*2.2,glint:Math.random()<.2,color:palette[Math.floor(Math.random()*palette.length)]}));
@@ -25,7 +25,7 @@
       }
       context.globalAlpha=1;if(rate>0)frame=requestAnimationFrame(draw);
     }
-    const onResize=()=>{resize();last=null;if(frame){cancelAnimationFrame(frame);frame=null;}effect.refresh();};
+    const onResize=()=>{if(!resize())return;last=null;if(frame){cancelAnimationFrame(frame);frame=null;}effect.refresh();};
     const effect={get stopped(){return stopped;},move(x,y){pointer={x,y};effect.refresh();},refresh(){if(!frame&&!stopped)draw(performance.now());},stop(){stopped=true;cancelAnimationFrame(frame);canvas.remove();covers.delete(effect);if(viewport)window.removeEventListener('resize',onResize);media.removeEventListener?.('change',effect.refresh);}};
     if(viewport)window.addEventListener('resize',onResize);else covers.add(effect);media.addEventListener?.('change',effect.refresh);draw(performance.now());return effect;
   }

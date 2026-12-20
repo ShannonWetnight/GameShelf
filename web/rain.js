@@ -20,19 +20,19 @@
       const context = canvas.getContext('2d');
       if (!context) {splashCanvas?.remove();return { move() {}, refresh() {}, stop() {} };}
       function resize() {
-        if (viewport) {
-          width = Math.max(1, innerWidth);
-          height = Math.max(1, innerHeight);
-        } else {
-          const bounds = host.getBoundingClientRect();
-          width = Math.max(1, bounds.width);
-          height = Math.max(1, bounds.height);
-        }
+        const mobile = viewport && typeof matchMedia === 'function' && matchMedia('(max-width: 680px), (pointer: coarse)').matches;
+        const bounds = viewport ? (mobile && typeof getComputedStyle === 'function' && getComputedStyle(canvas).position === 'fixed' ? canvas.getBoundingClientRect() : null) : host.getBoundingClientRect();
+        const nextWidth = Math.max(1, Math.round(bounds?.width || (viewport ? innerWidth : 1)));
+        const nextHeight = Math.max(1, Math.round(bounds?.height || (viewport ? innerHeight : 1)));
+        if (mobile && nextWidth === width && nextHeight === height) return false;
+        width = nextWidth;
+        height = nextHeight;
         canvas.width = width * ratio; canvas.height = height * ratio;
         context.scale(ratio, ratio);
         if(splashContext){splashCanvas.width=width*ratio;splashCanvas.height=Math.min(70,height)*ratio;splashContext.scale(ratio,ratio);}
+        return true;
       }
-      resize(); host.appendChild(canvas);
+      host.appendChild(canvas); resize();
       const motion = matchMedia('(prefers-reduced-motion: reduce)');
       const count = viewport ? Math.round(Math.min(theme === 'storm' ? 480 : 350, Math.max(65, width * height / (theme === 'storm' ? 3000 : theme === 'autumn' ? 11000 : 7000)))) : theme === 'storm' ? 140 : theme === 'autumn' ? 42 : 62;
       const velocity = viewport ? (theme === 'storm' ? 510 : theme === 'autumn' ? 300 : 360) : theme === 'storm' ? 320 : theme === 'autumn' ? 175 : 230;
@@ -95,7 +95,7 @@
         }
         if (rate > 0) frame = requestAnimationFrame(draw);
       }
-      const onResize = () => { resize(); last = null; if (frame) { cancelAnimationFrame(frame); frame = null; } effect.refresh(); };
+      const onResize = () => { if (!resize()) return; last = null; if (frame) { cancelAnimationFrame(frame); frame = null; } effect.refresh(); };
       const effect = {
         get stopped() { return stopped; },
         refresh() { if (!frame && !stopped) draw(performance.now()); },
