@@ -14,6 +14,10 @@ on:
       promote_version:
         description: Planned stable version for a draft main PR (e.g. v2.2.0; no tag is created; blank disables)
         type: string
+      reissue_version:
+        description: Preserve existing stable notes for an explicitly authorized reissue (promotion only; no deletion or publication)
+        type: boolean
+        default: false
       source_sha:
         description: Exact main commit to verify for a stable release (normally blank)
         type: string
@@ -200,4 +204,5 @@ jobs:
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           PROMOTE_VERSION: ${{ inputs.promote_version }}
+          REISSUE_VERSION: ${{ inputs.reissue_version }}
         run: python3 tooling/.github/scripts/promote.py

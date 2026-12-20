@@ -15,6 +15,13 @@ checks do not contact external websites or guarantee their continued availabilit
 
 ## Verification and promotion
 
+For an explicitly authorized reissue of an existing stable version, set
+`reissue_version` along with `promote_version`. This preserves Main's existing
+version notes for review and updates while using the same selective file rules.
+The default still rejects an existing version. This option only creates a draft
+PR: it never removes tags, releases, downloads, or images and never publishes.
+Verify the corrected Main source before separately replacing any public release.
+
 Refresh README panels and all theme screenshots with
 `node scripts/capture-showcase.cjs --readme-stills`. Run the same script without
 that flag to also regenerate the animated walkthrough. Both use a disposable

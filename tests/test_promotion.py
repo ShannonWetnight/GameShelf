@@ -195,6 +195,17 @@ class PromotionTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, 'Polluted main'):
             promote.plan({**self.main,'tests/bad.py':entry('tests/bad.py')},self.edge,'v2.2.0',self.guard)
 
+    def test_explicit_reissue_preserves_notes_and_selective_boundaries(self):
+        main = {**self.main, self.note: entry(self.note)}
+        changes = promote.plan(main, self.edge, 'v2.2.0', self.guard, reissue=True)
+        self.assertEqual(changes, promote.plan(self.main, self.edge, 'v2.2.0', self.guard))
+        self.assertNotIn(self.note, {change['path'] for change in changes})
+        with self.assertRaisesRegex(ValueError, 'existing stable notes'):
+            promote.plan(self.main, self.edge, 'v2.2.0', self.guard, reissue=True)
+        with self.assertRaisesRegex(ValueError, 'Polluted main'):
+            promote.plan({**main, 'tests/bad.py': entry('tests/bad.py')}, self.edge,
+                         'v2.2.0', self.guard, reissue=True)
+
     def test_draft_notes_come_from_main_template(self):
         with TemporaryDirectory() as folder:
             public = Path(folder)

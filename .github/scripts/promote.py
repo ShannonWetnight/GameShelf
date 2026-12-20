@@ -61,13 +61,15 @@ def production(path, guard):
     return is_promoted_path(path)
 
 
-def plan(main, edge, version, guard):
+def plan(main, edge, version, guard, reissue=False):
     if not guard.STABLE.fullmatch(version):
         raise ValueError('Use a stable version such as v2.2.0.')
     if not REQUIRED.issubset(edge):
         raise ValueError('Edge is missing a required application file.')
     note = f'.github/release-notes/{version}.md'
-    if note in main:
+    if reissue and note not in main:
+        raise ValueError('Reissue requires existing stable notes on main.')
+    if note in main and not reissue:
         raise ValueError('These version notes already exist on main; choose a new version.')
     selected = {path for path in edge if production(path, guard)}
     removed = {path for path in main if (production(path, guard) and path not in edge)
@@ -136,11 +138,13 @@ def main():
     if git(edge, 'rev-parse', 'HEAD') != source:
         raise ValueError('Promotion source differs from the tested Edge commit.')
     public_entries, edge_entries = entries(public), entries(edge)
-    changes = plan(public_entries, edge_entries, version, guard)
+    reissue = os.environ.get('REISSUE_VERSION') == 'true'
+    changes = plan(public_entries, edge_entries, version, guard, reissue=reissue)
     validate_build_inputs((edge / 'Dockerfile').read_text(), candidate_paths(public_entries, changes))
     repo = os.environ['GITHUB_REPOSITORY']
     note = f'.github/release-notes/{version}.md'
-    changes.append(draft_note_change(public, version, repo))
+    if not reissue:
+        changes.append(draft_note_change(public, version, repo))
     base = git(public, 'rev-parse', 'HEAD')
     tree = api(f'repos/{repo}/git/trees', {'base_tree': git(public, 'rev-parse', 'HEAD^{tree}'), 'tree': changes})
     commit = api(f'repos/{repo}/git/commits', {'message': f'Prepare GameShelf {version} from Edge {source[:12]}',
@@ -148,14 +152,16 @@ def main():
     branch = f'release/{version}-{os.environ["GITHUB_RUN_ID"]}-{os.environ["GITHUB_RUN_ATTEMPT"]}'
     api(f'repos/{repo}/git/refs', {'ref': f'refs/heads/{branch}', 'sha': commit['sha']})
     paths = '\n'.join(f'- `{entry["path"]}`' for entry in changes)
+    notes_action = ('preserves the existing stable notes for this explicitly requested reissue'
+                    if reissue else 'creates draft stable release notes from main’s template')
     body = (f'Promote the application tested at Edge commit `{source}` for planned GameShelf {version}. '
             'This does not create a version tag or publish a release.\n\n'
             'This branch starts from main, copies approved application paths, Docker Compose, README.md, and LICENSE, '
-            'and creates draft stable release notes from main’s template. '
+            f'and {notes_action}. '
             "Main's workflows, release helpers, and existing release notes are retained. Tests, fixtures, Edge notes, "
             'roadmap, and top-level docs/scripts are excluded.\n\nChanged paths:\n\n' + paths + '\n\n'
             f'Edge verification: https://github.com/{repo}/actions/runs/{os.environ["GITHUB_RUN_ID"]}\n\n'
-            f'Complete `{note}` on this draft branch, review the application changes, then merge. '
+            f'Review and update `{note}` on this draft branch, review the application changes, then merge. '
             'The stable release Action will reject unfinished notes. After merge, run it from main with this version.')
     pr = api(f'repos/{repo}/pulls', {'title': f'Release {version}: promote tested application from Edge',
                                     'head': branch, 'base': 'main', 'draft': True, 'body': body})
