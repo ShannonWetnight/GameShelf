@@ -12,6 +12,9 @@
  *   - images/showcase-themes.png     (2x2 signature Theme Showcase quad)
  *   - images/showcase-winter.png     (Winter Frost snow, lights & Santa flyby)
  *
+ * Full HD requirements: Chrome or Edge, Python with Pillow, and Gifsicle
+ * (python -m pip install Pillow gifsicle-bin). Set GIFSICLE_BIN to override.
+ *
  * Usage:
  *   node scripts/capture-showcase.cjs
  *   node scripts/capture-showcase.cjs --library-dir "D:\\Games\\DRM-Free"
@@ -33,6 +36,7 @@ function printHelp() {
     [
       'Usage: node scripts/capture-showcase.cjs [options]',
       '',
+      'Full HD requires Gifsicle on PATH or GIFSICLE_BIN (pip install gifsicle-bin).',
       'Options:',
       '  --library-dir <path>   Scan a real local game folder (repeatable for multiple libraries).',
       '                         When omitted, uses the bundled 100-game demo catalog and WebP covers.',
@@ -492,6 +496,7 @@ class CdpSession {
       'Page.captureScreenshot',
       {
         format: 'png',
+        optimizeForSpeed: true,
         captureBeyondViewport: false,
       },
       sessionId
@@ -1201,9 +1206,9 @@ async function captureShowcaseFrames(cdp, baseUrl, model, rawDir, opts) {
     })()`);
     if (model.games.length > 1) {
       await run(`Promise.all([...document.querySelectorAll('.gs-shuffle-face img')].map(img => img.decode().then(() => true)))`);
-      for (let step = 0; step < 24; step++) {
-        await run(`for (const a of deckMotion) a.currentTime = a.effect.getTiming().duration * ${step / 24}`);
-        await snap('dice-shuffle', 60);
+      for (let step = 0; step < 18; step++) {
+        await run(`for (const a of deckMotion) a.currentTime = a.effect.getTiming().duration * ${step / 18}`);
+        await snap('dice-shuffle', 80);
       }
       await run('window.finishShuffle()');
     }
@@ -1281,7 +1286,7 @@ async function captureShowcaseFrames(cdp, baseUrl, model, rawDir, opts) {
     await click('profile-switcher');
     await snap('profile-menu', 1300);
     await click('profile-menu-settings');
-    await snap('settings', 1400);
+    await snap('settings-basic', 1400);
     await click('settings-advanced');
     await snap('settings', 1400);
     await click('open-library-manager');
@@ -1290,7 +1295,7 @@ async function captureShowcaseFrames(cdp, baseUrl, model, rawDir, opts) {
     await click('open-family-controls');
     await snap('management', 1400);
     await click('family-open-profiles');
-    await snap('management', 1600);
+    await snap('profile-manager', 1600);
     await run("for (const dialog of [...document.querySelectorAll('dialog[open]')].reverse()) dialog.close()");
     await delay(400);
 
@@ -1346,17 +1351,39 @@ async function captureShowcaseFrames(cdp, baseUrl, model, rawDir, opts) {
       try {
         if (!GameShelfSeasons.triggerSantaFlyby()) throw Error('Santa failed to launch');
       } finally { Math.random = random; }
-      for (let i = 0; i < 22; i++) advanceWinter(80);
+      // Clear only the UI. The header also carries the animated light strand.
+      window.clearShelf = () => {
+        document.querySelector('.gs-main').style.visibility = 'hidden';
+        document.querySelector('.gs-header-row').style.opacity = '0';
+      };
     })()`);
-    for (let i = 0; i < 44; i++) {
-      const state = await run('advanceWinter(110); GameShelfSeasons.winterState');
-      const tag = i === 24 ? 'winter' : null;
+    // Let the complete 14-second flight play. During delivery, expose the
+    // landscape behind the shelf so the team can cross the left side unobscured.
+    let state;
+    for (let i = 0; i < 92; i++) {
+      // Draw back the shelf over the last part of the drop, without
+      // interrupting the team's animation or the lights on the strand.
+      if (i >= 35 && i < 43) {
+        const t = (i - 34) / 9;
+        const opacity = 1 - t * t * (3 - 2 * t);
+        await run(`(() => {
+          const shelf = document.querySelector('.gs-main');
+          const edge = ${opacity} * ${opts.libraryDirs.length ? 105 : 40} - 4;
+          shelf.style.maskImage = 'linear-gradient(to right, black ' + edge + '%, transparent ' + (edge + 4) + '%)';
+          document.querySelector('.gs-header-row').style.opacity = ${opacity};
+        })()`);
+      }
+      if (i === 43) await run('clearShelf()');
+      state = await run('advanceWinter(165); GameShelfSeasons.winterState');
+      const tag = i === 26 ? 'winter' : null;
       if (tag && width === 1536 && height === 864 &&
           (!state.falling || !state.santa?.rudolph || state.santa.reindeer !== 9))
         throw Error('Missed the gift drop: ' + JSON.stringify(state));
-      const file = await snap('theme-winter', i === 43 ? 1500 : 70, tag);
+      const file = await snap(i < 43 ? 'theme-winter' : 'landscape', 90, tag);
       if (tag) themeQuadFrames.winter = file;
     }
+    if (state.santa || state.falling || state.gifts.length !== 8)
+      throw Error('Incomplete Winter Frost delivery: ' + JSON.stringify(state));
 
     return { frames, stills, themeQuadFrames };
   } finally {
@@ -1384,9 +1411,10 @@ function encodeShowcaseOutputs(pythonBin, rawDir, captureResult, opts) {
   fs.writeFileSync(manifestPath, JSON.stringify(manifest, null, 2), 'utf8');
 
   const pyEncoder = `
-import json, sys
+import json, os, shutil, subprocess, sys, sysconfig
+from math import pi, sin
 from pathlib import Path
-from PIL import Image, ImageDraw, ImageChops, ImageFont
+from PIL import Image, ImageDraw, ImageChops, ImageFont, ImageFilter
 
 manifest = json.loads(Path(sys.argv[1]).read_text(encoding='utf-8'))
 W, H = manifest['width'], manifest['height']
@@ -1470,47 +1498,26 @@ for i, (name, title) in enumerate([
     draw.text((left + 21, bottom - 26), title, font=font, anchor='lm', fill='#ffcc70')
 save_lean_png(canvas, out_dir / 'showcase-themes.png')
 
-# Frame the shelf with a short caption and one progress mark per chapter.
-chapters = {
-    'profiles': 'A shelf for every player',
-    'library-grid': 'Your games, all in one place',
-    'library-health': 'Check your connections',
-    'list-view': 'Find a game in seconds',
-    'dice-shuffle': 'Let the dice decide',
-    'details': 'Pick the files you want',
-    'details-editor': 'Make the cover yours',
-    'playlist': 'One playlist, one ZIP',
-    'profile-menu': 'Your profile',
-    'settings': 'Choose how you browse',
-    'management': 'Manage your family library',
-    'theme-light': 'Light',
-    'theme-dark': 'Dark',
-    'theme-winter': 'Winter Frost',
-}
-caption_font = font.font_variant(size=max(14, H // 36)) if hasattr(font, 'font_variant') else font
-
+# The shelf stays edge to edge. Cut closer for actions that otherwise occupy
+# a small part of the screen. Anchors are fractions of the available crop.
 def stage(entry):
-    if entry['scene'] == 'intro':
-        return load_resized(entry['file'])
-    scale = H / 1080
-    w, h = round(W * .8), round(H * .8)
-    left, top = (W - w) // 2, round(74 * scale)
-    frame = Image.new('RGB', (W, H), '#080e1a')
-    art = Image.open(entry['file']).convert('RGB').resize((w, h), Image.Resampling.LANCZOS)
-    pen = ImageDraw.Draw(frame)
-    mask = Image.new('L', (w, h))
-    ImageDraw.Draw(mask).rounded_rectangle((0, 0, w-1, h-1), 18 * scale, fill=255)
-    frame.paste(art, (left, top), mask)
-    pen.rounded_rectangle((left-1, top-1, left+w, top+h), 18 * scale, outline='#364661', width=2)
-    y = round(H * .93)
-    number = list(chapters).index(entry['scene'])
-    pen.text((left, y), f'{number+1:02d}', fill='#ffc34f', font=caption_font, anchor='lm')
-    pen.text((left + 62 * scale, y), chapters[entry['scene']], fill='#eff5ff', font=caption_font, anchor='lm')
-    for i in range(len(chapters)):
-        x = left + w - round((len(chapters) - i) * 26 * scale)
-        pen.rounded_rectangle((x, y-2, x+18*scale, y+2), 2,
-                              fill='#ffc34f' if i <= number else '#364661')
-    return frame
+    scene = entry['scene']
+    scale, x, y = {
+        'intro': (1.23, .5, .5),
+        'library-health': (1.55, .5, .5),
+        'dice-shuffle': (1.42, .5, .23),
+        'details': (2, .5, .5),
+        'details-editor': (1.39, .5, .5),
+        'playlist': (1.76, .5, .5),
+        'profile-menu': (2.1, 1, 0),
+        'settings-basic': (1.41, .5, .5),
+        'settings': (1.07, .5, .5),
+        'management': (2.1, .5, .5),
+    }.get(scene, (1, .5, .5))
+    art = Image.open(entry['file']).convert('RGB')
+    dx, dy = (1-1/scale)*art.width, (1-1/scale)*art.height
+    box = (x*dx, y*dy, art.width-(1-x)*dx, art.height-(1-y)*dy)
+    return art.resize((W,H), Image.Resampling.LANCZOS, box=box)
 
 # The wipe writes each strip once. A full dissolve would re-encode every
 # detailed cover on every step. Use local palettes and keep unchanged pixels.
@@ -1525,23 +1532,44 @@ def encode_gif(dest):
 
         previous = previous_scene = None
         entries = manifest['frames']
-        motion = ('dice-shuffle', 'theme-winter')
-        for entry in entries + [dict(entries[0], duration=50)]:
+        winter_start = next(i for i,e in enumerate(entries) if e['scene'] == 'theme-winter')
+        for index, entry in enumerate(entries):
             scene, duration = entry['scene'], entry['duration']
             image = stage(entry)
             change = scene != previous_scene
             if change or scene in ('dice-shuffle', 'management', 'details'):
-                palette = build_accent_seeded_palette(image)
+                colors = 96 if scene in ('library-grid', 'profile-menu', 'dice-shuffle') else 144
+                palette = build_accent_seeded_palette(image, colors)
             if previous is None:
                 write(image.quantize(palette=palette, dither=0), 0, 0, duration, True)
             else:
                 delta = ImageChops.difference(image, previous)
                 r, g, b = delta.split()
                 # Tolerate tiny variations only while cards and flakes move.
-                # At every resting frame, clear all traces of the previous UI.
-                threshold = 14 if not change and scene in motion and duration <= 100 else 0
-                changed = ImageChops.lighter(r, ImageChops.lighter(g, b)).point(
-                    lambda v: 255 if v > threshold else 0)
+                # Compare all channels on the resting UI to prevent ghosting.
+                threshold = 0
+                if scene == 'dice-shuffle' and not change and duration <= 100:
+                    threshold = 14
+                flying = scene in ('theme-winter', 'landscape')
+                clearing = flying and 35 <= index-winter_start <= 43
+                if flying and not change:
+                    threshold = 12 if clearing else 41
+                distance = ImageChops.lighter(r, ImageChops.lighter(g, b))
+                changed = distance.point(lambda v: 255 if v > threshold else 0)
+                # The antialiased antlers and reins leave faint trails if they
+                # use the same change threshold as distant snow.
+                if flying and not change:
+                    flight = (0, round(.20*H), W, round(.43*H))
+                    changed.paste(distance.crop(flight).point(lambda v: 255 if v > 7 else 0), flight)
+                # Sample the full sky at a lower cadence than the moving team.
+                # Flashing lights, snow and the landscape need fewer updates.
+                if flying and not change and not clearing and (index-winter_start) % 4:
+                    focus = Image.new('L', (W,H))
+                    pen = ImageDraw.Draw(focus)
+                    pen.rectangle((0, .20*H, W, .43*H), fill=255)
+                    if scene == 'theme-winter' and index-winter_start >= 20:
+                        pen.rectangle((.76*W, .43*H, W, H), fill=255)
+                    changed = ImageChops.multiply(changed, focus)
                 bounds = changed.getbbox()
                 if not bounds:
                     pause = Image.new('P', (1, 1), 255)
@@ -1550,13 +1578,10 @@ def encode_gif(dest):
                     continue
                 x, y, right, bottom = bounds
                 crop = image.crop(bounds)
-                tile = (crop.quantize(palette=palette, dither=0)
-                        if scene in ('intro', 'theme-winter', 'dice-shuffle')
-                        else selective_dither(crop, palette, 22))
+                tile = crop.quantize(palette=palette, dither=0)
                 tile.paste(255, mask=ImageChops.invert(changed.crop(bounds)))
-                # Ease into and out of new chapters, including the loop seam.
-                # Keep the animation clock uninterrupted during live motion.
-                reveal = change or scene in ('library-grid', 'management', 'settings', 'details')
+                # Let the sleigh keep moving as the shelf clears.
+                reveal = (change and scene != 'landscape') or scene in ('library-grid', 'management', 'settings', 'details')
                 if reveal:
                     steps = 16 if change or scene != 'library-grid' else 10
                     start = 0
@@ -1571,12 +1596,47 @@ def encode_gif(dest):
                     write(tile, x, y, duration)
                 image = Image.composite(image, previous, changed)
             previous, previous_scene = image, scene
+        # Leave space for the snow to settle before the closing dissolve.
+        hold = Image.new('P', (1, 1), 255)
+        hold.putpalette(palette.getpalette())
+        write(hold, 0, 0, 650)
+        # Defocus the lights after the team exits, then bring the opening
+        # title back into focus, matching the first frame of the loop.
+        logo = stage(entries[0])
+        for i in range(1, 11):
+            t = i / 11
+            alpha = t*t*(3-2*t)
+            radius = 10 * sin(pi*t)**2
+            panel = Image.blend(previous, logo, alpha).filter(ImageFilter.GaussianBlur(radius))
+            pal = build_accent_seeded_palette(panel, 40)
+            q = panel.quantize(palette=pal, dither=0)
+            write(q, 0, 0, 110)
+        write(logo.quantize(palette=build_accent_seeded_palette(logo, 144), dither=0), 0, 0, 350)
         stream.write(b';')
 
-gif_dest = out_dir / 'gameshelf_showcase.gif'
-encode_gif(gif_dest)
-if gif_dest.stat().st_size >= 10000000:
+# Only replace the published GIF once a complete encode fits the budget.
+scratch = Path(sys.argv[1]).parent
+source = scratch / 'full.gif'
+encode_gif(source)
+result = source
+if source.stat().st_size > 9500000:
+    binary = os.environ.get('GIFSICLE_BIN') or shutil.which('gifsicle')
+    if not binary:
+        for scheme in (sysconfig.get_default_scheme(), sysconfig.get_preferred_scheme('user')):
+            candidate = Path(sysconfig.get_path('scripts', scheme=scheme)) / ('gifsicle.exe' if os.name == 'nt' else 'gifsicle')
+            if candidate.is_file():
+                binary = str(candidate)
+                break
+    if not binary:
+        raise RuntimeError('Full HD compression needs Gifsicle. Install gifsicle-bin or set GIFSICLE_BIN.')
+    result = scratch / 'inline.gif'
+    for loss in (35, 55, 80):
+        subprocess.run([binary, '--lossy=' + str(loss), '-o', str(result), str(source)], check=True)
+        if result.stat().st_size <= 9500000:
+            break
+if result.stat().st_size >= 10000000:
     raise ValueError('GIF exceeds GitHub inline budget')
+shutil.copyfile(result, out_dir / 'gameshelf_showcase.gif')
 
 summary = {}
 for name in [
