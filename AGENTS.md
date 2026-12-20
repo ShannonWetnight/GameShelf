@@ -11,3 +11,16 @@ The [UI audit](docs/ui-polish-audit.md) is historical evidence and remaining cov
 Before adding, moving, or deleting files, changing build or promotion paths,
 or consolidating tests, read [the repository hygiene SOP](docs/repository-hygiene.md).
 Apply its ownership map, root allowlist, survivor-evidence bar, and path-change checklist.
+
+# GameShelf skills
+
+Project-local skills live under `docs/skills/` (Edge-only documentation).
+Read the named SKILL.md when its scope applies; these pointers make the skills
+available without adding a new root directory.
+
+- Explicit read-only architecture review: [Improve Codebase Architecture](docs/skills/improve-codebase-architecture/SKILL.md). The first future review traces one browse and one download request through local/remote library permission enforcement. Installation does not run it.
+- Verification of GameShelf changes: [Verify GameShelf](docs/skills/verify-gameshelf/SKILL.md). Includes disposable legacy-permission migration checks and separates automated from manual evidence.
+- Final pass on an actual PR diff against `edge`: [Deslop](docs/skills/deslop/SKILL.md). Preserve deliberate patterns and keep edits within the diff.
+- Focused review of one existing screen: [Better Interface](docs/skills/better-interface/SKILL.md). Preserve themes and identity; prioritize keyboard access, focus, labels and narrow layouts.
+
+Upstream revisions and adaptations: [skill sources](docs/skills/sources.md).
