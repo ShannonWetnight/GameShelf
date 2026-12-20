@@ -1,0 +1,295 @@
+/* Optional theme palettes. Standard Classic, Light and Dark branding remains unchanged. */
+:root[data-theme="neon"] { color-scheme: dark; --bg:#100a1d;--bg-elevated:#1c1330;--page-background:radial-gradient(ellipse at 75% 0%,#392051,transparent 55%),linear-gradient(#100a1d,#070b20);--card-background:#221833;--card-footer:#130e24;--section-background:#1c142b;--input-background:#100d20;--icon-background:rgba(25,16,42,.95);--border-subtle:#614072;--accent:#49eddf;--accent-soft:#e650c133;--text:#ffe8c7;--text-muted:#c9adca;--shadow-soft:0 12px 36px #05011199;--brand-filter:hue-rotate(115deg) saturate(1.15); }
+:root[data-theme="cartridge"] { color-scheme:light;--bg:#d1d0cc;--bg-elevated:#efeeeb;--page-background:linear-gradient(135deg,#e6e5e1,#bab9b5);--card-background:#e1e0dc;--card-footer:#d3d1cd;--section-background:#e8e7e3;--input-background:#f5f4ef;--icon-background:rgba(236,235,230,.96);--border-subtle:#9c9a97;--accent:#ba212a;--accent-soft:#c3242e1c;--on-accent:#ffffff;--text:#242225;--text-muted:#666164;--danger:#9f1a22;--danger-text:#9f1a22;--danger-border:#b42932;--shadow-soft:0 8px 24px #28242620;--brand-filter:grayscale(1) sepia(.25) saturate(4) hue-rotate(305deg); }
+:root[data-theme="cosmos"] { color-scheme:dark;--bg:#02040e;--bg-elevated:#0b1027;--page-background:radial-gradient(ellipse at 20% 20%,#17244c 0,transparent 50%),radial-gradient(ellipse at 85% 70%,#291242 0,transparent 50%),#02040e;--card-background:#0c1230;--card-footer:#080d20;--section-background:#0a1125;--input-background:#050a1a;--icon-background:rgba(7,13,32,.96);--border-subtle:#334568;--accent:#a4cdff;--accent-soft:#799dff29;--text:#ecedff;--text-muted:#a9b6d6;--shadow-soft:0 12px 34px #000a;--brand-filter:hue-rotate(175deg) saturate(.65) brightness(1.25); }
+:root[data-theme="ion"] { color-scheme:dark;--bg:#061116;--bg-elevated:#0a2029;--page-background:linear-gradient(115deg,#041016,#10232a);--card-background:#0b252e;--card-footer:#071a22;--section-background:#0a1d25;--input-background:#06141b;--icon-background:rgba(5,24,32,.95);--border-subtle:#2c5362;--accent:#60ead7;--accent-soft:#49dacf26;--text:#d8f1ea;--text-muted:#8eb4b9;--shadow-soft:0 10px 32px #0009;--brand-filter:hue-rotate(115deg) saturate(.8); }
+:root[data-theme="rose"] { color-scheme:dark;--bg:#251321;--bg-elevated:#3b2135;--page-background:radial-gradient(ellipse at 25% 0,#78345377,transparent 60%),radial-gradient(ellipse at 85% 80%,#57274866,transparent 55%),#251321;--card-background:#43263b;--card-footer:#301b2c;--section-background:#361e31;--input-background:#281623;--icon-background:rgba(46,23,40,.95);--border-subtle:#82536e;--accent:#ffacd2;--accent-soft:#ef91c22c;--text:#fff0f8;--text-muted:#d4b0c6;--shadow-soft:0 12px 30px #11081088;--brand-filter:hue-rotate(280deg) saturate(.8) brightness(1.2); }
+:root[data-theme="midnight"] { color-scheme:dark;--bg:#000;--bg-elevated:#08090b;--page-background:radial-gradient(ellipse at top,#101217,#000 65%);--card-background:#08090c;--card-footer:#050609;--section-background:#08090b;--input-background:#020305;--icon-background:rgba(0,0,0,.97);--border-subtle:#292c33;--accent:#c3cbd7;--accent-soft:#acb5c51f;--text:#e1e4e9;--text-muted:#969ca7;--shadow-soft:0 14px 36px #000;--brand-filter:grayscale(1) brightness(.85); }
+:root[data-theme="lattice"] { color-scheme:dark;--bg:#071815;--bg-elevated:#102922;--page-background:radial-gradient(ellipse at 0 0,#2a514133,transparent 60%),linear-gradient(130deg,#071815,#10271e 55%,#122b31);--card-background:#16332a;--card-footer:#0b211b;--section-background:#10271f;--input-background:#081d17;--icon-background:rgba(7,28,22,.95);--border-subtle:#3e6254;--accent:#a6e6bd;--accent-soft:#91dbb32a;--text:#f4edda;--text-muted:#a3baaa;--shadow-soft:0 12px 34px #020e0b99;--brand-filter:hue-rotate(80deg) saturate(.55) brightness(1.2); }
+/* Every expressive theme recolors the original logo with its palette. */
+:root:is([data-theme="retro"],[data-theme="neon"],[data-theme="cartridge"],[data-theme="cosmos"],[data-theme="ion"],[data-theme="rose"],[data-theme="midnight"],[data-theme="lattice"]) .gs-logo-icon { filter:var(--brand-filter) drop-shadow(0 0 9px color-mix(in srgb,var(--accent) 28%,transparent)); }
+:root[data-theme="retro"] { --brand-filter:hue-rotate(280deg) saturate(.7); }
+:root:is([data-theme="retro"],[data-theme="neon"],[data-theme="cartridge"],[data-theme="cosmos"],[data-theme="ion"],[data-theme="rose"],[data-theme="midnight"],[data-theme="lattice"]) .gs-logo-text { color:var(--accent);text-shadow:0 0 12px var(--accent-soft); }
+:root:is([data-theme="neon"],[data-theme="cartridge"],[data-theme="cosmos"],[data-theme="ion"],[data-theme="rose"],[data-theme="midnight"],[data-theme="lattice"]) .gs-grid .gs-card:is(:hover,:focus-within):not(.gs-hover-suppressed) { border-color:var(--hover-border);box-shadow:var(--hover-ring),0 0 20px var(--accent-soft),var(--shadow-soft); }
+:root:is([data-theme="neon"],[data-theme="cartridge"],[data-theme="cosmos"],[data-theme="ion"],[data-theme="rose"],[data-theme="midnight"],[data-theme="lattice"]) .gs-grid .gs-card.gs-random-selected:not(.gs-hover-suppressed) { border-color:var(--selection-border);box-shadow:var(--selection-ring),0 0 24px var(--accent-soft),var(--shadow-soft); }
+:root[data-theme="cartridge"] .gs-card { border-radius:6px;border-color:#aaa8a4; }
+:root[data-theme="cartridge"] .gs-header { border-bottom-width:3px; }
+:root[data-theme="ion"] .gs-card { border-radius:3px 15px 3px 15px; }
+:root[data-theme="lattice"] .gs-card { border-color:#3e6254; }
+/* Ambient page layers stay behind controls and never intercept input. */
+body { isolation:isolate; }
+body::before,body::after { content:'';position:fixed;inset:0;z-index:-1;pointer-events:none; }
+:root[data-theme="neon"] body::before { background:linear-gradient(transparent 96%,#42e8d733 98%),linear-gradient(90deg,transparent 96%,#e85abd33 98%);background-size:70px 70px;transform:perspective(500px) rotateX(55deg) scale(1.8);transform-origin:50% 100%;opacity:.35; }
+:root[data-theme="neon"] body::after { background:radial-gradient(ellipse at 15% 20%,#e958ae19,transparent 35%),radial-gradient(ellipse at 85% 50%,#36e5d619,transparent 40%); }
+:root[data-theme="cartridge"] body::before { background:repeating-linear-gradient(90deg,transparent 0 4px,#fff1 4px 5px);opacity:.4; }
+:root[data-theme="cosmos"] body::before { background-image:radial-gradient(circle at 15px 25px,#eef3ff 1px,transparent 1.8px),radial-gradient(circle at 100px 65px,#a8c7ff .7px,transparent 1.5px),radial-gradient(circle at 55px 120px,#fff7d3 1.1px,transparent 2px);background-size:173px 181px,251px 223px,319px 277px;animation:gs-star-drift 60s linear infinite;opacity:.6; }
+:root[data-theme="cosmos"] body::after { background-image:radial-gradient(circle at 20% 30%,#a2c2ff 0 1px,transparent 3px),radial-gradient(circle at 72% 65%,white 0 1px,transparent 3px),radial-gradient(circle at 45% 85%,#e4c6ff 0 1px,transparent 3px);background-size:590px 480px;animation:gs-star-glow 9s ease-in-out infinite alternate; }
+:root[data-theme="ion"] body::before { background-image:linear-gradient(#66ddcc08 1px,transparent 1px),linear-gradient(90deg,#66ddcc08 1px,transparent 1px);background-size:48px 48px;mask-image:linear-gradient(transparent,#000); }
+:root[data-theme="rose"] body::before { background-image:radial-gradient(circle,#ffe0f5 0 1px,transparent 1.5px);background-size:93px 117px;opacity:.12;animation:gs-star-glow 10s ease-in-out infinite alternate; }
+:root[data-theme="lattice"] body::before { background-image:linear-gradient(30deg,transparent 49.7%,#b1e7c50b 50%,transparent 50.3%),linear-gradient(150deg,transparent 49.7%,#b1e7c50b 50%,transparent 50.3%);background-size:100px 173px; }
+/* Theme-specific card overlays. No rapidly flashing noise or abrupt strobes. */
+.gs-card-ambience::before,.gs-card-ambience::after { content:'';position:absolute;inset:0;pointer-events:none; }
+:root[data-theme="neon"] .gs-card:not(.gs-hover-suppressed):is(:hover,:focus-within) .gs-card-cover > img { filter:blur(1px) brightness(.65) saturate(1.25); }
+:root[data-theme="neon"] .gs-card-ambience::before { background:repeating-linear-gradient(0deg,#02021977 0 1px,transparent 1px 4px),linear-gradient(120deg,#ec3bac26,#1af1d52b);animation:gs-crt-drift 1.8s linear infinite; }
+:root[data-theme="neon"] .gs-card-ambience::after { background:linear-gradient(transparent 0 40%,#d6fff320 50%,transparent 60%);background-size:100% 200%;animation:gs-crt-sweep 4s linear infinite; }
+:root[data-theme="cosmos"] .gs-card-ambience::before { background-image:radial-gradient(circle at 20% 15%,white 0 1px,transparent 2px),radial-gradient(circle at 65% 60%,#b8cfff 0 1.2px,transparent 2px),radial-gradient(circle at 40% 85%,white 0 .8px,transparent 1.7px);background-size:89px 121px,133px 157px,173px 191px;animation:gs-star-glow 5s ease-in-out infinite alternate; }
+:root[data-theme="cosmos"] .gs-card-ambience::after { background:radial-gradient(ellipse at 30% 20%,#8589f633,transparent 65%); }
+:root[data-theme="ion"] .gs-card-ambience::before { background:repeating-linear-gradient(0deg,transparent 0 30px,#60ead722 31px,transparent 32px);animation:gs-crt-drift 6s linear infinite; }
+:root[data-theme="ion"] .gs-card-ambience::after { inset:12px;border:1px solid #60ead744;clip-path:polygon(0 0,25% 0,25% 2%,2% 2%,2% 25%,0 25%,0 75%,2% 75%,2% 98%,25% 98%,25% 100%,0 100%,100% 100%,75% 100%,75% 98%,98% 98%,98% 75%,100% 75%,100% 25%,98% 25%,98% 2%,75% 2%,75% 0,100% 0); }
+:root[data-theme="rose"] .gs-card-ambience::before { background:radial-gradient(ellipse 55px 2px at var(--pointer-x,50%) var(--pointer-y,50%),#fff5edbb,transparent),radial-gradient(ellipse 2px 55px at var(--pointer-x,50%) var(--pointer-y,50%),#fff5edbb,transparent),radial-gradient(circle 100px at var(--pointer-x,50%) var(--pointer-y,50%),#ff9cce66,transparent); }
+:root[data-theme="rose"] .gs-card-ambience::after { background-image:radial-gradient(circle at 20% 30%,#fff9 0 1px,transparent 2px),radial-gradient(circle at 70% 65%,#ffd0e9bb 0 1px,transparent 2px);background-size:43px 57px,67px 83px;mask-image:radial-gradient(circle 110px at var(--pointer-x,50%) var(--pointer-y,50%),#000,transparent);animation:gs-star-glow 2.8s ease-in-out infinite alternate; }
+:root[data-theme="midnight"] .gs-card:not(.gs-hover-suppressed):is(:hover,:focus-within) .gs-card-cover > img { filter:blur(4px) brightness(.17) contrast(.65); }
+:root[data-theme="midnight"] .gs-card-ambience .gs-card-reveal { display:block;width:100%;height:100%;inset:0;filter:brightness(1.06) !important;transform:scale(1.025);object-fit:cover;mask-image:radial-gradient(circle 140px at var(--pointer-x,50%) var(--pointer-y,50%),#000 0%,#000d 20%,#0005 50%,transparent 80%); }
+:root[data-theme="lattice"] .gs-card-ambience::before { background-image:linear-gradient(30deg,transparent 48%,#c1efd533 50%,transparent 52%),linear-gradient(150deg,transparent 48%,#d7c48d33 50%,transparent 52%);background-size:44px 76px;mask-image:radial-gradient(circle 180px at var(--pointer-x,50%) var(--pointer-y,50%),#000,transparent);animation:gs-lattice-flow 12s linear infinite; }
+:root[data-theme="lattice"] .gs-card-ambience::after { background:radial-gradient(circle 100px at var(--pointer-x,50%) var(--pointer-y,50%),#a6e6bd28,transparent); }
+@keyframes gs-star-drift { from{background-position:0 0,0 0,0 0}to{background-position:173px -181px,251px -223px,319px -277px} }
+@keyframes gs-star-glow { from{opacity:.35}to{opacity:.85} }
+@keyframes gs-crt-drift { from{background-position:0 0}to{background-position:0 32px} }
+@keyframes gs-crt-sweep { from{background-position:0 0}to{background-position:0 200%} }
+@keyframes gs-lattice-flow { to{background-position:44px 76px,-44px 76px} }
+body.gs-no-animations::before,body.gs-no-animations::after, .gs-no-animations .gs-card-ambience::before,.gs-no-animations .gs-card-ambience::after { animation:none !important; }
+@media (prefers-reduced-motion:reduce) { body::before,body::after,.gs-card-ambience::before,.gs-card-ambience::after { animation:none !important; } }
+/* Ambient card effects run only while their card is in use. */
+.gs-card-ambience::before,.gs-card-ambience::after { animation-play-state:paused !important; }
+.gs-grid:not(.list-view) .gs-card:not(.gs-hover-suppressed):is(:hover,:focus-within) .gs-card-ambience::before,
+.gs-grid:not(.list-view) .gs-card:not(.gs-hover-suppressed):is(:hover,:focus-within) .gs-card-ambience::after { animation-play-state:running !important; }
+body:not(.gs-show-placeholders) .gs-no-cover .gs-card-ambience .gs-card-reveal { display:none !important; }
+:root[data-theme="cartridge"] { --brand-filter:hue-rotate(320deg) saturate(.9); }
+:root[data-theme="cartridge"] :is(.gs-danger-action,#favorite-confirm,#cart-clear) { color:#9f1a22 !important;border-color:#b42932 !important; }
+/* Rain, a dark squall, and a gentle autumn shower share layered weather. */
+:root[data-theme="rain"] { color-scheme:dark;--bg:#0a1722;--bg-elevated:#142837;--page-background:radial-gradient(ellipse at 30% 0,#32495a,transparent 65%),linear-gradient(#142634,#07131d);--card-background:#1c3241;--card-footer:#102432;--section-background:#132936;--input-background:#0b1d29;--icon-background:rgba(13,31,44,.95);--border-subtle:#476170;--accent:#b2d8e9;--accent-soft:#a7d4e52d;--text:#e7f0f2;--text-muted:#aac0ca;--shadow-soft:0 12px 30px #0006;--brand-filter:hue-rotate(155deg) saturate(.45);--rain-speed:1.1s;--rain-ink:#b7d2e91f; }
+:root[data-theme="storm"] { color-scheme:dark;--bg:#030710;--bg-elevated:#0b1423;--page-background:radial-gradient(ellipse at 70% 0,#26344a,transparent 55%),linear-gradient(#0b1424,#02050b);--card-background:#101d31;--card-footer:#080f1c;--section-background:#0b1627;--input-background:#060d18;--icon-background:rgba(6,14,26,.96);--border-subtle:#35465f;--accent:#b0c9ec;--accent-soft:#8dafe32e;--text:#e3eaf6;--text-muted:#9eacc4;--shadow-soft:0 12px 32px #000a;--brand-filter:hue-rotate(175deg) saturate(.35) brightness(.85);--rain-speed:.65s;--rain-ink:#a2b8db26; }
+:root[data-theme="autumn"] { color-scheme:dark;--bg:#211b16;--bg-elevated:#392c22;--page-background:radial-gradient(ellipse at 20% 10%,#70533477,transparent 55%),linear-gradient(#382e25,#1a1815);--card-background:#42342a;--card-footer:#2c231d;--section-background:#352a21;--input-background:#261f19;--icon-background:rgba(41,31,23,.95);--border-subtle:#75604a;--accent:#e7b779;--accent-soft:#d5a06630;--text:#f4e7d0;--text-muted:#c5b49b;--danger:#ff6b6b;--shadow-soft:0 12px 30px #100a0766;--brand-filter:sepia(.4) saturate(.7);--rain-speed:1.8s;--rain-ink:#e4c29d1c; }
+:root:is([data-theme="rain"],[data-theme="storm"],[data-theme="autumn"],[data-theme="spring"],[data-theme="summer"],[data-theme="winter"]) .gs-logo-icon { filter:var(--brand-filter) drop-shadow(0 0 9px var(--accent-soft)); }
+:root:is([data-theme="rain"],[data-theme="storm"],[data-theme="autumn"],[data-theme="spring"],[data-theme="summer"],[data-theme="winter"]) .gs-logo-text { color:var(--accent);text-shadow:0 0 10px var(--accent-soft); }
+:root:is([data-theme="rain"],[data-theme="storm"],[data-theme="autumn"],[data-theme="spring"],[data-theme="summer"],[data-theme="winter"]) .gs-grid .gs-card:not(.gs-hover-suppressed):is(:hover,:focus-within) { border-color:var(--hover-border);box-shadow:var(--hover-ring),var(--shadow-soft); }
+:root:is([data-theme="rain"],[data-theme="storm"],[data-theme="autumn"],[data-theme="spring"],[data-theme="summer"],[data-theme="winter"]) .gs-grid .gs-card.gs-random-selected:not(.gs-hover-suppressed) { border-color:var(--selection-border);box-shadow:var(--selection-ring),var(--shadow-soft); }
+:root[data-theme="rain"] body::after { background:radial-gradient(ellipse at 15% 45%,#a7c6de0e,transparent 55%),radial-gradient(ellipse at 85% 10%,#c7d8e818,transparent 55%);animation:gs-rain-mist 15s ease-in-out infinite alternate; }
+:root[data-theme="storm"] body::after { background:radial-gradient(ellipse at 70% 5%,#a1b7e52b,transparent 60%);animation:gs-storm-cloud 12s ease-in-out infinite; }
+:root[data-theme="autumn"] body::after { background:radial-gradient(ellipse at 20% 10%,#ad825513,transparent 60%);animation:gs-rain-mist 18s ease-in-out infinite alternate; }
+:root:is([data-theme="rain"],[data-theme="storm"],[data-theme="autumn"]) .gs-card-ambience::before { background:linear-gradient(transparent,#aac5df0c);opacity:.35; }
+@keyframes gs-rain-mist { from{opacity:.3;transform:translateX(-3%)}to{opacity:.8;transform:translateX(3%)} }
+@keyframes gs-storm-cloud { 0%,40%,100%{opacity:.15}60%{opacity:.7}75%{opacity:.3} }
+body.gs-no-animations::before,body.gs-no-animations::after { animation:none !important; }
+@media(prefers-reduced-motion:reduce) { body::before,body::after { animation:none !important; } }
+/* Snow, blossoms and fireflies sit behind the shelf, including its footer. */
+.gs-season-canvas { position:fixed;inset:0;width:100%;height:100%;z-index:-1;pointer-events:none;contain:strict; }
+.gs-winter-team { position:fixed;top:0;left:0;z-index:-1;pointer-events:none;will-change:transform;contain:strict; }
+:root[data-theme="winter"] {
+  color-scheme:dark;
+  --bg:#091528; --bg-elevated:#162940;
+  --page-background:radial-gradient(ellipse at 15% 0,#21455a,transparent 55%),
+    radial-gradient(ellipse at 90% 42%,#272949,transparent 62%),linear-gradient(#10243d,#081326);
+  --card-background:#1c324d; --card-footer:#10213a; --section-background:#13263e;
+  --input-background:#0b1b31; --icon-background:#0c2038f5; --border-subtle:#7398b5;
+  --accent:#a0efff; --accent-soft:#74d6ff30; --text:#f1faff; --text-muted:#c0d8ee;
+  --danger:#ff929c; --shadow-soft:0 12px 34px #02091c88;
+  --brand-filter:hue-rotate(151deg) saturate(.55) brightness(1.25);
+}
+:root[data-theme="spring"] {
+  color-scheme:dark;
+  --bg:#0d211e; --bg-elevated:#17342e;
+  --page-background:radial-gradient(ellipse at 82% 0,#44303e,transparent 62%),
+    radial-gradient(ellipse at 0 18%,#214539,transparent 57%),linear-gradient(#152e2c,#0b1e1b);
+  --card-background:#1c3934; --card-footer:#112924; --section-background:#162f2a;
+  --input-background:#0e2421; --icon-background:#102823f5; --border-subtle:#7ca998;
+  --accent:#ffbed6; --accent-soft:#ffabc62b; --text:#f4fff5; --text-muted:#c0dfcf;
+  --danger:#ff9a91; --shadow-soft:0 12px 30px #04171380;
+  --brand-filter:hue-rotate(284deg) saturate(.65) brightness(1.35);
+}
+:root[data-theme="summer"] {
+  color-scheme:dark;
+  --bg:#1b152b; --bg-elevated:#30223b;
+  --page-background:radial-gradient(ellipse at 72% 100%,#61342e,transparent 60%),
+    radial-gradient(ellipse at 0 0,#392850,transparent 55%),linear-gradient(#181631,#3b2037);
+  --card-background:#3c2944; --card-footer:#281b32; --section-background:#2c2038;
+  --input-background:#20182b; --icon-background:#24182ff5; --border-subtle:#b18e96;
+  --accent:#ffda80; --accent-soft:#ffbd5330; --text:#fff6df; --text-muted:#ecd3c8;
+  --danger:#ff9394; --shadow-soft:0 12px 32px #140b2388;
+  --brand-filter:sepia(.25) saturate(1.25) brightness(1.18);
+}
+
+/* The rim uses the existing border. Only the clipped, aria-hidden cover layer catches light. */
+:root[data-theme="winter"] .gs-grid:not(.list-view) .gs-card {
+  border-top-color:#d0f7ff;
+  border-inline-start-color:#93bfd9;
+}
+:root[data-theme="winter"] .gs-header {
+  background-image:linear-gradient(113deg,#bff8ff0f,transparent 40%,#b2ceff0d 70%,transparent);
+}
+.gs-winter-strand {
+  position:absolute;inset:auto 0 -25px;width:100%;height:48px;pointer-events:none;
+}
+.gs-needs-setup .gs-winter-strand { display:none; }
+/* Keep text readable against bright snow when list rows are transparent. */
+:root[data-theme="winter"] body.gs-list-view :is(.gs-season-canvas,.gs-winter-team) {
+  opacity:max(.2,var(--list-opacity-factor,.8));
+}
+/* Draw on the card rim below the action trays. Mirror the whole arrangement
+   so the corner and the return down the side always meet. */
+:root[data-theme="winter"] .gs-grid .gs-card:is(.gs-winter-left,.gs-winter-right) {
+  position:relative;
+}
+:root[data-theme="winter"] .gs-grid .gs-card:is(.gs-winter-left,.gs-winter-right)::before {
+  content:'';position:absolute;inset:0;z-index:1;pointer-events:none;border-radius:inherit;
+}
+:root[data-theme="winter"] .gs-grid .gs-winter-left::before { transform:scaleX(-1); }
+/* A continuous bough follows the rim. Round long rows to whole swags so
+   neither end has a partial ornament. Keep the returns inside the clip. */
+:root[data-theme="winter"] .gs-grid .gs-evergreen::before {
+  --spray:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 18 80' preserveAspectRatio='none'%3E%3Cpath fill='%230b523e' d='M0 0H15L8 17 16 12 9 29 15 26 7 45 12 41 4 80 0 56Z'/%3E%3Cpath stroke='%2359b782' stroke-width='2' fill='none' d='M6 4L4 69M1 13L6 22 13 15M1 28L5 36 12 27M1 42L5 51 10 44M2 55L4 61 8 57'/%3E%3Cg fill='%23ff4654' stroke='%23951830'%3E%3Ccircle cx='5' cy='20' r='3'/%3E%3Ccircle cx='11' cy='21' r='3'/%3E%3Ccircle cx='7' cy='26' r='3'/%3E%3C/g%3E%3Ccircle cx='6' cy='40' r='2' fill='%23ffe39b'/%3E%3C/svg%3E");
+  background:var(--pine) center top / 100% 20px no-repeat,
+    var(--spray) left top / 18px var(--return) no-repeat;
+}
+:root[data-theme="winter"] .gs-grid.list-view .gs-evergreen::before {
+  background:var(--pine) center top / 218px 10px round no-repeat,
+    var(--spray) left top / 9px min(100%,var(--return)) no-repeat;
+}
+:root[data-theme="winter"] .gs-grid .gs-gingerbread::before {
+  --icing:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 84 22' preserveAspectRatio='none'%3E%3Cpath fill='%23984722' d='M0 0H84V8Q63 30 42 8Q21 30 0 8Z'/%3E%3Cpath fill='%23ce7639' d='M0 1H84V6Q63 28 42 6Q21 28 0 6Z'/%3E%3Cpath d='M0 6Q21 28 42 6Q63 28 84 6M0 1H84' fill='none' stroke='%23fff6dc' stroke-width='3'/%3E%3Cg transform='translate(42 8)'%3E%3Ccircle r='7' fill='white'/%3E%3Cpath fill='%23df203a' d='M0 0Q-1 -4 -5 -4L-2 -6ZM0 0Q4 -1 4 -5L6 -2ZM0 0Q1 4 5 4L2 6ZM0 0Q-4 1 -4 5L-6 2Z'/%3E%3C/g%3E%3Cpath fill='%233fc477' d='M16 12Q17 -3 26 8L27 12Z'/%3E%3Cpath fill='%23ffb42e' d='M58 12Q59 -3 68 8L69 12Z'/%3E%3Cpath stroke='white' stroke-width='2' d='M19 8l2 -1M61 8l2 -1'/%3E%3C/svg%3E");
+  --sugar:radial-gradient(circle,#fff5d9 1.6px,transparent 2px);
+  --cookie:linear-gradient(90deg,#934521 2px,#c87940 2px 5px,#ffeacd 5px 6px,transparent 6px calc(100% - 6px),
+    #ffeacd calc(100% - 6px) calc(100% - 5px),#c87940 calc(100% - 5px) calc(100% - 2px),#934521 calc(100% - 2px));
+  background:var(--icing) center top / 80px 21px round no-repeat,
+    var(--sugar) right / 6px 10px repeat-y,var(--sugar) left / 6px 10px repeat-y,
+    var(--cookie),linear-gradient(0deg,#934521 2px,#c87940 2px 5px,#ffeacd 5px 6px,transparent 6px);
+}
+:root[data-theme="winter"] .gs-grid.list-view .gs-gingerbread::before {
+  background-size:48px 11px,6px 10px,6px 10px,auto,auto;
+}
+:root[data-theme="winter"] .gs-grid .gs-present::before {
+  --satin:var(--silk),color-mix(in srgb,var(--silk),white 40%) 23%,var(--silk) 53% 72%,color-mix(in srgb,var(--silk),black 25%);
+  background:var(--bow) right calc(var(--knot) - 37px) top calc(var(--band) - 12px) / 74px 48px no-repeat,
+    linear-gradient(90deg,var(--satin)) right calc(var(--knot) - 7px) top / 14px 100% no-repeat,
+    linear-gradient(var(--satin)) left top var(--band) / 100% 14px no-repeat;
+}
+:root[data-theme="winter"] .gs-grid:not(.list-view) .gs-present:is(:hover,:focus-within,.gs-random-selected)::before {
+  background-position:right 5px top 0,right 16px top,left top 4px;
+  background-size:34px 22px,7px 100%,100% 7px;
+}
+/* Only list presents let the knot cross the rim. The satin and hover tray
+   keep their own rounded clips, below the knot and clear of the controls. */
+:root[data-theme="winter"] .gs-grid.list-view .gs-card.gs-present { overflow:clip;overflow-clip-margin:10px; }
+:root[data-theme="winter"] .gs-grid.list-view .gs-present .gs-card-actions::before { border-radius:0 17px 17px 0; }
+:root[data-theme="winter"] .gs-grid.list-view .gs-present::before {
+  background-image:linear-gradient(90deg,var(--satin)),linear-gradient(var(--satin));
+  background-position:right 2px top,left top 1px;
+  background-size:6px 100%,100% 6px;
+}
+:root[data-theme="winter"] .gs-grid.list-view .gs-present::after {
+  content:'';position:absolute;top:-11px;right:5px;width:42px;height:26px;
+  background:var(--bow) center/contain no-repeat;z-index:4;pointer-events:none;
+}
+:root[data-theme="winter"] .gs-grid.list-view .gs-present.gs-winter-left::after { left:5px;right:auto; }
+:root[data-theme="winter"] .gs-grid .gs-frost-crack {
+  position:absolute;inset:0;overflow:hidden;border-radius:inherit;z-index:5;pointer-events:none;
+}
+:root[data-theme="winter"] .gs-grid.list-view .gs-frost-crack { opacity:.74; }
+:root[data-theme="winter"] .gs-frost-crack::before {
+  content:'';position:absolute;left:var(--x);top:var(--y);width:64px;height:64px;
+  transform:translate(-50%,-50%) rotate(var(--turn));
+  background:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Cg fill='none' stroke='%23edffff' stroke-linejoin='round'%3E%3Cpath stroke-opacity='.78' d='M7 23L17 24 21 28 27 27 32 32 38 29 43 30 49 24 60 21M32 32L30 39 32 43 26 52 26 59M32 32L34 24 32 21 38 12'/%3E%3Cpath stroke-width='.65' stroke-opacity='.6' d='M21 28L13 34 8 34M43 30L49 35 55 34M32 43L37 46 40 52M34 24L27 18 26 13M30 39L26 33 27 27'/%3E%3C/g%3E%3C/svg%3E");
+  filter:drop-shadow(0 1px 0 #10325980);
+  mask-image:radial-gradient(closest-side,#000 20%,transparent);
+}
+/* The existing clipped ambience sits below the title and action trays. Keep its center clear. */
+:root:is([data-theme="winter"],[data-theme="spring"],[data-theme="summer"]) .gs-card-ambience {
+  background:radial-gradient(circle 105px at 50% 28%,var(--accent-soft),transparent);
+}
+:root[data-theme="winter"] .gs-card-ambience::before {
+  box-shadow:inset 0 0 2px 1px #edffffe6,inset 0 0 12px 3px #a4efff88,inset 0 0 30px #79caff36;
+}
+/* Two scales of branching ice and translucent facets fade inward from each edge.
+   The corner washes extend further, leaving the artwork free of a central pattern. */
+:root[data-theme="winter"] {
+  --rime:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 110 106'%3E%3Cpath fill='%23d6f6ff' fill-opacity='.34' d='M0 0L34 12 12 37ZM110 0L85 28 73 13ZM0 106L16 62 26 89ZM110 106L69 81 96 67ZM27 83L48 51 57 98ZM50 30L87 12 81 36Z'/%3E%3Cg fill='none' stroke='%23edfaff' stroke-linecap='round'%3E%3Cpath stroke-opacity='.85' d='M-2 7L32 39M3 25L13 21 17 8M9 34L21 29 24 18M13 2L9 17M27 34L29 26M59 -4L43 24M48 3L53 8 64 7M45 9L49 15 57 14M75 52L112 18M89 24L91 37 102 38M82 35L84 44 94 45M58 108L85 66M56 85L66 95 81 92M65 77L72 85 87 82M69 72L77 78 84 77M4 110L36 60M6 74L17 89 33 86M17 69L24 78 36 77M24 64L29 71 38 70'/%3E%3Cpath stroke-width='.7' stroke-opacity='.65' d='M0 49L21 43M7 42L11 46 9 52M41 35L72 62M54 32L53 45 39 48M62 45L61 52 54 56M111 95L92 71M94 85L102 84 105 77M106 55L92 63M40 103L43 82M38 87L42 93 48 89'/%3E%3C/g%3E%3C/svg%3E");
+}
+/* The opaque action and title trays hide the inner frost. Keep this outer lip
+   within the first five pixels, short of the controls and their focus outlines. */
+:root[data-theme="winter"] .gs-grid:not(.list-view) .gs-card:not(.gs-hover-suppressed):is(:hover,:focus-within)::after {
+  content:'';position:absolute;inset:0;z-index:4;pointer-events:none;border-radius:inherit;
+  background:var(--rime) 0 0 / 64px 62px;
+  box-shadow:inset 0 0 2px 1px #f1ffffdc,inset 0 0 7px 2px #8bdcff99;
+  mask-image:linear-gradient(#000,transparent 5px,transparent calc(100% - 5px),#000),
+    linear-gradient(90deg,#000,transparent 5px,transparent calc(100% - 5px),#000);
+}
+:root[data-theme="winter"] .gs-card-ambience::after {
+  background:var(--rime) 0 0 / 110px 106px,var(--rime) 19px 24px / 65px 62px;
+  mask-image:linear-gradient(90deg,#000,transparent 27px,transparent calc(100% - 27px),#000),
+    linear-gradient(#000,transparent 27px,transparent calc(100% - 27px),#000),
+    radial-gradient(circle at 0 0,#000,transparent 62px),radial-gradient(circle at 100% 100%,#000,transparent 62px),
+    radial-gradient(circle at 100% 0,#000,transparent 48px),radial-gradient(circle at 0 100%,#000,transparent 48px);
+}
+:root[data-theme="spring"] .gs-card-ambience::before {
+  background:radial-gradient(ellipse at 0 0,#ffe1eb36,transparent 44%),linear-gradient(20deg,#9effc51c,transparent 38%);
+}
+:root[data-theme="spring"] .gs-card-ambience::after {
+  --blossom:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 40 64'%3E%3Cpath fill='%23ffd7e6' d='M5 18Q2 1 15 2L14 6 19 5Q20 16 5 18Z'/%3E%3Cpath fill='%23ff9cbd' d='M5 18L14 8 10 16ZM33 41Q20 37 22 28L26 30 27 26Q35 28 33 41Z'/%3E%3Cpath fill='%23fff0e9' d='M2 57Q8 52 12 56L10 58 12 60Q8 64 2 57Z'/%3E%3C/svg%3E");
+  background:var(--blossom) 6% 36% / 38px 61px no-repeat,var(--blossom) 95% 68% / 28px 45px no-repeat;
+}
+:root[data-theme="summer"] .gs-card-ambience::before {
+  background:linear-gradient(145deg,#ffcc742e,transparent 38%),radial-gradient(ellipse at 80% 100%,#ff935225,transparent 50%);
+}
+:root[data-theme="summer"] .gs-card-ambience::after {
+  --firefly:#fffbd6 1px,#ffe788 2px,#ffb62f69 4px,transparent 100%;
+  background:radial-gradient(circle 14px at 10% 66%,var(--firefly)),
+    radial-gradient(circle 9px at 16% 73%,var(--firefly)),
+    radial-gradient(circle 12px at 91% 32%,var(--firefly)),
+    radial-gradient(circle 16px at 86% 42%,var(--firefly));
+}
+@media (prefers-reduced-motion:reduce) {
+  :root:is([data-theme="winter"],[data-theme="spring"],[data-theme="summer"]) .gs-card-ambience { transition:none; }
+}
+@media (prefers-reduced-motion:no-preference) {
+  :root:is([data-theme="spring"],[data-theme="summer"]) body:not(.gs-no-animations)
+    .gs-grid:not(.list-view) .gs-card:not(.gs-hover-suppressed):hover .gs-card-ambience {
+    background:radial-gradient(circle 105px at var(--pointer-x,50%) var(--pointer-y,28%),var(--accent-soft),transparent);
+  }
+  :root[data-theme="winter"] { --season-motion:gs-rime-grow .75s ease-out both; }
+  :root[data-theme="spring"] { --season-motion:gs-petal-fall 6s ease-in-out infinite; }
+  :root[data-theme="summer"] { --season-motion:gs-fireflies 4s ease-in-out infinite alternate; }
+  :root:is([data-theme="winter"],[data-theme="spring"],[data-theme="summer"]) body:not(.gs-no-animations)
+    .gs-grid:not(.list-view) .gs-card:not(.gs-hover-suppressed):is(:hover,:focus-within) .gs-card-ambience::after {
+    animation:var(--season-motion);
+  }
+}
+@keyframes gs-rime-grow { from { transform:scale(1.13);opacity:.3; } to { transform:scale(1);opacity:1; } }
+@keyframes gs-petal-fall {
+  0% { background-position:5% 19%,92% 40%;opacity:0; }
+  30% { background-position:10% 34%,96% 57%;opacity:1; }
+  70% { background-position:4% 56%,88% 69%;opacity:.9; }
+  100% { background-position:9% 73%,94% 85%;opacity:0; }
+}
+@keyframes gs-fireflies {
+  from { transform:translate(-4px,8px);opacity:.6; }
+  45% { transform:translate(5px,0);opacity:1; }
+  to { transform:translate(-3px,-14px);opacity:.45; }
+}
+
+/* Retro Arcade keeps its warm text and purple surfaces, with a cool glitter wash. */
+:root[data-theme="retro"] .gs-card-ambience::before { background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='131' height='151'%3E%3Cpath d='M21 35l2 5 2 1-2 2-2 5-2-5-2-2 2-1z' fill='%23ed84ff'/%3E%3Cpath d='M86 101l2 4 3 2-3 2-2 5-2-5-3-2 3-2z' fill='%237dcfff'/%3E%3Cpath d='M109 18l1 3 3 1-3 1-1 3-1-3-3-1 3-1z' fill='%23d9bfff'/%3E%3C/svg%3E"),radial-gradient(circle at 12px 18px,#e8c5ff 0 .8px,transparent 1.8px),radial-gradient(circle at 36px 45px,#5acbff 0 1.2px,transparent 2.4px),radial-gradient(circle at 58px 20px,#f36dff 0 1.2px,transparent 2.2px),linear-gradient(145deg,#c52ae622,#4638ba33,#1587c226);background-size:131px 151px,23px 29px,53px 67px,83px 97px,100% 100%;mask-image:radial-gradient(circle 200px at var(--pointer-x,50%) var(--pointer-y,50%),#000,transparent);animation:gs-retro-glitter 4.5s ease-in-out infinite alternate; }
+:root[data-theme="retro"] .gs-card-ambience::after { background:radial-gradient(ellipse 22px 1px at var(--pointer-x,50%) var(--pointer-y,50%),#e9caffbb,transparent),radial-gradient(ellipse 1px 22px at var(--pointer-x,50%) var(--pointer-y,50%),#a3d9ffbb,transparent),radial-gradient(circle 90px at var(--pointer-x,50%) var(--pointer-y,50%),#9b3bdb2b,transparent); }
+@keyframes gs-retro-glitter { from{opacity:.65;filter:brightness(.95)}to{opacity:1;filter:brightness(1.4)} }
+/* All palettes use their select surface for settings buttons, including text actions. */
+:root .gs-settings-dialog :is(.gs-detail-action,.gs-button,.gs-cover-cancel,.gs-danger-action),
+:root #settings-dialog .gs-settings-backup > button { background:var(--input-background); }
+:root .gs-settings-dialog .gs-button:not(.gs-danger-action) { color:var(--text); }
+:root .gs-settings-dialog .gs-title-save:is(:hover,:focus-visible):not(:disabled) { background:var(--accent);color:var(--bg); }
+:root #settings-dialog .gs-settings-backup button { background:var(--input-background); }
+/* Dynamic sparkles are drawn by ambience.js; the CSS layer only adds color. */
+:root:is([data-theme="retro"],[data-theme="rose"]) .gs-card-ambience::before { background:linear-gradient(145deg,#d136df17,#333fad22,#269ad516);mask-image:none;animation:none; }
+:root:is([data-theme="retro"],[data-theme="rose"]) .gs-card-ambience::after { background:radial-gradient(circle 110px at var(--pointer-x,50%) var(--pointer-y,50%),#b37bda1a,transparent);animation:none; }
+.gs-sparkle-canvas,.gs-space-canvas { pointer-events:none; }
+.gs-sparkle-canvas { position:absolute;inset:0;width:100%;height:100%; }
+.gs-space-canvas { position:fixed;inset:0;width:100%;height:100%;z-index:-1;contain:strict; }
+:root[data-theme="cosmos"] { --page-background:radial-gradient(ellipse at var(--nebula-x,20%) var(--nebula-y,20%),#17244c 0,transparent 55%),radial-gradient(ellipse at var(--nebula-x2,85%) var(--nebula-y2,70%),#291242 0,transparent 50%),#02040e; }
+:root[data-theme="cosmos"] body::before,:root[data-theme="cosmos"] body::after { background:none;animation:none; }
+
+/* Overscan the drifting mist so its rectangular edges never enter the viewport. */
+:root:is([data-theme="rain"],[data-theme="autumn"]) body::after{inset:-18%;width:auto;height:auto;}
+
+/* A single outer clip keeps hover trays and every cover shape inside smooth corners. */
+:root body .gs-grid .gs-card{border-radius:18px;overflow:hidden;isolation:isolate;}
+:root body .gs-grid:not(.list-view) .gs-card-cover{border-radius:17px 17px 0 0;}
+:root body .gs-grid .gs-cover-image{border-radius:0;}
+:root body .gs-grid .gs-card:is(:hover,:focus-within){outline:0;}
