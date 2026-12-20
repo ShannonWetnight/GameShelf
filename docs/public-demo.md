@@ -7,9 +7,9 @@ GameShelf includes a zero-backend static demo generator that runs the real `web/
 The selected frontend determines which features visitors see. The list below describes Edge. Older versions of `main` load a single `app.js` and show the simpler shelf without the profile or editor screens.
 
 - **Real GameShelf UI:** All 19 themes (including Winter Frost, Spring Bloom, Summer Solstice, Neon Mirage, Retro Arcade, Rain, and Midnight), Grid/List views, Search, Sort, Recently Added, Favorites, Animated Dice Shuffle, Cover Image Editor, Playlist ZIP downloads, Library Health, Logs, Export/Restore, and Family Controls.
-- **18 Original Zero-Copyright Showcase Games** across two simulated libraries:
-  - **Living Room PC Library** (Local folder, 10 games)
-  - **NAS Retro Archive** (SMB share — Healthy, 8 games)
+- **100 Popular Showcase Games** with bundled 600×900 WebP cover artwork (`scripts/demo/covers/`, defined in `scripts/demo/catalog.json`) across two simulated libraries:
+  - **Living Room PC Library** (Local folder, 66 games)
+  - **NAS Retro Archive** (SMB share — Healthy, 34 games)
 - **Pre-Configured Family Profiles** (with immediate access to the shelf on first load):
   - **Alex** — Guardian (demo PIN: `1234`, signed in by default)
   - **Sam** — Adult (no PIN required, Midnight theme)

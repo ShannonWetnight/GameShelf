@@ -8,6 +8,9 @@ const { execFileSync } = require("node:child_process");
 const { buildZip, createDemoBackend, parseZipEntries, DEFAULT_DEMO_PIN } = require('./demo-runtime.js');
 
 const REPO_ROOT = path.resolve(__dirname, '..', '..');
+const DEMO_CATALOG = JSON.parse(fs.readFileSync(path.join(__dirname, 'catalog.json'), 'utf8'));
+const SAMPLE_ADULT_ID = 'star-wars-knights-of-the-old-republic';
+const SAMPLE_KID_ID = 'portal-2';
 const { values } = require('node:util').parseArgs({
   options: { 'demo-dir': { type: 'string', default: path.join(REPO_ROOT, 'dist', 'demo') } }
 });
@@ -22,6 +25,34 @@ function makeMemoryStorage() {
     removeItem(k) { map.delete(k); },
     clear() { map.clear(); }
   };
+}
+
+function readWebpDimensions(bytes, label) {
+  assert.ok(bytes.length >= 30, `${label}: WebP truncated`);
+  assert.equal(bytes.subarray(0, 4).toString('ascii'), 'RIFF', `${label}: missing RIFF header`);
+  assert.equal(bytes.subarray(8, 12).toString('ascii'), 'WEBP', `${label}: missing WEBP signature`);
+  const chunk = bytes.subarray(12, 16).toString('ascii');
+  if (chunk === 'VP8X') {
+    const width = 1 + (bytes[24] | (bytes[25] << 8) | (bytes[26] << 16));
+    const height = 1 + (bytes[27] | (bytes[28] << 8) | (bytes[29] << 16));
+    return { width, height };
+  }
+  if (chunk === 'VP8 ') {
+    assert.equal(bytes[23], 0x9d, `${label}: invalid VP8 frame signature`);
+    assert.equal(bytes[24], 0x01, `${label}: invalid VP8 frame signature`);
+    assert.equal(bytes[25], 0x2a, `${label}: invalid VP8 frame signature`);
+    const width = bytes.readUInt16LE(26) & 0x3fff;
+    const height = bytes.readUInt16LE(28) & 0x3fff;
+    return { width, height };
+  }
+  if (chunk === 'VP8L') {
+    assert.equal(bytes[20], 0x2f, `${label}: invalid VP8L signature`);
+    const bits = bytes.readUInt32LE(21);
+    const width = (bits & 0x3fff) + 1;
+    const height = ((bits >>> 14) & 0x3fff) + 1;
+    return { width, height };
+  }
+  assert.fail(`${label}: unsupported WebP chunk ${chunk}`);
 }
 
 function assertZipHeader(bytes, label) {
@@ -82,18 +113,23 @@ function verifyDistOutput(dir) {
   const cname = fs.readFileSync(path.join(dir, 'CNAME'), 'utf8').trim();
   assert.equal(cname, 'gameshelf.shannonwetnight.com');
 
-  const covers = fs.readdirSync(path.join(dir, 'covers')).filter(f => f.endsWith('.svg'));
-  assert.ok(covers.length >= 16, `Expected at least 16 SVG covers, got ${covers.length}`);
+  const coverFiles = fs.readdirSync(path.join(dir, 'covers'));
+  const covers = coverFiles.filter(f => f.endsWith('.webp'));
+  assert.equal(coverFiles.length, covers.length, `Unexpected non-WebP cover files in ${dir}/covers`);
+  assert.equal(covers.length, DEMO_CATALOG.length, `Expected ${DEMO_CATALOG.length} WebP covers, got ${covers.length}`);
+  const expectedCovers = new Set(DEMO_CATALOG.map(g => `${g.id}.webp`));
   for (const cover of covers) {
-    const svg = fs.readFileSync(path.join(dir, 'covers', cover), 'utf8');
-    assert.ok(svg.includes('width="600"') && svg.includes('height="900"'), `Cover ${cover} missing explicit 600x900 dimensions`);
-    assert.ok(!/https?:\/\//i.test(svg.replace('http://www.w3.org/2000/svg', '')), `Cover ${cover} must not contain external URLs`);
+    assert.ok(expectedCovers.has(cover), `Unexpected cover not in catalog.json: ${cover}`);
+    const bytes = fs.readFileSync(path.join(dir, 'covers', cover));
+    const { width, height } = readWebpDimensions(bytes, cover);
+    assert.equal(width, 600, `Cover ${cover} expected width 600, got ${width}`);
+    assert.equal(height, 900, `Cover ${cover} expected height 900, got ${height}`);
   }
 
   const avatars = legacy ? [] : fs.readdirSync(path.join(dir, 'profile-avatars')).filter(f => f.endsWith('.webp'));
   assert.equal(avatars.length, legacy ? 0 : 51, `Expected all 51 profile portraits, found ${avatars.length}`);
 
-  console.log(`[PASS] ${dir}/ layout verified (${covers.length} SVG covers, ${avatars.length} profile portraits, CNAME=${cname})`);
+  console.log(`[PASS] ${dir}/ layout verified (${covers.length} WebP covers, ${avatars.length} profile portraits, CNAME=${cname})`);
 }
 
 function verifyOutputSafety() {
@@ -198,8 +234,8 @@ async function verifyHosting() {
     }
     assert.deepEqual(seen, []);
     assert.equal((await demo.fetch('/api/games')).status, 200);
-    for (const asset of [...assets, 'covers/astral-drifter.svg']) {
-      const request = '/' + asset.replace(/\.svg$/, '');
+    for (const asset of [...assets, `covers/${SAMPLE_ADULT_ID}.webp`]) {
+      const request = '/' + (asset.startsWith('covers/') ? asset.replace(/\.webp$/, '') : asset);
       assert.equal((await demo.fetch(request)).status, 200, request);
       assert.equal(seen.pop(), new URL(asset, baseHref).href);
       assert.ok(fs.existsSync(path.join(DIST_DIR, asset)));
@@ -211,17 +247,17 @@ async function verifyHosting() {
 async function verifyCoverPersistence() {
   const storage = makeMemoryStorage();
   const demo = createDemoBackend({ storage });
-  const upload = body => demo.fetch('/api/covers/astral-drifter', { method: 'PUT', body });
+  const upload = body => demo.fetch(`/api/covers/${SAMPLE_ADULT_ID}`, { method: 'PUT', body });
   async function restore(data) {
     const grant = await demo.fetch('/api/access/unlock', {
       method: 'POST', body: JSON.stringify({ pin: DEFAULT_DEMO_PIN, actions: ['restore'] })
     });
     return demo.fetch('/api/library-restore?apply=1&covers=1', {
       method: 'POST', headers: { 'X-GameShelf-PIN': (await grant.json()).token },
-      body: buildZip([{ name: 'covers/astral-drifter.png', data }])
+      body: buildZip([{ name: `covers/${SAMPLE_ADULT_ID}.png`, data }])
     });
   }
-  const reload = () => createDemoBackend({ storage }).getCoverDataUrl('astral-drifter');
+  const reload = () => createDemoBackend({ storage }).getCoverDataUrl(SAMPLE_ADULT_ID);
   const first = new Uint8Array([1]);
   const limit = new Uint8Array(256 * 1024).fill(2);
   for (const save of [upload, restore]) {
@@ -236,12 +272,12 @@ async function verifyCoverPersistence() {
     const write = storage.setItem;
     storage.setItem = () => { throw new Error('Quota exceeded'); };
     assert.equal((await save(first)).status, 507);
-    const reset = await demo.fetch('/api/metadata-reset/astral-drifter', {
+    const reset = await demo.fetch(`/api/metadata-reset/${SAMPLE_ADULT_ID}`, {
       method: 'PUT', body: JSON.stringify({ cover: true })
     });
     assert.equal(reset.status, 507);
     storage.setItem = write;
-    assert.equal(demo.getCoverDataUrl('astral-drifter'), accepted);
+    assert.equal(demo.getCoverDataUrl(SAMPLE_ADULT_ID), accepted);
     assert.equal(reload(), accepted);
   }
   demo.resetState();
@@ -268,17 +304,22 @@ async function verifyMockApi() {
   assert.ok(setup.settings.rootDirs.includes('/library/living-room-pc'));
   assert.equal(setup.settings.sources[0].protocol, 'smb');
 
-  // 3. Games, Stats, Libraries
+  // 3. Games, Stats, Libraries (verify exact 1:1 parity with catalog.json)
   const games = await (await req('/api/games')).json();
-  assert.equal(games.length, 18);
+  const expectedLocal = DEMO_CATALOG.filter(g => g.libraryID === 'living-room-pc').length;
+  const expectedNas = DEMO_CATALOG.filter(g => g.libraryID === 'nas-retro-archive').length;
+  assert.equal(games.length, 100);
+  assert.equal(games.length, DEMO_CATALOG.length);
+  assert.deepEqual(games.map(g => g.id), DEMO_CATALOG.map(g => g.id));
+  assert.deepEqual(games.map(g => g.name), DEMO_CATALOG.map(g => g.name));
   const localCount = games.filter(g => g.libraryID === 'living-room-pc').length;
   const nasCount = games.filter(g => g.libraryID === 'nas-retro-archive').length;
-  assert.equal(localCount, 10);
-  assert.equal(nasCount, 8);
+  assert.equal(localCount, expectedLocal);
+  assert.equal(nasCount, expectedNas);
 
   const stats = await (await req('/api/stats')).json();
-  assert.equal(stats.gameCount, 18);
-  assert.equal(stats.coveredGameCount, 18);
+  assert.equal(stats.gameCount, 100);
+  assert.equal(stats.coveredGameCount, 100);
   assert.ok(stats.totalSizeBytes > 0);
 
   const libs = await (await req('/api/libraries')).json();
@@ -328,13 +369,15 @@ async function verifyMockApi() {
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({ protocol: 'smb', url: 'smb://nas.home/extra' })
   })).json();
-  assert.equal(smbOk.folders, 8);
+  assert.equal(smbOk.folders, expectedNas);
 
   const logsText = await (await req('/api/logs')).text();
   assert.ok(logsText.includes('[system]') && logsText.includes('[library]') && logsText.includes('[health]'));
 
   // 5. Game Files, Metadata, Title, Favorite, Cover Fit, Cover Upload, Reset Metadata
   const firstId = games[0].id;
+  const firstOriginalName = games[0].name;
+  assert.equal(firstId, SAMPLE_ADULT_ID);
   const gameFiles = await (await req(`/api/game-files/${encodeURIComponent(firstId)}`)).json();
   assert.ok(gameFiles.files.length >= 4);
 
@@ -348,9 +391,9 @@ async function verifyMockApi() {
   const titleRes = await (await req(`/api/game-title/${encodeURIComponent(firstId)}`, {
     method: 'PUT',
     headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ title: 'Astral Drifter: Director Cut' })
+    body: JSON.stringify({ title: 'KOTOR: Director Cut' })
   })).json();
-  assert.equal(titleRes.name, 'Astral Drifter: Director Cut');
+  assert.equal(titleRes.name, 'KOTOR: Director Cut');
 
   const fitRes = await (await req(`/api/cover-fit/${encodeURIComponent(firstId)}`, {
     method: 'PUT',
@@ -375,7 +418,7 @@ async function verifyMockApi() {
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({ title: true, cover: true })
   })).json();
-  assert.equal(metaReset.name, 'Astral Drifter');
+  assert.equal(metaReset.name, firstOriginalName);
 
   // 6. Access PIN Guard, Unlock, Enter/Leave, Profiles & Switching
   const access = await (await req('/api/access')).json();
@@ -423,22 +466,22 @@ async function verifyMockApi() {
   })).json();
   assert.equal(loginRiley.profile.nickname, 'Riley');
   const rileyGames = await (await req('/api/games')).json();
-  assert.ok(rileyGames.length < 18 && rileyGames.length > 0, `Expected Riley to see kid-friendly subset, got ${rileyGames.length}`);
+  assert.ok(rileyGames.length < 100 && rileyGames.length > 0, `Expected Riley to see kid-friendly subset, got ${rileyGames.length}`);
 
-  assert.ok(!rileyGames.some(game => game.id === 'astral-drifter'));
+  assert.ok(!rileyGames.some(game => game.id === SAMPLE_ADULT_ID));
   const restricted = ['/download/', '/download-file/', '/api/game-files/', '/api/game-file/', '/covers/', '/api/cover-source/']
-    .map(prefix => prefix + 'astral-drifter');
+    .map(prefix => prefix + SAMPLE_ADULT_ID);
   for (const route of ['/download-playlist', '/download-cart']) {
-    restricted.push(route + '?game=starlight-bomber-dx&game=astral-drifter');
+    restricted.push(route + `?game=${SAMPLE_KID_ID}&game=${SAMPLE_ADULT_ID}`);
   }
   for (const url of restricted) {
     assert.equal((await req(url)).status, 403, url);
-    const missing = url.replace('astral-drifter', 'nonexistent-game');
+    const missing = url.replace(SAMPLE_ADULT_ID, 'nonexistent-game');
     assert.equal((await req(missing)).status, 404, missing);
   }
-  assert.equal((await req('/api/game-files/starlight-bomber-dx')).status, 200);
+  assert.equal((await req(`/api/game-files/${SAMPLE_KID_ID}`)).status, 200);
   assert.equal((await req('/api/profiles/logout', { method: 'POST' })).status, 204);
-  for (const url of ['/api/games', '/download/starlight-bomber-dx', ...restricted]) {
+  for (const url of ['/api/games', `/download/${SAMPLE_KID_ID}`, ...restricted]) {
     const denied = await req(url);
     assert.equal(denied.status, 401, url);
     assert.equal((await denied.json()).code, 'profile_required');
@@ -468,7 +511,7 @@ async function verifyMockApi() {
   assert.equal(fileDl.status, 200);
   assert.ok((await fileDl.text()).includes('GameShelf Live Demo'));
 
-  const playlistDl = await req('/download-playlist?game=astral-drifter&game=starlight-bomber-dx');
+  const playlistDl = await req(`/download-playlist?game=${SAMPLE_ADULT_ID}&game=${SAMPLE_KID_ID}`);
   assert.equal(playlistDl.status, 200);
   const playlistBytes = new Uint8Array(await playlistDl.arrayBuffer());
   assertZipHeader(playlistBytes, '/download-playlist');
@@ -517,7 +560,7 @@ async function verifyMockApi() {
     body: backupBytes
   });
   assert.equal(applied.status, 200);
-  assert.equal((await (await req('/api/games')).json()).length, 18);
+  assert.equal((await (await req('/api/games')).json()).length, 100);
 
   // Profile avatar route
   const avatarRes = await req('/profile-avatars/star-pilot.webp');

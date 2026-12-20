@@ -1,0 +1,3302 @@
+[
+  {
+    "id": "star-wars-knights-of-the-old-republic",
+    "name": "Star Wars: Knights of the Old Republic",
+    "libraryID": "nas-retro-archive",
+    "libraryName": "NAS Retro Archive",
+    "folder": "smb://nas.home/retro-archive/Star Wars Knights of the Old Republic",
+    "sizeBytes": 3865952870,
+    "daysAgo": 140,
+    "favorite": true,
+    "kidFriendly": false,
+    "files": [
+      [
+        "StarWarsKnightsoftheOldRepub.iso",
+        2628472811
+      ],
+      [
+        "Data/assets.pak",
+        1236928383
+      ],
+      [
+        "Manual/Manual.pdf",
+        482304
+      ],
+      [
+        "cover.webp",
+        63870
+      ],
+      [
+        "README.txt",
+        5502
+      ]
+    ]
+  },
+  {
+    "id": "star-wars-jedi-survivor",
+    "name": "Star Wars Jedi: Survivor",
+    "libraryID": "living-room-pc",
+    "libraryName": "Living Room PC Library",
+    "folder": "/library/living-room-pc/Star Wars Jedi Survivor",
+    "sizeBytes": 142163417498,
+    "daysAgo": 3,
+    "favorite": true,
+    "kidFriendly": false,
+    "files": [
+      [
+        "StarWarsJediSurvivor.exe",
+        268435456
+      ],
+      [
+        "Data/world.pak",
+        87974851249
+      ],
+      [
+        "Data/audio.pak",
+        53920070121
+      ],
+      [
+        "cover.webp",
+        55688
+      ],
+      [
+        "README.txt",
+        4984
+      ]
+    ]
+  },
+  {
+    "id": "star-wars-rogue-squadron-ii-rogue-leader",
+    "name": "Star Wars Rogue Squadron II: Rogue Leader",
+    "libraryID": "nas-retro-archive",
+    "libraryName": "NAS Retro Archive",
+    "folder": "smb://nas.home/retro-archive/Star Wars Rogue Squadron II Rogue Leader",
+    "sizeBytes": 1503720858,
+    "daysAgo": 210,
+    "favorite": false,
+    "kidFriendly": true,
+    "files": [
+      [
+        "StarWarsRogueSquadronIIRogue.iso",
+        1022135929
+      ],
+      [
+        "Data/assets.pak",
+        481005144
+      ],
+      [
+        "Manual/Manual.pdf",
+        482304
+      ],
+      [
+        "cover.webp",
+        91868
+      ],
+      [
+        "README.txt",
+        5613
+      ]
+    ]
+  },
+  {
+    "id": "star-wars-jedi-knight-ii-jedi-outcast",
+    "name": "Star Wars Jedi Knight II: Jedi Outcast",
+    "libraryID": "nas-retro-archive",
+    "libraryName": "NAS Retro Archive",
+    "folder": "smb://nas.home/retro-archive/Star Wars Jedi Knight II Jedi Outcast",
+    "sizeBytes": 966849946,
+    "daysAgo": 225,
+    "favorite": false,
+    "kidFriendly": false,
+    "files": [
+      [
+        "StarWarsJediKnightIIJediOutc.iso",
+        657106627
+      ],
+      [
+        "Data/assets.pak",
+        309226649
+      ],
+      [
+        "Manual/Manual.pdf",
+        482304
+      ],
+      [
+        "cover.webp",
+        28864
+      ],
+      [
+        "README.txt",
+        5502
+      ]
+    ]
+  },
+  {
+    "id": "star-wars-knights-of-the-old-republic-ii",
+    "name": "Star Wars: Knights of the Old Republic II: The Sith Lords",
+    "libraryID": "nas-retro-archive",
+    "libraryName": "NAS Retro Archive",
+    "folder": "smb://nas.home/retro-archive/Star Wars Knights of the Old Republic II The Sith Lords",
+    "sizeBytes": 4402823782,
+    "daysAgo": 152,
+    "favorite": false,
+    "kidFriendly": false,
+    "files": [
+      [
+        "StarWarsKnightsoftheOldRepub.iso",
+        2993553014
+      ],
+      [
+        "Data/assets.pak",
+        1408730831
+      ],
+      [
+        "Manual/Manual.pdf",
+        482304
+      ],
+      [
+        "cover.webp",
+        53476
+      ],
+      [
+        "README.txt",
+        4157
+      ]
+    ]
+  },
+  {
+    "id": "star-wars-jedi-knight-dark-forces-ii",
+    "name": "Star Wars Jedi Knight: Dark Forces II",
+    "libraryID": "nas-retro-archive",
+    "libraryName": "NAS Retro Archive",
+    "folder": "smb://nas.home/retro-archive/Star Wars Jedi Knight Dark Forces II",
+    "sizeBytes": 859475763,
+    "daysAgo": 290,
+    "favorite": false,
+    "kidFriendly": false,
+    "files": [
+      [
+        "StarWarsJediKnightDarkForces.iso",
+        584069976
+      ],
+      [
+        "Data/assets.pak",
+        274856460
+      ],
+      [
+        "Manual/Manual.pdf",
+        482304
+      ],
+      [
+        "cover.webp",
+        61558
+      ],
+      [
+        "README.txt",
+        5465
+      ]
+    ]
+  },
+  {
+    "id": "star-wars-the-old-republic",
+    "name": "Star Wars: The Old Republic",
+    "libraryID": "living-room-pc",
+    "libraryName": "Living Room PC Library",
+    "folder": "/library/living-room-pc/Star Wars The Old Republic",
+    "sizeBytes": 58841051955,
+    "daysAgo": 65,
+    "favorite": false,
+    "kidFriendly": false,
+    "files": [
+      [
+        "StarWarsTheOldRepublic.exe",
+        268435456
+      ],
+      [
+        "Data/world.pak",
+        36314967198
+      ],
+      [
+        "Data/audio.pak",
+        22257560542
+      ],
+      [
+        "cover.webp",
+        83664
+      ],
+      [
+        "README.txt",
+        5095
+      ]
+    ]
+  },
+  {
+    "id": "star-wars-battlefront-ii-2005",
+    "name": "Star Wars Battlefront II (2005)",
+    "libraryID": "nas-retro-archive",
+    "libraryName": "NAS Retro Archive",
+    "folder": "smb://nas.home/retro-archive/Star Wars Battlefront II (2005)",
+    "sizeBytes": 4832320512,
+    "daysAgo": 118,
+    "favorite": false,
+    "kidFriendly": false,
+    "files": [
+      [
+        "StarWarsBattlefrontII2005.iso",
+        3285577846
+      ],
+      [
+        "Data/assets.pak",
+        1546154281
+      ],
+      [
+        "Manual/Manual.pdf",
+        482304
+      ],
+      [
+        "cover.webp",
+        100838
+      ],
+      [
+        "README.txt",
+        5243
+      ]
+    ]
+  },
+  {
+    "id": "lego-star-wars-the-skywalker-saga",
+    "name": "LEGO Star Wars: The Skywalker Saga",
+    "libraryID": "living-room-pc",
+    "libraryName": "Living Room PC Library",
+    "folder": "/library/living-room-pc/LEGO Star Wars The Skywalker Saga",
+    "sizeBytes": 41016937677,
+    "daysAgo": 6,
+    "favorite": false,
+    "kidFriendly": true,
+    "files": [
+      [
+        "LEGOStarWarsTheSkywalkerSaga.exe",
+        268435456
+      ],
+      [
+        "Data/world.pak",
+        25263992076
+      ],
+      [
+        "Data/audio.pak",
+        15484382241
+      ],
+      [
+        "cover.webp",
+        122550
+      ],
+      [
+        "README.txt",
+        5354
+      ]
+    ]
+  },
+  {
+    "id": "star-wars-rogue-squadron",
+    "name": "Star Wars: Rogue Squadron",
+    "libraryID": "nas-retro-archive",
+    "libraryName": "NAS Retro Archive",
+    "folder": "smb://nas.home/retro-archive/Star Wars Rogue Squadron",
+    "sizeBytes": 644727398,
+    "daysAgo": 260,
+    "favorite": false,
+    "kidFriendly": true,
+    "files": [
+      [
+        "StarWarsRogueSquadron.iso",
+        438056253
+      ],
+      [
+        "Data/assets.pak",
+        206144120
+      ],
+      [
+        "Manual/Manual.pdf",
+        482304
+      ],
+      [
+        "cover.webp",
+        39700
+      ],
+      [
+        "README.txt",
+        5021
+      ]
+    ]
+  },
+  {
+    "id": "star-wars-jedi-fallen-order",
+    "name": "Star Wars Jedi: Fallen Order",
+    "libraryID": "living-room-pc",
+    "libraryName": "Living Room PC Library",
+    "folder": "/library/living-room-pc/Star Wars Jedi Fallen Order",
+    "sizeBytes": 56478819942,
+    "daysAgo": 48,
+    "favorite": false,
+    "kidFriendly": false,
+    "files": [
+      [
+        "StarWarsJediFallenOrder.exe",
+        268435456
+      ],
+      [
+        "Data/world.pak",
+        34850372672
+      ],
+      [
+        "Data/audio.pak",
+        21359905832
+      ],
+      [
+        "cover.webp",
+        100850
+      ],
+      [
+        "README.txt",
+        5132
+      ]
+    ]
+  },
+  {
+    "id": "star-wars-republic-commando",
+    "name": "Star Wars: Republic Commando",
+    "libraryID": "nas-retro-archive",
+    "libraryName": "NAS Retro Archive",
+    "folder": "smb://nas.home/retro-archive/Star Wars Republic Commando",
+    "sizeBytes": 2470088499,
+    "daysAgo": 184,
+    "favorite": false,
+    "kidFriendly": false,
+    "files": [
+      [
+        "StarWarsRepublicCommando.iso",
+        1679290308
+      ],
+      [
+        "Data/assets.pak",
+        790254263
+      ],
+      [
+        "Manual/Manual.pdf",
+        482304
+      ],
+      [
+        "cover.webp",
+        56492
+      ],
+      [
+        "README.txt",
+        5132
+      ]
+    ]
+  },
+  {
+    "id": "star-wars-battlefront-ii-2017",
+    "name": "Star Wars Battlefront II (2017)",
+    "libraryID": "living-room-pc",
+    "libraryName": "Living Room PC Library",
+    "folder": "/library/living-room-pc/Star Wars Battlefront II (2017)",
+    "sizeBytes": 95992519066,
+    "daysAgo": 72,
+    "favorite": false,
+    "kidFriendly": false,
+    "files": [
+      [
+        "StarWarsBattlefrontII2017.exe",
+        268435456
+      ],
+      [
+        "Data/world.pak",
+        59348867376
+      ],
+      [
+        "Data/audio.pak",
+        36375112263
+      ],
+      [
+        "cover.webp",
+        98728
+      ],
+      [
+        "README.txt",
+        5243
+      ]
+    ]
+  },
+  {
+    "id": "star-wars-jedi-knight-jedi-academy",
+    "name": "Star Wars Jedi Knight: Jedi Academy",
+    "libraryID": "nas-retro-archive",
+    "libraryName": "NAS Retro Archive",
+    "folder": "smb://nas.home/retro-archive/Star Wars Jedi Knight Jedi Academy",
+    "sizeBytes": 1396346675,
+    "daysAgo": 198,
+    "favorite": false,
+    "kidFriendly": false,
+    "files": [
+      [
+        "StarWarsJediKnightJediAcadem.iso",
+        949089994
+      ],
+      [
+        "Data/assets.pak",
+        446630586
+      ],
+      [
+        "Manual/Manual.pdf",
+        482304
+      ],
+      [
+        "cover.webp",
+        138400
+      ],
+      [
+        "README.txt",
+        5391
+      ]
+    ]
+  },
+  {
+    "id": "star-wars-squadrons",
+    "name": "Star Wars: Squadrons",
+    "libraryID": "living-room-pc",
+    "libraryName": "Living Room PC Library",
+    "folder": "/library/living-room-pc/Star Wars Squadrons",
+    "sizeBytes": 36185099469,
+    "daysAgo": 54,
+    "favorite": false,
+    "kidFriendly": true,
+    "files": [
+      [
+        "StarWarsSquadrons.exe",
+        268435456
+      ],
+      [
+        "Data/world.pak",
+        22268270512
+      ],
+      [
+        "Data/audio.pak",
+        13648294831
+      ],
+      [
+        "cover.webp",
+        93834
+      ],
+      [
+        "README.txt",
+        4836
+      ]
+    ]
+  },
+  {
+    "id": "star-wars-empire-at-war",
+    "name": "Star Wars: Empire at War",
+    "libraryID": "nas-retro-archive",
+    "libraryName": "NAS Retro Archive",
+    "folder": "smb://nas.home/retro-archive/Star Wars Empire at War",
+    "sizeBytes": 5583939789,
+    "daysAgo": 165,
+    "favorite": false,
+    "kidFriendly": false,
+    "files": [
+      [
+        "StarWarsEmpireatWar.iso",
+        3796666950
+      ],
+      [
+        "Data/assets.pak",
+        1786666801
+      ],
+      [
+        "Manual/Manual.pdf",
+        482304
+      ],
+      [
+        "cover.webp",
+        118750
+      ],
+      [
+        "README.txt",
+        4984
+      ]
+    ]
+  },
+  {
+    "id": "lego-star-wars-ii-the-original-trilogy",
+    "name": "LEGO Star Wars II: The Original Trilogy",
+    "libraryID": "nas-retro-archive",
+    "libraryName": "NAS Retro Archive",
+    "folder": "smb://nas.home/retro-archive/LEGO Star Wars II The Original Trilogy",
+    "sizeBytes": 2899585229,
+    "daysAgo": 232,
+    "favorite": false,
+    "kidFriendly": true,
+    "files": [
+      [
+        "LEGOStarWarsIITheOriginalTri.iso",
+        1971334934
+      ],
+      [
+        "Data/assets.pak",
+        927687028
+      ],
+      [
+        "Manual/Manual.pdf",
+        482304
+      ],
+      [
+        "cover.webp",
+        75424
+      ],
+      [
+        "README.txt",
+        5539
+      ]
+    ]
+  },
+  {
+    "id": "star-wars-the-force-unleashed",
+    "name": "Star Wars: The Force Unleashed",
+    "libraryID": "nas-retro-archive",
+    "libraryName": "NAS Retro Archive",
+    "folder": "smb://nas.home/retro-archive/Star Wars The Force Unleashed",
+    "sizeBytes": 26307156992,
+    "daysAgo": 174,
+    "favorite": false,
+    "kidFriendly": false,
+    "files": [
+      [
+        "StarWarsTheForceUnleashed.iso",
+        17888481429
+      ],
+      [
+        "Data/assets.pak",
+        8418108909
+      ],
+      [
+        "Manual/Manual.pdf",
+        482304
+      ],
+      [
+        "cover.webp",
+        79144
+      ],
+      [
+        "README.txt",
+        5206
+      ]
+    ]
+  },
+  {
+    "id": "star-wars-outlaws",
+    "name": "Star Wars Outlaws",
+    "libraryID": "living-room-pc",
+    "libraryName": "Living Room PC Library",
+    "folder": "/library/living-room-pc/Star Wars Outlaws",
+    "sizeBytes": 69685844378,
+    "daysAgo": 2,
+    "favorite": false,
+    "kidFriendly": false,
+    "files": [
+      [
+        "StarWarsOutlaws.exe",
+        268435456
+      ],
+      [
+        "Data/world.pak",
+        43038713373
+      ],
+      [
+        "Data/audio.pak",
+        26378566262
+      ],
+      [
+        "cover.webp",
+        124562
+      ],
+      [
+        "README.txt",
+        4725
+      ]
+    ]
+  },
+  {
+    "id": "star-wars-battlefront-2004",
+    "name": "Star Wars: Battlefront (2004)",
+    "libraryID": "nas-retro-archive",
+    "libraryName": "NAS Retro Archive",
+    "folder": "smb://nas.home/retro-archive/Star Wars Battlefront (2004)",
+    "sizeBytes": 3114333594,
+    "daysAgo": 248,
+    "favorite": false,
+    "kidFriendly": false,
+    "files": [
+      [
+        "StarWarsBattlefront2004.iso",
+        2117352624
+      ],
+      [
+        "Data/assets.pak",
+        996401235
+      ],
+      [
+        "Manual/Manual.pdf",
+        482304
+      ],
+      [
+        "cover.webp",
+        92262
+      ],
+      [
+        "README.txt",
+        5169
+      ]
+    ]
+  },
+  {
+    "id": "disco-elysium-the-final-cut",
+    "name": "Disco Elysium: The Final Cut",
+    "libraryID": "living-room-pc",
+    "libraryName": "Living Room PC Library",
+    "folder": "/library/living-room-pc/Disco Elysium The Final Cut",
+    "sizeBytes": 15891378995,
+    "daysAgo": 37,
+    "favorite": false,
+    "kidFriendly": false,
+    "files": [
+      [
+        "DiscoElysiumTheFinalCut.exe",
+        268435456
+      ],
+      [
+        "Data/world.pak",
+        9686148703
+      ],
+      [
+        "Data/audio.pak",
+        5936671786
+      ],
+      [
+        "cover.webp",
+        117918
+      ],
+      [
+        "README.txt",
+        5132
+      ]
+    ]
+  },
+  {
+    "id": "baldurs-gate-3",
+    "name": "Baldur's Gate 3",
+    "libraryID": "living-room-pc",
+    "libraryName": "Living Room PC Library",
+    "folder": "/library/living-room-pc/Baldur's Gate 3",
+    "sizeBytes": 152041842278,
+    "daysAgo": 1,
+    "favorite": true,
+    "kidFriendly": false,
+    "files": [
+      [
+        "BaldursGate3.exe",
+        268435456
+      ],
+      [
+        "Data/world.pak",
+        94099448462
+      ],
+      [
+        "Data/audio.pak",
+        57673855509
+      ],
+      [
+        "cover.webp",
+        98200
+      ],
+      [
+        "README.txt",
+        4651
+      ]
+    ]
+  },
+  {
+    "id": "bioshock",
+    "name": "BioShock",
+    "libraryID": "nas-retro-archive",
+    "libraryName": "NAS Retro Archive",
+    "folder": "smb://nas.home/retro-archive/BioShock",
+    "sizeBytes": 8375668531,
+    "daysAgo": 190,
+    "favorite": false,
+    "kidFriendly": false,
+    "files": [
+      [
+        "BioShock.iso",
+        5695037839
+      ],
+      [
+        "Data/assets.pak",
+        2680017808
+      ],
+      [
+        "Manual/Manual.pdf",
+        482304
+      ],
+      [
+        "cover.webp",
+        126188
+      ],
+      [
+        "README.txt",
+        4392
+      ]
+    ]
+  },
+  {
+    "id": "persona-5-royal",
+    "name": "Persona 5 Royal",
+    "libraryID": "living-room-pc",
+    "libraryName": "Living Room PC Library",
+    "folder": "/library/living-room-pc/Persona 5 Royal",
+    "sizeBytes": 43486543872,
+    "daysAgo": 29,
+    "favorite": false,
+    "kidFriendly": false,
+    "files": [
+      [
+        "Persona5Royal.exe",
+        268435456
+      ],
+      [
+        "Data/world.pak",
+        26795155453
+      ],
+      [
+        "Data/audio.pak",
+        16422837214
+      ],
+      [
+        "cover.webp",
+        111098
+      ],
+      [
+        "README.txt",
+        4651
+      ]
+    ]
+  },
+  {
+    "id": "the-elder-scrolls-v-skyrim",
+    "name": "The Elder Scrolls V: Skyrim",
+    "libraryID": "living-room-pc",
+    "libraryName": "Living Room PC Library",
+    "folder": "/library/living-room-pc/The Elder Scrolls V Skyrim",
+    "sizeBytes": 15461882266,
+    "daysAgo": 88,
+    "favorite": false,
+    "kidFriendly": false,
+    "files": [
+      [
+        "TheElderScrollsVSkyrim.exe",
+        268435456
+      ],
+      [
+        "Data/world.pak",
+        9419901562
+      ],
+      [
+        "Data/audio.pak",
+        5773488055
+      ],
+      [
+        "cover.webp",
+        52098
+      ],
+      [
+        "README.txt",
+        5095
+      ]
+    ]
+  },
+  {
+    "id": "divinity-original-sin-ii",
+    "name": "Divinity: Original Sin II",
+    "libraryID": "living-room-pc",
+    "libraryName": "Living Room PC Library",
+    "folder": "/library/living-room-pc/Divinity Original Sin II",
+    "sizeBytes": 62599148339,
+    "daysAgo": 61,
+    "favorite": false,
+    "kidFriendly": false,
+    "files": [
+      [
+        "DivinityOriginalSinII.exe",
+        268435456
+      ],
+      [
+        "Data/world.pak",
+        38644980032
+      ],
+      [
+        "Data/audio.pak",
+        23685632924
+      ],
+      [
+        "cover.webp",
+        94906
+      ],
+      [
+        "README.txt",
+        5021
+      ]
+    ]
+  },
+  {
+    "id": "the-witcher-3-wild-hunt",
+    "name": "The Witcher 3: Wild Hunt",
+    "libraryID": "living-room-pc",
+    "libraryName": "Living Room PC Library",
+    "folder": "/library/living-room-pc/The Witcher 3 Wild Hunt",
+    "sizeBytes": 60881161421,
+    "daysAgo": 42,
+    "favorite": true,
+    "kidFriendly": false,
+    "files": [
+      [
+        "TheWitcher3WildHunt.exe",
+        268435456
+      ],
+      [
+        "Data/world.pak",
+        37579841357
+      ],
+      [
+        "Data/audio.pak",
+        23032805994
+      ],
+      [
+        "cover.webp",
+        73630
+      ],
+      [
+        "README.txt",
+        4984
+      ]
+    ]
+  },
+  {
+    "id": "the-elder-scrolls-iv-oblivion",
+    "name": "The Elder Scrolls IV: Oblivion",
+    "libraryID": "nas-retro-archive",
+    "libraryName": "NAS Retro Archive",
+    "folder": "smb://nas.home/retro-archive/The Elder Scrolls IV Oblivion",
+    "sizeBytes": 6013436518,
+    "daysAgo": 204,
+    "favorite": false,
+    "kidFriendly": false,
+    "files": [
+      [
+        "TheElderScrollsIVOblivion.iso",
+        4088670837
+      ],
+      [
+        "Data/assets.pak",
+        1924080395
+      ],
+      [
+        "Manual/Manual.pdf",
+        482304
+      ],
+      [
+        "cover.webp",
+        197776
+      ],
+      [
+        "README.txt",
+        5206
+      ]
+    ]
+  },
+  {
+    "id": "mass-effect-2",
+    "name": "Mass Effect 2",
+    "libraryID": "nas-retro-archive",
+    "libraryName": "NAS Retro Archive",
+    "folder": "smb://nas.home/retro-archive/Mass Effect 2",
+    "sizeBytes": 15247616205,
+    "daysAgo": 134,
+    "favorite": false,
+    "kidFriendly": false,
+    "files": [
+      [
+        "MassEffect2.iso",
+        10368009603
+      ],
+      [
+        "Data/assets.pak",
+        4879063343
+      ],
+      [
+        "Manual/Manual.pdf",
+        482304
+      ],
+      [
+        "cover.webp",
+        56378
+      ],
+      [
+        "README.txt",
+        4577
+      ]
+    ]
+  },
+  {
+    "id": "fallout-new-vegas",
+    "name": "Fallout: New Vegas",
+    "libraryID": "nas-retro-archive",
+    "libraryName": "NAS Retro Archive",
+    "folder": "smb://nas.home/retro-archive/Fallout New Vegas",
+    "sizeBytes": 10308403814,
+    "daysAgo": 160,
+    "favorite": false,
+    "kidFriendly": false,
+    "files": [
+      [
+        "FalloutNewVegas.iso",
+        7009309132
+      ],
+      [
+        "Data/assets.pak",
+        3298498416
+      ],
+      [
+        "Manual/Manual.pdf",
+        482304
+      ],
+      [
+        "cover.webp",
+        109200
+      ],
+      [
+        "README.txt",
+        4762
+      ]
+    ]
+  },
+  {
+    "id": "elden-ring",
+    "name": "Elden Ring",
+    "libraryID": "living-room-pc",
+    "libraryName": "Living Room PC Library",
+    "folder": "/library/living-room-pc/Elden Ring",
+    "sizeBytes": 71081708749,
+    "daysAgo": 11,
+    "favorite": true,
+    "kidFriendly": false,
+    "files": [
+      [
+        "EldenRing.exe",
+        268435456
+      ],
+      [
+        "Data/world.pak",
+        43904178969
+      ],
+      [
+        "Data/audio.pak",
+        26909012918
+      ],
+      [
+        "cover.webp",
+        76940
+      ],
+      [
+        "README.txt",
+        4466
+      ]
+    ]
+  },
+  {
+    "id": "elden-ring-shadow-of-the-erdtree",
+    "name": "Elden Ring: Shadow of the Erdtree",
+    "libraryID": "living-room-pc",
+    "libraryName": "Living Room PC Library",
+    "folder": "/library/living-room-pc/Elden Ring Shadow of the Erdtree",
+    "sizeBytes": 19864223744,
+    "daysAgo": 4,
+    "favorite": false,
+    "kidFriendly": false,
+    "files": [
+      [
+        "EldenRingShadowoftheErdtree.exe",
+        268435456
+      ],
+      [
+        "Data/world.pak",
+        12149331814
+      ],
+      [
+        "Data/audio.pak",
+        7446364661
+      ],
+      [
+        "cover.webp",
+        86496
+      ],
+      [
+        "README.txt",
+        5317
+      ]
+    ]
+  },
+  {
+    "id": "metaphor-refantazio",
+    "name": "Metaphor: ReFantazio",
+    "libraryID": "living-room-pc",
+    "libraryName": "Living Room PC Library",
+    "folder": "/library/living-room-pc/Metaphor ReFantazio",
+    "sizeBytes": 92771293594,
+    "daysAgo": 5,
+    "favorite": false,
+    "kidFriendly": false,
+    "files": [
+      [
+        "MetaphorReFantazio.exe",
+        268435456
+      ],
+      [
+        "Data/world.pak",
+        57351680961
+      ],
+      [
+        "Data/audio.pak",
+        35151030267
+      ],
+      [
+        "cover.webp",
+        142074
+      ],
+      [
+        "README.txt",
+        4836
+      ]
+    ]
+  },
+  {
+    "id": "cyberpunk-2077",
+    "name": "Cyberpunk 2077",
+    "libraryID": "living-room-pc",
+    "libraryName": "Living Room PC Library",
+    "folder": "/library/living-room-pc/Cyberpunk 2077",
+    "sizeBytes": 80315888435,
+    "daysAgo": 22,
+    "favorite": false,
+    "kidFriendly": false,
+    "files": [
+      [
+        "Cyberpunk2077.exe",
+        268435456
+      ],
+      [
+        "Data/world.pak",
+        49629363754
+      ],
+      [
+        "Data/audio.pak",
+        30417997141
+      ],
+      [
+        "cover.webp",
+        87470
+      ],
+      [
+        "README.txt",
+        4614
+      ]
+    ]
+  },
+  {
+    "id": "deus-ex-human-revolution",
+    "name": "Deus Ex: Human Revolution",
+    "libraryID": "living-room-pc",
+    "libraryName": "Living Room PC Library",
+    "folder": "/library/living-room-pc/Deus Ex Human Revolution",
+    "sizeBytes": 18897856102,
+    "daysAgo": 112,
+    "favorite": false,
+    "kidFriendly": false,
+    "files": [
+      [
+        "DeusExHumanRevolution.exe",
+        268435456
+      ],
+      [
+        "Data/world.pak",
+        11550196049
+      ],
+      [
+        "Data/audio.pak",
+        7079152418
+      ],
+      [
+        "cover.webp",
+        67158
+      ],
+      [
+        "README.txt",
+        5021
+      ]
+    ]
+  },
+  {
+    "id": "grand-theft-auto-v",
+    "name": "Grand Theft Auto V",
+    "libraryID": "living-room-pc",
+    "libraryName": "Living Room PC Library",
+    "folder": "/library/living-room-pc/Grand Theft Auto V",
+    "sizeBytes": 120581206835,
+    "daysAgo": 94,
+    "favorite": false,
+    "kidFriendly": false,
+    "files": [
+      [
+        "GrandTheftAutoV.exe",
+        268435456
+      ],
+      [
+        "Data/world.pak",
+        74593844362
+      ],
+      [
+        "Data/audio.pak",
+        45718807835
+      ],
+      [
+        "cover.webp",
+        114420
+      ],
+      [
+        "README.txt",
+        4762
+      ]
+    ]
+  },
+  {
+    "id": "red-dead-redemption-2",
+    "name": "Red Dead Redemption 2",
+    "libraryID": "living-room-pc",
+    "libraryName": "Living Room PC Library",
+    "folder": "/library/living-room-pc/Red Dead Redemption 2",
+    "sizeBytes": 128312147968,
+    "daysAgo": 19,
+    "favorite": true,
+    "kidFriendly": false,
+    "files": [
+      [
+        "RedDeadRedemption2.exe",
+        268435456
+      ],
+      [
+        "Data/world.pak",
+        79387038151
+      ],
+      [
+        "Data/audio.pak",
+        48656571770
+      ],
+      [
+        "cover.webp",
+        97718
+      ],
+      [
+        "README.txt",
+        4873
+      ]
+    ]
+  },
+  {
+    "id": "god-of-war",
+    "name": "God of War",
+    "libraryID": "living-room-pc",
+    "libraryName": "Living Room PC Library",
+    "folder": "/library/living-room-pc/God of War",
+    "sizeBytes": 69471096013,
+    "daysAgo": 33,
+    "favorite": false,
+    "kidFriendly": false,
+    "files": [
+      [
+        "GodofWar.exe",
+        268435456
+      ],
+      [
+        "Data/world.pak",
+        42905603712
+      ],
+      [
+        "Data/audio.pak",
+        26296982921
+      ],
+      [
+        "cover.webp",
+        69458
+      ],
+      [
+        "README.txt",
+        4466
+      ]
+    ]
+  },
+  {
+    "id": "grand-theft-auto-iv",
+    "name": "Grand Theft Auto IV",
+    "libraryID": "nas-retro-archive",
+    "libraryName": "NAS Retro Archive",
+    "folder": "smb://nas.home/retro-archive/Grand Theft Auto IV",
+    "sizeBytes": 23408054067,
+    "daysAgo": 178,
+    "favorite": false,
+    "kidFriendly": false,
+    "files": [
+      [
+        "GrandTheftAutoIV.iso",
+        15917112082
+      ],
+      [
+        "Data/assets.pak",
+        7490405686
+      ],
+      [
+        "Manual/Manual.pdf",
+        482304
+      ],
+      [
+        "cover.webp",
+        49196
+      ],
+      [
+        "README.txt",
+        4799
+      ]
+    ]
+  },
+  {
+    "id": "sekiro-shadows-die-twice",
+    "name": "Sekiro: Shadows Die Twice",
+    "libraryID": "living-room-pc",
+    "libraryName": "Living Room PC Library",
+    "folder": "/library/living-room-pc/Sekiro Shadows Die Twice",
+    "sizeBytes": 15998753178,
+    "daysAgo": 51,
+    "favorite": false,
+    "kidFriendly": false,
+    "files": [
+      [
+        "SekiroShadowsDieTwice.exe",
+        268435456
+      ],
+      [
+        "Data/world.pak",
+        9752761609
+      ],
+      [
+        "Data/audio.pak",
+        5977499052
+      ],
+      [
+        "cover.webp",
+        52040
+      ],
+      [
+        "README.txt",
+        5021
+      ]
+    ]
+  },
+  {
+    "id": "uncharted-4-a-thiefs-end",
+    "name": "Uncharted 4: A Thief's End",
+    "libraryID": "living-room-pc",
+    "libraryName": "Living Room PC Library",
+    "folder": "/library/living-room-pc/Uncharted 4 A Thief's End",
+    "sizeBytes": 58196806861,
+    "daysAgo": 68,
+    "favorite": false,
+    "kidFriendly": false,
+    "files": [
+      [
+        "Uncharted4AThiefsEnd.exe",
+        268435456
+      ],
+      [
+        "Data/world.pak",
+        35915531487
+      ],
+      [
+        "Data/audio.pak",
+        22012745106
+      ],
+      [
+        "cover.webp",
+        89754
+      ],
+      [
+        "README.txt",
+        5058
+      ]
+    ]
+  },
+  {
+    "id": "the-last-of-us-part-i",
+    "name": "The Last of Us Part I",
+    "libraryID": "living-room-pc",
+    "libraryName": "Living Room PC Library",
+    "folder": "/library/living-room-pc/The Last of Us Part I",
+    "sizeBytes": 84718229914,
+    "daysAgo": 25,
+    "favorite": false,
+    "kidFriendly": false,
+    "files": [
+      [
+        "TheLastofUsPartI.exe",
+        268435456
+      ],
+      [
+        "Data/world.pak",
+        52358836333
+      ],
+      [
+        "Data/audio.pak",
+        32090899688
+      ],
+      [
+        "cover.webp",
+        53564
+      ],
+      [
+        "README.txt",
+        4873
+      ]
+    ]
+  },
+  {
+    "id": "batman-arkham-city",
+    "name": "Batman: Arkham City",
+    "libraryID": "living-room-pc",
+    "libraryName": "Living Room PC Library",
+    "folder": "/library/living-room-pc/Batman Arkham City",
+    "sizeBytes": 20830591386,
+    "daysAgo": 126,
+    "favorite": false,
+    "kidFriendly": false,
+    "files": [
+      [
+        "BatmanArkhamCity.exe",
+        268435456
+      ],
+      [
+        "Data/world.pak",
+        12748497896
+      ],
+      [
+        "Data/audio.pak",
+        7813595485
+      ],
+      [
+        "cover.webp",
+        57750
+      ],
+      [
+        "README.txt",
+        4799
+      ]
+    ]
+  },
+  {
+    "id": "metal-gear-solid-v-the-phantom-pain",
+    "name": "Metal Gear Solid V: The Phantom Pain",
+    "libraryID": "living-room-pc",
+    "libraryName": "Living Room PC Library",
+    "folder": "/library/living-room-pc/Metal Gear Solid V The Phantom Pain",
+    "sizeBytes": 31997506355,
+    "daysAgo": 99,
+    "favorite": false,
+    "kidFriendly": false,
+    "files": [
+      [
+        "MetalGearSolidVThePhantomPai.exe",
+        268435456
+      ],
+      [
+        "Data/world.pak",
+        19671982869
+      ],
+      [
+        "Data/audio.pak",
+        12057021760
+      ],
+      [
+        "cover.webp",
+        60842
+      ],
+      [
+        "README.txt",
+        5428
+      ]
+    ]
+  },
+  {
+    "id": "resident-evil-4",
+    "name": "Resident Evil 4",
+    "libraryID": "living-room-pc",
+    "libraryName": "Living Room PC Library",
+    "folder": "/library/living-room-pc/Resident Evil 4",
+    "sizeBytes": 62706522522,
+    "daysAgo": 16,
+    "favorite": false,
+    "kidFriendly": false,
+    "files": [
+      [
+        "ResidentEvil4.exe",
+        268435456
+      ],
+      [
+        "Data/world.pak",
+        38711576415
+      ],
+      [
+        "Data/audio.pak",
+        23726450062
+      ],
+      [
+        "cover.webp",
+        55938
+      ],
+      [
+        "README.txt",
+        4651
+      ]
+    ]
+  },
+  {
+    "id": "outer-wilds",
+    "name": "Outer Wilds",
+    "libraryID": "living-room-pc",
+    "libraryName": "Living Room PC Library",
+    "folder": "/library/living-room-pc/Outer Wilds",
+    "sizeBytes": 9019431322,
+    "daysAgo": 27,
+    "favorite": false,
+    "kidFriendly": true,
+    "files": [
+      [
+        "OuterWilds.exe",
+        268435456
+      ],
+      [
+        "Data/world.pak",
+        5425579068
+      ],
+      [
+        "Data/audio.pak",
+        3325354913
+      ],
+      [
+        "cover.webp",
+        57382
+      ],
+      [
+        "README.txt",
+        4503
+      ]
+    ]
+  },
+  {
+    "id": "subnautica",
+    "name": "Subnautica",
+    "libraryID": "living-room-pc",
+    "libraryName": "Living Room PC Library",
+    "folder": "/library/living-room-pc/Subnautica",
+    "sizeBytes": 11381663334,
+    "daysAgo": 45,
+    "favorite": false,
+    "kidFriendly": true,
+    "files": [
+      [
+        "Subnautica.exe",
+        268435456
+      ],
+      [
+        "Data/world.pak",
+        6890144904
+      ],
+      [
+        "Data/audio.pak",
+        4222992038
+      ],
+      [
+        "cover.webp",
+        86470
+      ],
+      [
+        "README.txt",
+        4466
+      ]
+    ]
+  },
+  {
+    "id": "portal-2",
+    "name": "Portal 2",
+    "libraryID": "nas-retro-archive",
+    "libraryName": "NAS Retro Archive",
+    "folder": "smb://nas.home/retro-archive/Portal 2",
+    "sizeBytes": 12241139098,
+    "daysAgo": 120,
+    "favorite": true,
+    "kidFriendly": true,
+    "files": [
+      [
+        "Portal2.iso",
+        8323604355
+      ],
+      [
+        "Data/assets.pak",
+        3916990285
+      ],
+      [
+        "Manual/Manual.pdf",
+        482304
+      ],
+      [
+        "cover.webp",
+        57762
+      ],
+      [
+        "README.txt",
+        4392
+      ]
+    ]
+  },
+  {
+    "id": "half-life-alyx",
+    "name": "Half-Life: Alyx",
+    "libraryID": "living-room-pc",
+    "libraryName": "Living Room PC Library",
+    "folder": "/library/living-room-pc/Half-Life Alyx",
+    "sizeBytes": 72262824755,
+    "daysAgo": 39,
+    "favorite": false,
+    "kidFriendly": false,
+    "files": [
+      [
+        "HalfLifeAlyx.exe",
+        268435456
+      ],
+      [
+        "Data/world.pak",
+        44636489423
+      ],
+      [
+        "Data/audio.pak",
+        27357848357
+      ],
+      [
+        "cover.webp",
+        46868
+      ],
+      [
+        "README.txt",
+        4651
+      ]
+    ]
+  },
+  {
+    "id": "doom",
+    "name": "Doom",
+    "libraryID": "living-room-pc",
+    "libraryName": "Living Room PC Library",
+    "folder": "/library/living-room-pc/Doom",
+    "sizeBytes": 73229192397,
+    "daysAgo": 82,
+    "favorite": false,
+    "kidFriendly": false,
+    "files": [
+      [
+        "Doom.exe",
+        268435456
+      ],
+      [
+        "Data/world.pak",
+        45235590164
+      ],
+      [
+        "Data/audio.pak",
+        27725039133
+      ],
+      [
+        "cover.webp",
+        123400
+      ],
+      [
+        "README.txt",
+        4244
+      ]
+    ]
+  },
+  {
+    "id": "doom-eternal",
+    "name": "Doom Eternal",
+    "libraryID": "living-room-pc",
+    "libraryName": "Living Room PC Library",
+    "folder": "/library/living-room-pc/Doom Eternal",
+    "sizeBytes": 90731184128,
+    "daysAgo": 31,
+    "favorite": false,
+    "kidFriendly": false,
+    "files": [
+      [
+        "DoomEternal.exe",
+        268435456
+      ],
+      [
+        "Data/world.pak",
+        56086816249
+      ],
+      [
+        "Data/audio.pak",
+        34375790605
+      ],
+      [
+        "cover.webp",
+        137278
+      ],
+      [
+        "README.txt",
+        4540
+      ]
+    ]
+  },
+  {
+    "id": "titanfall-2",
+    "name": "Titanfall 2",
+    "libraryID": "living-room-pc",
+    "libraryName": "Living Room PC Library",
+    "folder": "/library/living-room-pc/Titanfall 2",
+    "sizeBytes": 67753109094,
+    "daysAgo": 77,
+    "favorite": false,
+    "kidFriendly": false,
+    "files": [
+      [
+        "Titanfall2.exe",
+        268435456
+      ],
+      [
+        "Data/world.pak",
+        41840444816
+      ],
+      [
+        "Data/audio.pak",
+        25644143597
+      ],
+      [
+        "cover.webp",
+        80722
+      ],
+      [
+        "README.txt",
+        4503
+      ]
+    ]
+  },
+  {
+    "id": "team-fortress-2",
+    "name": "Team Fortress 2",
+    "libraryID": "nas-retro-archive",
+    "libraryName": "NAS Retro Archive",
+    "folder": "smb://nas.home/retro-archive/Team Fortress 2",
+    "sizeBytes": 26521905357,
+    "daysAgo": 146,
+    "favorite": false,
+    "kidFriendly": false,
+    "files": [
+      [
+        "TeamFortress2.iso",
+        18034508519
+      ],
+      [
+        "Data/assets.pak",
+        8486827539
+      ],
+      [
+        "Manual/Manual.pdf",
+        482304
+      ],
+      [
+        "cover.webp",
+        82344
+      ],
+      [
+        "README.txt",
+        4651
+      ]
+    ]
+  },
+  {
+    "id": "counter-strike-2",
+    "name": "Counter-Strike 2",
+    "libraryID": "living-room-pc",
+    "libraryName": "Living Room PC Library",
+    "folder": "/library/living-room-pc/Counter-Strike 2",
+    "sizeBytes": 41446434406,
+    "daysAgo": 13,
+    "favorite": false,
+    "kidFriendly": false,
+    "files": [
+      [
+        "CounterStrike2.exe",
+        268435456
+      ],
+      [
+        "Data/world.pak",
+        25530328234
+      ],
+      [
+        "Data/audio.pak",
+        15647620532
+      ],
+      [
+        "cover.webp",
+        45496
+      ],
+      [
+        "README.txt",
+        4688
+      ]
+    ]
+  },
+  {
+    "id": "left-4-dead-2",
+    "name": "Left 4 Dead 2",
+    "libraryID": "nas-retro-archive",
+    "libraryName": "NAS Retro Archive",
+    "folder": "smb://nas.home/retro-archive/Left 4 Dead 2",
+    "sizeBytes": 14818119475,
+    "daysAgo": 168,
+    "favorite": false,
+    "kidFriendly": false,
+    "files": [
+      [
+        "Left4Dead2.iso",
+        10075923476
+      ],
+      [
+        "Data/assets.pak",
+        4741611048
+      ],
+      [
+        "Manual/Manual.pdf",
+        482304
+      ],
+      [
+        "cover.webp",
+        98070
+      ],
+      [
+        "README.txt",
+        4577
+      ]
+    ]
+  },
+  {
+    "id": "company-of-heroes",
+    "name": "Company of Heroes",
+    "libraryID": "nas-retro-archive",
+    "libraryName": "NAS Retro Archive",
+    "folder": "smb://nas.home/retro-archive/Company of Heroes",
+    "sizeBytes": 9878907085,
+    "daysAgo": 214,
+    "favorite": false,
+    "kidFriendly": false,
+    "files": [
+      [
+        "CompanyofHeroes.iso",
+        6717263280
+      ],
+      [
+        "Data/assets.pak",
+        3161065074
+      ],
+      [
+        "Manual/Manual.pdf",
+        482304
+      ],
+      [
+        "cover.webp",
+        91702
+      ],
+      [
+        "README.txt",
+        4725
+      ]
+    ]
+  },
+  {
+    "id": "dwarf-fortress",
+    "name": "Dwarf Fortress",
+    "libraryID": "living-room-pc",
+    "libraryName": "Living Room PC Library",
+    "folder": "/library/living-room-pc/Dwarf Fortress",
+    "sizeBytes": 536870912,
+    "daysAgo": 20,
+    "favorite": false,
+    "kidFriendly": false,
+    "files": [
+      [
+        "DwarfFortress.exe",
+        21471738
+      ],
+      [
+        "Data/world.pak",
+        319499467
+      ],
+      [
+        "Data/audio.pak",
+        195822255
+      ],
+      [
+        "cover.webp",
+        72838
+      ],
+      [
+        "README.txt",
+        4614
+      ]
+    ]
+  },
+  {
+    "id": "starcraft-ii-wings-of-liberty",
+    "name": "StarCraft II: Wings of Liberty",
+    "libraryID": "nas-retro-archive",
+    "libraryName": "NAS Retro Archive",
+    "folder": "smb://nas.home/retro-archive/StarCraft II Wings of Liberty",
+    "sizeBytes": 30494750106,
+    "daysAgo": 156,
+    "favorite": false,
+    "kidFriendly": false,
+    "files": [
+      [
+        "StarCraftIIWingsofLiberty.iso",
+        20736033132
+      ],
+      [
+        "Data/assets.pak",
+        9758133240
+      ],
+      [
+        "Manual/Manual.pdf",
+        482304
+      ],
+      [
+        "cover.webp",
+        96224
+      ],
+      [
+        "README.txt",
+        5206
+      ]
+    ]
+  },
+  {
+    "id": "sid-meiers-civilization-v",
+    "name": "Sid Meier's Civilization V",
+    "libraryID": "nas-retro-archive",
+    "libraryName": "NAS Retro Archive",
+    "folder": "smb://nas.home/retro-archive/Sid Meier's Civilization V",
+    "sizeBytes": 8697791078,
+    "daysAgo": 132,
+    "favorite": false,
+    "kidFriendly": false,
+    "files": [
+      [
+        "SidMeiersCivilizationV.iso",
+        5914074437
+      ],
+      [
+        "Data/assets.pak",
+        2783093853
+      ],
+      [
+        "Manual/Manual.pdf",
+        482304
+      ],
+      [
+        "cover.webp",
+        135426
+      ],
+      [
+        "README.txt",
+        5058
+      ]
+    ]
+  },
+  {
+    "id": "xcom-2",
+    "name": "XCOM 2",
+    "libraryID": "living-room-pc",
+    "libraryName": "Living Room PC Library",
+    "folder": "/library/living-room-pc/XCOM 2",
+    "sizeBytes": 48533130445,
+    "daysAgo": 85,
+    "favorite": false,
+    "kidFriendly": false,
+    "files": [
+      [
+        "XCOM2.exe",
+        268435456
+      ],
+      [
+        "Data/world.pak",
+        29924037441
+      ],
+      [
+        "Data/audio.pak",
+        18340539078
+      ],
+      [
+        "cover.webp",
+        114152
+      ],
+      [
+        "README.txt",
+        4318
+      ]
+    ]
+  },
+  {
+    "id": "factorio",
+    "name": "Factorio",
+    "libraryID": "living-room-pc",
+    "libraryName": "Living Room PC Library",
+    "folder": "/library/living-room-pc/Factorio",
+    "sizeBytes": 3650722202,
+    "daysAgo": 14,
+    "favorite": false,
+    "kidFriendly": true,
+    "files": [
+      [
+        "Factorio.exe",
+        146021258
+      ],
+      [
+        "Data/world.pak",
+        2172796325
+      ],
+      [
+        "Data/audio.pak",
+        1331713877
+      ],
+      [
+        "cover.webp",
+        186350
+      ],
+      [
+        "README.txt",
+        4392
+      ]
+    ]
+  },
+  {
+    "id": "rimworld",
+    "name": "RimWorld",
+    "libraryID": "living-room-pc",
+    "libraryName": "Living Room PC Library",
+    "folder": "/library/living-room-pc/RimWorld",
+    "sizeBytes": 966367642,
+    "daysAgo": 36,
+    "favorite": false,
+    "kidFriendly": false,
+    "files": [
+      [
+        "RimWorld.exe",
+        38651506
+      ],
+      [
+        "Data/world.pak",
+        575134414
+      ],
+      [
+        "Data/audio.pak",
+        352501738
+      ],
+      [
+        "cover.webp",
+        75592
+      ],
+      [
+        "README.txt",
+        4392
+      ]
+    ]
+  },
+  {
+    "id": "into-the-breach",
+    "name": "Into the Breach",
+    "libraryID": "living-room-pc",
+    "libraryName": "Living Room PC Library",
+    "folder": "/library/living-room-pc/Into the Breach",
+    "sizeBytes": 429496730,
+    "daysAgo": 58,
+    "favorite": false,
+    "kidFriendly": true,
+    "files": [
+      [
+        "IntotheBreach.exe",
+        18874368
+      ],
+      [
+        "Data/world.pak",
+        254556995
+      ],
+      [
+        "Data/audio.pak",
+        156018804
+      ],
+      [
+        "cover.webp",
+        41912
+      ],
+      [
+        "README.txt",
+        4651
+      ]
+    ]
+  },
+  {
+    "id": "against-the-storm",
+    "name": "Against the Storm",
+    "libraryID": "living-room-pc",
+    "libraryName": "Living Room PC Library",
+    "folder": "/library/living-room-pc/Against the Storm",
+    "sizeBytes": 4939212390,
+    "daysAgo": 7,
+    "favorite": false,
+    "kidFriendly": true,
+    "files": [
+      [
+        "AgainsttheStorm.exe",
+        197564792
+      ],
+      [
+        "Data/world.pak",
+        2939764114
+      ],
+      [
+        "Data/audio.pak",
+        1801790909
+      ],
+      [
+        "cover.webp",
+        87850
+      ],
+      [
+        "README.txt",
+        4725
+      ]
+    ]
+  },
+  {
+    "id": "crusader-kings-iii",
+    "name": "Crusader Kings III",
+    "libraryID": "living-room-pc",
+    "libraryName": "Living Room PC Library",
+    "folder": "/library/living-room-pc/Crusader Kings III",
+    "sizeBytes": 12025908429,
+    "daysAgo": 49,
+    "favorite": false,
+    "kidFriendly": false,
+    "files": [
+      [
+        "CrusaderKingsIII.exe",
+        268435456
+      ],
+      [
+        "Data/world.pak",
+        7289559481
+      ],
+      [
+        "Data/audio.pak",
+        4467794522
+      ],
+      [
+        "cover.webp",
+        114208
+      ],
+      [
+        "README.txt",
+        4762
+      ]
+    ]
+  },
+  {
+    "id": "minecraft",
+    "name": "Minecraft",
+    "libraryID": "living-room-pc",
+    "libraryName": "Living Room PC Library",
+    "folder": "/library/living-room-pc/Minecraft",
+    "sizeBytes": 2254857830,
+    "daysAgo": 9,
+    "favorite": false,
+    "kidFriendly": true,
+    "files": [
+      [
+        "Minecraft.exe",
+        90191186
+      ],
+      [
+        "Data/world.pak",
+        1342044852
+      ],
+      [
+        "Data/audio.pak",
+        822543619
+      ],
+      [
+        "cover.webp",
+        73744
+      ],
+      [
+        "README.txt",
+        4429
+      ]
+    ]
+  },
+  {
+    "id": "hades",
+    "name": "Hades",
+    "libraryID": "living-room-pc",
+    "libraryName": "Living Room PC Library",
+    "folder": "/library/living-room-pc/Hades",
+    "sizeBytes": 12670153523,
+    "daysAgo": 24,
+    "favorite": true,
+    "kidFriendly": false,
+    "files": [
+      [
+        "Hades.exe",
+        268435456
+      ],
+      [
+        "Data/world.pak",
+        7689002664
+      ],
+      [
+        "Data/audio.pak",
+        4712614536
+      ],
+      [
+        "cover.webp",
+        96586
+      ],
+      [
+        "README.txt",
+        4281
+      ]
+    ]
+  },
+  {
+    "id": "hades-ii",
+    "name": "Hades II",
+    "libraryID": "living-room-pc",
+    "libraryName": "Living Room PC Library",
+    "folder": "/library/living-room-pc/Hades II",
+    "sizeBytes": 10415295693,
+    "daysAgo": 2,
+    "favorite": false,
+    "kidFriendly": false,
+    "files": [
+      [
+        "HadesII.exe",
+        268435456
+      ],
+      [
+        "Data/world.pak",
+        6290990547
+      ],
+      [
+        "Data/audio.pak",
+        3855768400
+      ],
+      [
+        "cover.webp",
+        96898
+      ],
+      [
+        "README.txt",
+        4392
+      ]
+    ]
+  },
+  {
+    "id": "undertale",
+    "name": "Undertale",
+    "libraryID": "living-room-pc",
+    "libraryName": "Living Room PC Library",
+    "folder": "/library/living-room-pc/Undertale",
+    "sizeBytes": 322122547,
+    "daysAgo": 104,
+    "favorite": false,
+    "kidFriendly": true,
+    "files": [
+      [
+        "Undertale.exe",
+        18874368
+      ],
+      [
+        "Data/world.pak",
+        188004670
+      ],
+      [
+        "Data/audio.pak",
+        115228670
+      ],
+      [
+        "cover.webp",
+        10410
+      ],
+      [
+        "README.txt",
+        4429
+      ]
+    ]
+  },
+  {
+    "id": "hollow-knight",
+    "name": "Hollow Knight",
+    "libraryID": "living-room-pc",
+    "libraryName": "Living Room PC Library",
+    "folder": "/library/living-room-pc/Hollow Knight",
+    "sizeBytes": 8160437862,
+    "daysAgo": 18,
+    "favorite": true,
+    "kidFriendly": true,
+    "files": [
+      [
+        "HollowKnight.exe",
+        268435456
+      ],
+      [
+        "Data/world.pak",
+        4892986524
+      ],
+      [
+        "Data/audio.pak",
+        2998927225
+      ],
+      [
+        "cover.webp",
+        84080
+      ],
+      [
+        "README.txt",
+        4577
+      ]
+    ]
+  },
+  {
+    "id": "streets-of-rage-4",
+    "name": "Streets of Rage 4",
+    "libraryID": "living-room-pc",
+    "libraryName": "Living Room PC Library",
+    "folder": "/library/living-room-pc/Streets of Rage 4",
+    "sizeBytes": 9556302234,
+    "daysAgo": 64,
+    "favorite": false,
+    "kidFriendly": false,
+    "files": [
+      [
+        "StreetsofRage4.exe",
+        268435456
+      ],
+      [
+        "Data/world.pak",
+        5758411129
+      ],
+      [
+        "Data/audio.pak",
+        3529348758
+      ],
+      [
+        "cover.webp",
+        102166
+      ],
+      [
+        "README.txt",
+        4725
+      ]
+    ]
+  },
+  {
+    "id": "tmnt-shredders-revenge",
+    "name": "Teenage Mutant Ninja Turtles: Shredder's Revenge",
+    "libraryID": "living-room-pc",
+    "libraryName": "Living Room PC Library",
+    "folder": "/library/living-room-pc/Teenage Mutant Ninja Turtles Shredder's Revenge",
+    "sizeBytes": 1288490189,
+    "daysAgo": 28,
+    "favorite": false,
+    "kidFriendly": true,
+    "files": [
+      [
+        "TeenageMutantNinjaTurtlesShr.exe",
+        51534285
+      ],
+      [
+        "Data/world.pak",
+        766830163
+      ],
+      [
+        "Data/audio.pak",
+        469992681
+      ],
+      [
+        "cover.webp",
+        127188
+      ],
+      [
+        "README.txt",
+        5872
+      ]
+    ]
+  },
+  {
+    "id": "cuphead",
+    "name": "Cuphead",
+    "libraryID": "living-room-pc",
+    "libraryName": "Living Room PC Library",
+    "folder": "/library/living-room-pc/Cuphead",
+    "sizeBytes": 4402341478,
+    "daysAgo": 74,
+    "favorite": false,
+    "kidFriendly": true,
+    "files": [
+      [
+        "Cuphead.exe",
+        176091896
+      ],
+      [
+        "Data/world.pak",
+        2620247418
+      ],
+      [
+        "Data/audio.pak",
+        1605958095
+      ],
+      [
+        "cover.webp",
+        39714
+      ],
+      [
+        "README.txt",
+        4355
+      ]
+    ]
+  },
+  {
+    "id": "castle-crashers",
+    "name": "Castle Crashers",
+    "libraryID": "nas-retro-archive",
+    "libraryName": "NAS Retro Archive",
+    "folder": "smb://nas.home/retro-archive/Castle Crashers",
+    "sizeBytes": 537353216,
+    "daysAgo": 220,
+    "favorite": false,
+    "kidFriendly": true,
+    "files": [
+      [
+        "CastleCrashers.bin",
+        365003245
+      ],
+      [
+        "Data/assets.pak",
+        171766234
+      ],
+      [
+        "Manual/Manual.pdf",
+        482304
+      ],
+      [
+        "cover.webp",
+        96782
+      ],
+      [
+        "README.txt",
+        4651
+      ]
+    ]
+  },
+  {
+    "id": "scott-pilgrim-vs-the-world-the-game",
+    "name": "Scott Pilgrim vs. The World: The Game",
+    "libraryID": "living-room-pc",
+    "libraryName": "Living Room PC Library",
+    "folder": "/library/living-room-pc/Scott Pilgrim vs. The World The Game",
+    "sizeBytes": 2576980378,
+    "daysAgo": 92,
+    "favorite": false,
+    "kidFriendly": true,
+    "files": [
+      [
+        "ScottPilgrimvsTheWorldTheGam.exe",
+        103074832
+      ],
+      [
+        "Data/world.pak",
+        1533753510
+      ],
+      [
+        "Data/audio.pak",
+        940042475
+      ],
+      [
+        "cover.webp",
+        104096
+      ],
+      [
+        "README.txt",
+        5465
+      ]
+    ]
+  },
+  {
+    "id": "sifu",
+    "name": "Sifu",
+    "libraryID": "living-room-pc",
+    "libraryName": "Living Room PC Library",
+    "folder": "/library/living-room-pc/Sifu",
+    "sizeBytes": 24481313587,
+    "daysAgo": 41,
+    "favorite": false,
+    "kidFriendly": false,
+    "files": [
+      [
+        "Sifu.exe",
+        268435456
+      ],
+      [
+        "Data/world.pak",
+        15011959052
+      ],
+      [
+        "Data/audio.pak",
+        9200878129
+      ],
+      [
+        "cover.webp",
+        36706
+      ],
+      [
+        "README.txt",
+        4244
+      ]
+    ]
+  },
+  {
+    "id": "broforce",
+    "name": "Broforce",
+    "libraryID": "nas-retro-archive",
+    "libraryName": "NAS Retro Archive",
+    "folder": "smb://nas.home/retro-archive/Broforce",
+    "sizeBytes": 1181598310,
+    "daysAgo": 188,
+    "favorite": false,
+    "kidFriendly": false,
+    "files": [
+      [
+        "Broforce.iso",
+        803090072
+      ],
+      [
+        "Data/assets.pak",
+        377924740
+      ],
+      [
+        "Manual/Manual.pdf",
+        482304
+      ],
+      [
+        "cover.webp",
+        96802
+      ],
+      [
+        "README.txt",
+        4392
+      ]
+    ]
+  },
+  {
+    "id": "huntdown",
+    "name": "Huntdown",
+    "libraryID": "nas-retro-archive",
+    "libraryName": "NAS Retro Archive",
+    "folder": "smb://nas.home/retro-archive/Huntdown",
+    "sizeBytes": 1611095040,
+    "daysAgo": 122,
+    "favorite": false,
+    "kidFriendly": false,
+    "files": [
+      [
+        "Huntdown.iso",
+        1095121633
+      ],
+      [
+        "Data/assets.pak",
+        515351357
+      ],
+      [
+        "Manual/Manual.pdf",
+        482304
+      ],
+      [
+        "cover.webp",
+        135354
+      ],
+      [
+        "README.txt",
+        4392
+      ]
+    ]
+  },
+  {
+    "id": "blazing-chrome",
+    "name": "Blazing Chrome",
+    "libraryID": "nas-retro-archive",
+    "libraryName": "NAS Retro Archive",
+    "folder": "smb://nas.home/retro-archive/Blazing Chrome",
+    "sizeBytes": 429979034,
+    "daysAgo": 170,
+    "favorite": false,
+    "kidFriendly": false,
+    "files": [
+      [
+        "BlazingChrome.bin",
+        291999436
+      ],
+      [
+        "Data/assets.pak",
+        137411500
+      ],
+      [
+        "Manual/Manual.pdf",
+        482304
+      ],
+      [
+        "cover.webp",
+        81180
+      ],
+      [
+        "README.txt",
+        4614
+      ]
+    ]
+  },
+  {
+    "id": "geometry-wars-3-dimensions",
+    "name": "Geometry Wars 3: Dimensions",
+    "libraryID": "nas-retro-archive",
+    "libraryName": "NAS Retro Archive",
+    "folder": "smb://nas.home/retro-archive/Geometry Wars 3 Dimensions",
+    "sizeBytes": 859475763,
+    "daysAgo": 242,
+    "favorite": false,
+    "kidFriendly": true,
+    "files": [
+      [
+        "GeometryWars3Dimensions.iso",
+        584095526
+      ],
+      [
+        "Data/assets.pak",
+        274868484
+      ],
+      [
+        "Manual/Manual.pdf",
+        482304
+      ],
+      [
+        "cover.webp",
+        24354
+      ],
+      [
+        "README.txt",
+        5095
+      ]
+    ]
+  },
+  {
+    "id": "nex-machina",
+    "name": "Nex Machina",
+    "libraryID": "living-room-pc",
+    "libraryName": "Living Room PC Library",
+    "folder": "/library/living-room-pc/Nex Machina",
+    "sizeBytes": 2040109466,
+    "daysAgo": 108,
+    "favorite": false,
+    "kidFriendly": false,
+    "files": [
+      [
+        "NexMachina.exe",
+        81601866
+      ],
+      [
+        "Data/world.pak",
+        1214235776
+      ],
+      [
+        "Data/audio.pak",
+        744209025
+      ],
+      [
+        "cover.webp",
+        58296
+      ],
+      [
+        "README.txt",
+        4503
+      ]
+    ]
+  },
+  {
+    "id": "dodonpachi-resurrection",
+    "name": "DoDonPachi Resurrection",
+    "libraryID": "nas-retro-archive",
+    "libraryName": "NAS Retro Archive",
+    "folder": "smb://nas.home/retro-archive/DoDonPachi Resurrection",
+    "sizeBytes": 1718469222,
+    "daysAgo": 254,
+    "favorite": false,
+    "kidFriendly": false,
+    "files": [
+      [
+        "DoDonPachiResurrection.iso",
+        1168177015
+      ],
+      [
+        "Data/assets.pak",
+        549730360
+      ],
+      [
+        "Manual/Manual.pdf",
+        482304
+      ],
+      [
+        "cover.webp",
+        74596
+      ],
+      [
+        "README.txt",
+        4947
+      ]
+    ]
+  },
+  {
+    "id": "crimzon-clover-world-explosion",
+    "name": "Crimzon Clover World EXplosion",
+    "libraryID": "nas-retro-archive",
+    "libraryName": "NAS Retro Archive",
+    "folder": "smb://nas.home/retro-archive/Crimzon Clover World EXplosion",
+    "sizeBytes": 752101581,
+    "daysAgo": 148,
+    "favorite": false,
+    "kidFriendly": false,
+    "files": [
+      [
+        "CrimzonCloverWorldEXplosion.iso",
+        510987882
+      ],
+      [
+        "Data/assets.pak",
+        240464887
+      ],
+      [
+        "Manual/Manual.pdf",
+        482304
+      ],
+      [
+        "cover.webp",
+        161302
+      ],
+      [
+        "README.txt",
+        5206
+      ]
+    ]
+  },
+  {
+    "id": "dariusburst-chronicle-saviours",
+    "name": "Dariusburst Chronicle Saviours",
+    "libraryID": "nas-retro-archive",
+    "libraryName": "NAS Retro Archive",
+    "folder": "smb://nas.home/retro-archive/Dariusburst Chronicle Saviours",
+    "sizeBytes": 3006959411,
+    "daysAgo": 202,
+    "favorite": false,
+    "kidFriendly": false,
+    "files": [
+      [
+        "DariusburstChronicleSaviours.iso",
+        2044335290
+      ],
+      [
+        "Data/assets.pak",
+        962040137
+      ],
+      [
+        "Manual/Manual.pdf",
+        482304
+      ],
+      [
+        "cover.webp",
+        96474
+      ],
+      [
+        "README.txt",
+        5206
+      ]
+    ]
+  },
+  {
+    "id": "nova-drift",
+    "name": "Nova Drift",
+    "libraryID": "living-room-pc",
+    "libraryName": "Living Room PC Library",
+    "folder": "/library/living-room-pc/Nova Drift",
+    "sizeBytes": 536870912,
+    "daysAgo": 6,
+    "favorite": false,
+    "kidFriendly": true,
+    "files": [
+      [
+        "NovaDrift.exe",
+        21473926
+      ],
+      [
+        "Data/world.pak",
+        319532025
+      ],
+      [
+        "Data/audio.pak",
+        195842209
+      ],
+      [
+        "cover.webp",
+        18286
+      ],
+      [
+        "README.txt",
+        4466
+      ]
+    ]
+  },
+  {
+    "id": "hotline-miami",
+    "name": "Hotline Miami",
+    "libraryID": "nas-retro-archive",
+    "libraryName": "NAS Retro Archive",
+    "folder": "smb://nas.home/retro-archive/Hotline Miami",
+    "sizeBytes": 644727398,
+    "daysAgo": 194,
+    "favorite": false,
+    "kidFriendly": false,
+    "files": [
+      [
+        "HotlineMiami.iso",
+        437999729
+      ],
+      [
+        "Data/assets.pak",
+        206117520
+      ],
+      [
+        "Manual/Manual.pdf",
+        482304
+      ],
+      [
+        "cover.webp",
+        123268
+      ],
+      [
+        "README.txt",
+        4577
+      ]
+    ]
+  },
+  {
+    "id": "devil-daggers",
+    "name": "Devil Daggers",
+    "libraryID": "living-room-pc",
+    "libraryName": "Living Room PC Library",
+    "folder": "/library/living-room-pc/Devil Daggers",
+    "sizeBytes": 322122547,
+    "daysAgo": 138,
+    "favorite": false,
+    "kidFriendly": false,
+    "files": [
+      [
+        "DevilDaggers.exe",
+        18874368
+      ],
+      [
+        "Data/world.pak",
+        187969220
+      ],
+      [
+        "Data/audio.pak",
+        115206942
+      ],
+      [
+        "cover.webp",
+        67440
+      ],
+      [
+        "README.txt",
+        4577
+      ]
+    ]
+  },
+  {
+    "id": "street-fighter-6",
+    "name": "Street Fighter 6",
+    "libraryID": "living-room-pc",
+    "libraryName": "Living Room PC Library",
+    "folder": "/library/living-room-pc/Street Fighter 6",
+    "sizeBytes": 67001489818,
+    "daysAgo": 15,
+    "favorite": false,
+    "kidFriendly": false,
+    "files": [
+      [
+        "StreetFighter6.exe",
+        268435456
+      ],
+      [
+        "Data/world.pak",
+        41374394939
+      ],
+      [
+        "Data/audio.pak",
+        25358500125
+      ],
+      [
+        "cover.webp",
+        154610
+      ],
+      [
+        "README.txt",
+        4688
+      ]
+    ]
+  },
+  {
+    "id": "guilty-gear-strive",
+    "name": "Guilty Gear -Strive-",
+    "libraryID": "living-room-pc",
+    "libraryName": "Living Room PC Library",
+    "folder": "/library/living-room-pc/Guilty Gear -Strive-",
+    "sizeBytes": 28668906701,
+    "daysAgo": 56,
+    "favorite": false,
+    "kidFriendly": false,
+    "files": [
+      [
+        "GuiltyGearStrive.exe",
+        268435456
+      ],
+      [
+        "Data/world.pak",
+        17608233740
+      ],
+      [
+        "Data/audio.pak",
+        10792143261
+      ],
+      [
+        "cover.webp",
+        89408
+      ],
+      [
+        "README.txt",
+        4836
+      ]
+    ]
+  },
+  {
+    "id": "dragon-ball-fighterz",
+    "name": "Dragon Ball FighterZ",
+    "libraryID": "living-room-pc",
+    "libraryName": "Living Room PC Library",
+    "folder": "/library/living-room-pc/Dragon Ball FighterZ",
+    "sizeBytes": 7945689498,
+    "daysAgo": 102,
+    "favorite": false,
+    "kidFriendly": false,
+    "files": [
+      [
+        "DragonBallFighterZ.exe",
+        268435456
+      ],
+      [
+        "Data/world.pak",
+        4759785753
+      ],
+      [
+        "Data/audio.pak",
+        2917288043
+      ],
+      [
+        "cover.webp",
+        175410
+      ],
+      [
+        "README.txt",
+        4836
+      ]
+    ]
+  },
+  {
+    "id": "tekken-7",
+    "name": "Tekken 7",
+    "libraryID": "living-room-pc",
+    "libraryName": "Living Room PC Library",
+    "folder": "/library/living-room-pc/Tekken 7",
+    "sizeBytes": 66035122176,
+    "daysAgo": 115,
+    "favorite": false,
+    "kidFriendly": false,
+    "files": [
+      [
+        "Tekken7.exe",
+        268435456
+      ],
+      [
+        "Data/world.pak",
+        40775292128
+      ],
+      [
+        "Data/audio.pak",
+        24991308080
+      ],
+      [
+        "cover.webp",
+        82120
+      ],
+      [
+        "README.txt",
+        4392
+      ]
+    ]
+  },
+  {
+    "id": "burnout-paradise-remastered",
+    "name": "Burnout Paradise Remastered",
+    "libraryID": "living-room-pc",
+    "libraryName": "Living Room PC Library",
+    "folder": "/library/living-room-pc/Burnout Paradise Remastered",
+    "sizeBytes": 8482560410,
+    "daysAgo": 80,
+    "favorite": false,
+    "kidFriendly": true,
+    "files": [
+      [
+        "BurnoutParadiseRemastered.exe",
+        268435456
+      ],
+      [
+        "Data/world.pak",
+        5092702438
+      ],
+      [
+        "Data/audio.pak",
+        3121333753
+      ],
+      [
+        "cover.webp",
+        83668
+      ],
+      [
+        "README.txt",
+        5095
+      ]
+    ]
+  },
+  {
+    "id": "forza-horizon-5",
+    "name": "Forza Horizon 5",
+    "libraryID": "living-room-pc",
+    "libraryName": "Living Room PC Library",
+    "folder": "/library/living-room-pc/Forza Horizon 5",
+    "sizeBytes": 148391120077,
+    "daysAgo": 5,
+    "favorite": false,
+    "kidFriendly": true,
+    "files": [
+      [
+        "ForzaHorizon5.exe",
+        268435456
+      ],
+      [
+        "Data/world.pak",
+        91836005452
+      ],
+      [
+        "Data/audio.pak",
+        56286583988
+      ],
+      [
+        "cover.webp",
+        90530
+      ],
+      [
+        "README.txt",
+        4651
+      ]
+    ]
+  },
+  {
+    "id": "horizon-chase-turbo",
+    "name": "Horizon Chase Turbo",
+    "libraryID": "living-room-pc",
+    "libraryName": "Living Room PC Library",
+    "folder": "/library/living-room-pc/Horizon Chase Turbo",
+    "sizeBytes": 1503238554,
+    "daysAgo": 96,
+    "favorite": false,
+    "kidFriendly": true,
+    "files": [
+      [
+        "HorizonChaseTurbo.exe",
+        60127656
+      ],
+      [
+        "Data/world.pak",
+        894699535
+      ],
+      [
+        "Data/audio.pak",
+        548364232
+      ],
+      [
+        "cover.webp",
+        42332
+      ],
+      [
+        "README.txt",
+        4799
+      ]
+    ]
+  },
+  {
+    "id": "rocket-league",
+    "name": "Rocket League",
+    "libraryID": "living-room-pc",
+    "libraryName": "Living Room PC Library",
+    "folder": "/library/living-room-pc/Rocket League",
+    "sizeBytes": 26414048870,
+    "daysAgo": 21,
+    "favorite": false,
+    "kidFriendly": true,
+    "files": [
+      [
+        "RocketLeague.exe",
+        268435456
+      ],
+      [
+        "Data/world.pak",
+        16210226759
+      ],
+      [
+        "Data/audio.pak",
+        9935300272
+      ],
+      [
+        "cover.webp",
+        81806
+      ],
+      [
+        "README.txt",
+        4577
+      ]
+    ]
+  },
+  {
+    "id": "windjammers-2",
+    "name": "Windjammers 2",
+    "libraryID": "living-room-pc",
+    "libraryName": "Living Room PC Library",
+    "folder": "/library/living-room-pc/Windjammers 2",
+    "sizeBytes": 1181116006,
+    "daysAgo": 69,
+    "favorite": false,
+    "kidFriendly": true,
+    "files": [
+      [
+        "Windjammers2.exe",
+        47239577
+      ],
+      [
+        "Data/world.pak",
+        702924914
+      ],
+      [
+        "Data/audio.pak",
+        430824948
+      ],
+      [
+        "cover.webp",
+        121990
+      ],
+      [
+        "README.txt",
+        4577
+      ]
+    ]
+  },
+  {
+    "id": "pac-man-championship-edition-dx-plus",
+    "name": "Pac-Man Championship Edition DX+",
+    "libraryID": "nas-retro-archive",
+    "libraryName": "NAS Retro Archive",
+    "folder": "smb://nas.home/retro-archive/Pac-Man Championship Edition DX+",
+    "sizeBytes": 429979034,
+    "daysAgo": 276,
+    "favorite": false,
+    "kidFriendly": true,
+    "files": [
+      [
+        "PacManChampionshipEditionDX.bin",
+        292004290
+      ],
+      [
+        "Data/assets.pak",
+        137413784
+      ],
+      [
+        "Manual/Manual.pdf",
+        482304
+      ],
+      [
+        "cover.webp",
+        73376
+      ],
+      [
+        "README.txt",
+        5280
+      ]
+    ]
+  },
+  {
+    "id": "tetris-effect-connected",
+    "name": "Tetris Effect: Connected",
+    "libraryID": "living-room-pc",
+    "libraryName": "Living Room PC Library",
+    "folder": "/library/living-room-pc/Tetris Effect Connected",
+    "sizeBytes": 5690831667,
+    "daysAgo": 34,
+    "favorite": false,
+    "kidFriendly": true,
+    "files": [
+      [
+        "TetrisEffectConnected.exe",
+        227631172
+      ],
+      [
+        "Data/world.pak",
+        3387151851
+      ],
+      [
+        "Data/audio.pak",
+        2075996296
+      ],
+      [
+        "cover.webp",
+        47364
+      ],
+      [
+        "README.txt",
+        4984
+      ]
+    ]
+  },
+  {
+    "id": "super-hexagon",
+    "name": "Super Hexagon",
+    "libraryID": "living-room-pc",
+    "libraryName": "Living Room PC Library",
+    "folder": "/library/living-room-pc/Super Hexagon",
+    "sizeBytes": 107374182,
+    "daysAgo": 162,
+    "favorite": false,
+    "kidFriendly": true,
+    "files": [
+      [
+        "SuperHexagon.exe",
+        18874368
+      ],
+      [
+        "Data/world.pak",
+        54856204
+      ],
+      [
+        "Data/audio.pak",
+        33621545
+      ],
+      [
+        "cover.webp",
+        17488
+      ],
+      [
+        "README.txt",
+        4577
+      ]
+    ]
+  },
+  {
+    "id": "vampire-survivors",
+    "name": "Vampire Survivors",
+    "libraryID": "living-room-pc",
+    "libraryName": "Living Room PC Library",
+    "folder": "/library/living-room-pc/Vampire Survivors",
+    "sizeBytes": 966367642,
+    "daysAgo": 3,
+    "favorite": true,
+    "kidFriendly": false,
+    "files": [
+      [
+        "VampireSurvivors.exe",
+        38651440
+      ],
+      [
+        "Data/world.pak",
+        575133435
+      ],
+      [
+        "Data/audio.pak",
+        352501138
+      ],
+      [
+        "cover.webp",
+        76904
+      ],
+      [
+        "README.txt",
+        4725
+      ]
+    ]
+  }
+]
