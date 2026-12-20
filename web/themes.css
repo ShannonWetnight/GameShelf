@@ -120,6 +120,9 @@ body.gs-no-animations::before,body.gs-no-animations::after { animation:none !imp
 .gs-winter-strand {
   position:absolute;inset:auto 0 -25px;width:100%;height:48px;pointer-events:none;
 }
+@media (max-width: 680px) {
+  .gs-winter-strand { inset:auto 0 -17px;height:34px; }
+}
 .gs-needs-setup .gs-winter-strand { display:none; }
 /* Keep text readable against bright snow when list rows are transparent. */
 :root[data-theme="winter"] body.gs-list-view :is(.gs-season-canvas,.gs-winter-team) {

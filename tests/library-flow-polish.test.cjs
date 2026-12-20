@@ -804,3 +804,60 @@ test('500-game large library keeps Grid/List switches, search, Playlist, and def
  }
  assert.equal(r.winterStopped,true);
 });
+
+for(const [width,height] of [[320,568],[390,844]])test(`mobile grid, list, and spotlight stay centered, unclipped, and contrasted across all 17 palettes at ${width}x${height}`,()=>{
+ const r=fullUI(`
+  window.libraryViewGames=[
+   {id:'g1',name:'Amber Circuit',hasCover:false,favorite:false,path:'/library/Amber',fileCount:2,sizeBytes:1024},
+   {id:'g2',name:'Star Wars: X-Wing',hasCover:false,favorite:true,path:'/library/XWing',fileCount:3,sizeBytes:2048}
+  ];
+  await loadGames();await pause(60);
+  const paint=document.createElement('canvas').getContext('2d');paint.canvas.width=paint.canvas.height=1;
+  const alpha=color=>{paint.clearRect(0,0,1,1);paint.fillStyle=color;paint.fillRect(0,0,1,1);return paint.getImageData(0,0,1,1).data[3]/255;};
+  const card0=cardMap.get('g1');
+  const g0=card0.getBoundingClientRect();
+  result.gridSymmetry=Math.abs(g0.left-(innerWidth-g0.right));
+  card0.querySelector('.gs-card-info').focus();await pause(20);
+  const topControls=['.gs-favorite-star','.gs-card-download','.gs-card-cart','.gs-card-info'].map(s=>card0.querySelector(s).getBoundingClientRect());
+  const cy=b=>(b.top+b.bottom)/2;
+  result.gridRowAligned=topControls.every(b=>Math.abs(cy(b)-cy(topControls[0]))<=1&&b.width>=44&&b.height>=44);
+  $('view-toggle').click();await pause(50);
+  const l0=card0.getBoundingClientRect();
+  result.listSymmetry=Math.abs(l0.left-(innerWidth-l0.right));
+  $('view-toggle').click();await pause(50);
+  const realRandom=Math.random;Math.random=()=>0.6;
+  $('random-game').click();Math.random=realRandom;await pause(60);
+  result.palettes=[];
+  const hdr=document.querySelector('.gs-header').getBoundingClientRect();
+  for(const theme of ['classic','light','dark','retro','neon','cartridge','cosmos','ion','rose','midnight','lattice','rain','storm','autumn','spring','summer','winter']){
+   document.documentElement.dataset.theme=theme;
+   const spotCard=document.querySelector('#games-container .gs-card.gs-random-selected').getBoundingClientRect();
+   const actions=$('spotlight-actions');
+   const actionsR=actions.getBoundingClientRect();
+   const nav=$('reroll-game').getBoundingClientRect();
+   const bgAlpha=alpha(getComputedStyle(actions).backgroundColor);
+   result.palettes.push({
+    theme,
+    overflow:document.documentElement.scrollWidth>innerWidth,
+    cardSymmetry:Math.abs(spotCard.left-(innerWidth-spotCard.right)),
+    belowHeader:spotCard.top>=hdr.bottom-1,
+    actionsInView:actionsR.bottom<=innerHeight+1,
+    gap:actionsR.top-spotCard.bottom,
+    dockAlpha:bgAlpha,
+    rerollCentered:Math.abs((nav.left+nav.right)/2-innerWidth/2)
+   });
+  }
+ `,{width,height,live:true,motion:0});
+ assert.ok(r.gridSymmetry<=1,JSON.stringify(r));
+ assert.equal(r.gridRowAligned,true,JSON.stringify(r));
+ assert.ok(r.listSymmetry<=1,JSON.stringify(r));
+ for(const p of r.palettes){
+  assert.equal(p.overflow,false,JSON.stringify(p));
+  assert.ok(p.cardSymmetry<=1,JSON.stringify(p));
+  assert.equal(p.belowHeader,true,JSON.stringify(p));
+  assert.equal(p.actionsInView,true,JSON.stringify(p));
+  assert.ok(Math.abs(p.gap-12)<=1,JSON.stringify(p));
+  assert.ok(p.dockAlpha>=0.75,JSON.stringify(p));
+  assert.ok(p.rerollCentered<=1,JSON.stringify(p));
+ }
+});

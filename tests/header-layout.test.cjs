@@ -157,7 +157,7 @@ test('settings use three aligned columns except on portrait phones', () => {
   } finally { fs.rmSync(dir, { recursive: true, force: true }); }
 });
 
-test('back-to-top button stays outside grid and list card edges', () => {
+test('back-to-top button stays outside desktop cards and mobile shelves keep symmetric margins', () => {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'gameshelf-scroll-rail-'));
   try {
     const probe = `<script>
@@ -165,24 +165,33 @@ test('back-to-top button stays outside grid and list card edges', () => {
       grid.innerHTML = Array.from({length:8}, (_, i) => '<article class="gs-card" style="height:140px">Game ' + i + '</article>').join('');
       const button = document.querySelector('#scroll-to-top');
       button.hidden = false;
-      const buttonLeft = button.getBoundingClientRect().left;
-      const edge = () => Math.max(...[...grid.children].map(card => card.getBoundingClientRect().right));
-      const gridEdge = edge();
+      const buttonRect = button.getBoundingClientRect();
+      const buttonBg = getComputedStyle(button).backgroundColor;
+      const bounds = () => {
+        const rects = [...grid.children].map(card => card.getBoundingClientRect());
+        return { left: Math.min(...rects.map(r => r.left)), right: Math.max(...rects.map(r => r.right)) };
+      };
+      const gridBounds = bounds();
       grid.classList.add('list-view');
-      const listEdge = edge();
+      const listBounds = bounds();
       const report = document.createElement('pre'); report.id = 'scroll-rail-report';
-      report.textContent = JSON.stringify({buttonLeft,gridEdge,listEdge,viewportWidth:document.documentElement.clientWidth});
+      report.textContent = JSON.stringify({buttonLeft:buttonRect.left,buttonRight:buttonRect.right,buttonBg,gridLeft:gridBounds.left,gridEdge:gridBounds.right,listLeft:listBounds.left,listEdge:listBounds.right,viewportWidth:document.documentElement.clientWidth});
       document.body.append(report);
     </script>`;
     const source = html.replace('<link rel="stylesheet" href="/styles.css">', `<style>${css}</style>`).replace('<script src="/app.js"></script>', probe);
     const file = path.join(dir, 'scroll-rail.html');
     fs.writeFileSync(file, source);
-    for (const width of [420, 844, 1280]) {
+    for (const width of [844, 1280]) {
       const result = readLayoutProbe(file, width, 'scroll-rail-report');
       assert.ok(result.buttonLeft - result.gridEdge >= 12, JSON.stringify(result));
       assert.ok(result.buttonLeft - result.listEdge >= 12, JSON.stringify(result));
-      assert.ok(result.buttonLeft <= result.viewportWidth, JSON.stringify(result));
+      assert.ok(result.buttonRight <= result.viewportWidth, JSON.stringify(result));
     }
+    const mobile = readLayoutProbe(file, 420, 'scroll-rail-report');
+    assert.ok(Math.abs(mobile.gridLeft - (mobile.viewportWidth - mobile.gridEdge)) <= 1, JSON.stringify(mobile));
+    assert.ok(Math.abs(mobile.listLeft - (mobile.viewportWidth - mobile.listEdge)) <= 1, JSON.stringify(mobile));
+    assert.ok(mobile.buttonLeft >= 0 && mobile.buttonRight <= mobile.viewportWidth, JSON.stringify(mobile));
+    assert.notEqual(mobile.buttonBg, 'rgba(0, 0, 0, 0)', JSON.stringify(mobile));
   } finally { fs.rmSync(dir, { recursive: true, force: true }); }
 });
 
