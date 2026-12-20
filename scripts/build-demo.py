@@ -2,9 +2,9 @@
 """Build a zero-backend static public live demo of GameShelf.
 
 Copies the real production frontend from web/ (never mutating web/), injects
-demo-runtime.js before GameShelf's scripts, bundles original zero-copyright
-sample cover artwork, and writes CNAME and .nojekyll for Cloudflare Pages or
-GitHub Pages deployment.
+demo-runtime.js before GameShelf's scripts, bundles the demo catalog cover
+artwork from scripts/demo/covers/, and writes CNAME and .nojekyll for
+Cloudflare Pages or GitHub Pages deployment.
 """
 
 from __future__ import annotations
