@@ -2547,14 +2547,17 @@ document.addEventListener('DOMContentLoaded', () => {
     exportAll.checked = true; exportAll.indeterminate = false;
     document.getElementById('export-status').textContent = '';
     document.getElementById('export-credentials-note').hidden = !(serverSettings?.sources || []).some(source => source.protocol !== 'nfs' && (source.hasPassword || source.username));
-    document.getElementById('export-profile-key').value='';document.getElementById('export-profile-key').type='password';if(typeof Event==='function')document.getElementById('export-profile-key').dispatchEvent(new Event('input'));document.getElementById('export-unprotected-ack').checked=false;document.getElementById('export-profile-options').hidden=true;document.getElementById('export-profiles').checked=false;syncExportProfileOptions();
+    document.getElementById('export-profile-key').value='';document.getElementById('export-profile-key').type='password';if(typeof Event==='function')document.getElementById('export-profile-key').dispatchEvent(new Event('input'));document.getElementById('export-unprotected-ack').checked=false;document.getElementById('export-profile-options').hidden=true;document.getElementById('export-profiles-disabled-note').hidden=true;document.getElementById('export-profiles').checked=false;syncExportProfileOptions();
     canSkipKey = false;
     if (window.GameShelfProfiles) {
       try {
         const options = await GameShelfProfiles.backupOptions();
         canSkipKey = options.canSkip;
-        document.getElementById('export-profile-options').hidden = !options.available;
-        document.getElementById('export-profiles').checked = !!options.available && (options.defaultChecked !== false);
+        const excludedWhileDisabled = !!options.available && !options.enabled && (options.guardianConfigured || Boolean(window.GameShelfAccess?.configured?.()));
+        const showProfileExport = !!options.available && !excludedWhileDisabled;
+        document.getElementById('export-profile-options').hidden = !showProfileExport;
+        document.getElementById('export-profiles-disabled-note').hidden = !excludedWhileDisabled;
+        document.getElementById('export-profiles').checked = showProfileExport && (options.defaultChecked !== false);
         syncExportProfileOptions();
         syncExportSelection();
       } catch {
@@ -2619,7 +2622,14 @@ document.addEventListener('DOMContentLoaded', () => {
       document.getElementById('restore-credentials-note').hidden=!preview.requiresLogin;
       const available = [preview.state, preview.covers > 0, preview.settings,preview.health===true,preview.profiles===true];
       document.getElementById('restore-family-note').hidden=!preview.requiresPIN;
-      restoreChoices.forEach((input, index) => { input.checked = available[index]; input.disabled = !available[index]; });document.getElementById('restore-profile-option').hidden=!preview.profiles;document.getElementById('restore-profile-key-field').hidden=!preview.profiles;
+      restoreChoices.forEach((input, index) => { input.checked = available[index]; input.disabled = !available[index]; });
+      const restoreProfileRow = document.getElementById('restore-profile-option');
+      const restoreProfilesDisabledGuard = Boolean(preview.profiles && window.GameShelfAccess?.configured?.() && window.GameShelfProfiles?.isEnabled?.() === false);
+      if (restoreProfilesDisabledGuard) document.getElementById('restore-profiles').checked = false;
+      restoreProfileRow.hidden = !preview.profiles;
+      restoreProfileRow.classList.toggle('gs-access-locked', restoreProfilesDisabledGuard);
+      restoreProfileRow.classList.toggle('gs-access-guardian-locked', restoreProfilesDisabledGuard);
+      document.getElementById('restore-profile-key-field').hidden = !preview.profiles;
       document.getElementById('restore-cover-count').textContent = `${preview.covers} uploaded cover${preview.covers === 1 ? '' : 's'} will be replaced or added.`;
       document.getElementById('restore-skipped').textContent = `${preview.folderCoversSkipped} game-folder cover copies and ${preview.logsSkipped ? 'the log snapshot' : 'no log snapshot'} will be skipped; mounted game folders are never changed.`;
       document.getElementById('restore-ack').checked = false;
@@ -3463,6 +3473,6 @@ document.addEventListener('DOMContentLoaded',()=>{
  function syncKey(){const checks=backupPassphraseChecks(field.value);for(const item of $('backup-key-requirements').children)item.classList.toggle('is-met',checks[item.dataset.check]);const show=$('backup-key-show'),visible=field.type==='text';show.dataset.tooltip=visible?'Hide passphrase':'Show passphrase';show.setAttribute('aria-label',show.dataset.tooltip);show.setAttribute('aria-pressed',String(visible));show.innerHTML=visible?'<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 3l18 18M10 5.2A12 12 0 0 1 12 5c6 0 10 7 10 7a20 20 0 0 1-4.2 4.7M6.2 6.2A21 21 0 0 0 2 12s4 7 10 7a12 12 0 0 0 4.1-.7M10 10a3 3 0 0 0 4 4"/></svg>':'<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2 12s4-7 10-7 10 7 10 7-4 7-10 7S2 12 2 12Z"/><circle cx="12" cy="12" r="3"/></svg>';}
  field.addEventListener('input',()=>{clearCopyFeedback();syncKey();});$('export-dialog').addEventListener('close',()=>{field.type='password';clearCopyFeedback();syncKey();});syncKey();
  $('backup-key-generate').addEventListener('click',()=>{const bytes=crypto.getRandomValues(new Uint8Array(20)),alphabet='ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnopqrstuvwxyz23456789-_$!';const generated=['A','a','7','!',...[...bytes].map(b=>alphabet[b%alphabet.length])];for(let i=generated.length-1;i>0;i--){const j=crypto.getRandomValues(new Uint32Array(1))[0]%(i+1);[generated[i],generated[j]]=[generated[j],generated[i]];}field.value=generated.join('');field.dispatchEvent(new Event('input'));showNotification('Backup Passphrase generated. Copy it somewhere safe.');animateControl($('backup-key-generate'));});
- copyButton.addEventListener('click',async()=>{if(!field.value){showNotification('Enter or generate a passphrase first.','error');field.focus({preventScroll:true});return;}let copied=false;if(navigator.clipboard?.writeText){try{await navigator.clipboard.writeText(field.value);copied=true;}catch{/* fall back */}}if(!copied){const probe=document.createElement('textarea');probe.value=field.value;probe.setAttribute('readonly','');probe.style.position='fixed';probe.style.opacity='0';$('export-dialog').appendChild(probe);probe.select();try{copied=document.execCommand?.('copy')===true;}catch{copied=false;}probe.remove();copyButton.focus({preventScroll:true});}if(!copied){clearCopyFeedback();showNotification('Clipboard is unavailable. Select and copy the passphrase.','error');return;}clearTimeout(copyTimer);copyButton.classList.add('is-copied');copyButton.dataset.tooltip='Copied!';copyButton.setAttribute('aria-label','Passphrase copied');copyTimer=setTimeout(clearCopyFeedback,1600);showNotification('Backup Passphrase copied.');animateControl(copyButton);});
+ copyButton.addEventListener('click',async()=>{if(!field.value){showNotification('Enter or generate a passphrase first.','error');field.focus({preventScroll:true});return;}let copied=false;if(navigator.clipboard?.writeText){try{await navigator.clipboard.writeText(field.value);copied=true;}catch{/* fall back */}}if(!copied){const probe=document.createElement('textarea');probe.value=field.value;probe.setAttribute('readonly','');probe.style.position='fixed';probe.style.opacity='0';$('export-dialog').appendChild(probe);probe.select();try{copied=document.execCommand?.('copy')===true;}catch{copied=false;}probe.remove();copyButton.focus({preventScroll:true});}if(!copied){clearCopyFeedback();showNotification('Clipboard is unavailable. Select and copy the passphrase.','error');return;}clearTimeout(copyTimer);copyButton.classList.remove('gs-control-feedback');copyButton.classList.add('is-copied');copyButton.dataset.tooltip='Copied!';copyButton.setAttribute('aria-label','Passphrase copied');copyTimer=setTimeout(clearCopyFeedback,1600);showNotification('Backup Passphrase copied.');});
  $('backup-key-show').addEventListener('click',()=>{field.type=field.type==='password'?'text':'password';syncKey();animateControl($('backup-key-show'));});
 });

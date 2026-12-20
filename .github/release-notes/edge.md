@@ -61,8 +61,8 @@
 
 ## Fixed
 
-- Turning off Family Profiles now clears lingering PIN locks and sessions across shared-shelf settings, unchecks profile export by default, and uses a Guardian-filtered Whose shelf? selector when re-enabling.
-- Export Data Backup Passphrase action buttons now share uniform icon sizing, spacing, contained focus rings, and a centered in-place checkmark highlight using the active theme's accent colors.
+- Turning off Family Profiles now clears lingering PIN locks and sessions across shared-shelf settings, excludes saved profiles from shared-shelf exports with a clear disable warning, uses the Guardian shield icon next to Guardian-protected settings, and uses a Guardian PIN Required selector for out-of-band Guardian approvals and re-enablement (skipping selection when a Guardian is already signed in).
+- Export Data keeps its scroll area and footer cleanly contained at 125%+ UI scaling, removes copy-button icon crossover and shaded icon hovers, and prevents tooltips behind stacked modals from leaking through.
 - Manage Roles stays centered without shifting section borders on hover, and Guardian removal respects custom role colors.
 - Header menus close when another menu opens or an unrelated button is clicked, while keeping page scrolling available.
 - Revert Settings no longer prompts for a profile PIN while Family Profiles are off. Turning profiles back on waits until you leave settings to show Whose shelf?

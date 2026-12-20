@@ -1636,7 +1636,7 @@
           } else if (state.access.guardians.length === 1) {
             targetGuardianId = state.access.guardians[0].id;
           } else if (state.access.guardians.length >= 2) {
-            return jsonResponse({ code: 'guardian_required', actions, message: 'Choose which GameShelf Guardian is authorizing this PIN.' }, 400);
+            return jsonResponse({ code: 'guardian_required', actions, message: 'This action requires permission from a GameShelf Guardian.' }, 400);
           }
         }
         if (!verifyPin(payload.pin, guardianOnly, targetGuardianId)) {

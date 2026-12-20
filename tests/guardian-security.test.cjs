@@ -280,7 +280,7 @@ test('issue #249: disabled Family Profiles clear all badges & open Family Contro
  `,{withProfiles:true,configured:true,profilesEnabled:false,live:true});
  assert.equal(r.disabledLockBadges,0);
  assert.equal(r.noPinOnDisabledOpen,true);
- assert.equal(r.picker.title,'Whose shelf?');
+ assert.equal(r.picker.title,'Guardian PIN Required');
  assert.match(r.picker.explainer,/Guardian.*re-enable Family Profiles/i);
  assert.deepEqual(r.picker.tiles,['guardian-1','guardian-2']);
  assert.equal(r.cancelledStillOff,true);
@@ -295,8 +295,114 @@ test('issue #249: disabled Family Profiles clear all badges & open Family Contro
  assert.deepEqual(r.themeOptions,['allow','pin','guardian','disable']);
 });
 
+test('issue #249 follow-up: Guardian shield icon on settings, Guardian auth skip when logged in, role glow, stacked modal tooltip isolation, and disabled-profiles export/warning',()=>{
+ const r=fullUI(`
+  profileState.hasProfileData=true;
+  accessState.guardians=[
+   {id:'guardian-1',name:'Pat',avatar:'builtin:ember-knight',profileID:'pat',standalone:false},
+   {id:'guardian-2',name:'Sam',avatar:'builtin:star-pilot',profileID:'sam',standalone:false}
+  ];
+  profileState.guardians=accessState.guardians;
+  profileState.profiles=[
+   {id:'pat',nickname:'Pat',usesGuardianPIN:true,guardianID:'guardian-1',avatar:'builtin:ember-knight',roles:['administrator'],pinRequired:true},
+   {id:'sam',nickname:'Sam',usesGuardianPIN:true,guardianID:'guardian-2',avatar:'builtin:star-pilot',roles:['administrator'],pinRequired:true},
+   {id:'alex',nickname:'Alex',usesGuardianPIN:false,avatar:'builtin:kid-robot-builder',roles:['adult'],pinRequired:true}
+  ];
+  window.mockGuardianPins={'guardian-1':'7392','guardian-2':'8642'};
+
+  // 1) Disabled Family Profiles with configured Guardians: Export Data hides saved profile export & shows notice; disable warning lists all open-shelf actions.
+  await GameShelfProfiles.initialize(true);
+  await GameShelfAccess.refresh();
+  $('build-info').click();await waitForUI(()=>$('settings-dialog').open,'settings open');
+  $('export-library-data').click();await waitForUI(()=>$('export-dialog').open,'export dialog disabled profiles');
+  result.disabledExport={
+   optionsHidden:$('export-profile-options').hidden,
+   noteVisible:!$('export-profiles-disabled-note').hidden,
+   profilesChecked:$('export-profiles').checked
+  };
+  $('export-close').click();await waitForUI(()=>!$('export-dialog').open,'export closed');
+  result.disableWarningText=$('profiles-disable-description').textContent;
+
+  // 2) Stacked modal tooltip isolation: hovering over guardian-picker / pin-dialog above family-controls-dialog never triggers hidden disabled-row tooltip.
+  $('settings-advanced').click();await pause(20);
+  $('open-family-controls').click();await waitForUI(()=>$('family-controls-dialog').open,'family controls open');
+  const manageRow=$('family-open-profiles').closest('.gs-settings-backup');
+  const mr=manageRow.getBoundingClientRect();
+  $('profiles-enabled').click();
+  await waitForUI(()=>$('guardian-picker').open,'guardian picker open');
+  document.dispatchEvent(new PointerEvent('pointermove',{bubbles:true,clientX:mr.left+mr.width/2,clientY:mr.top+mr.height/2}));
+  await pause(230);
+  result.tooltipOverGuardianPicker=$('app-tooltip')?.matches(':popover-open')||false;
+
+  $('guardian-picker-list').querySelector('[data-guardian-id="guardian-1"]').click();
+  await waitForUI(()=>$('pin-dialog').open,'pin dialog open');
+  document.dispatchEvent(new PointerEvent('pointermove',{bubbles:true,clientX:mr.left+mr.width/2,clientY:mr.top+mr.height/2}));
+  await pause(230);
+  const roleEl=$('pin-actor-role');
+  const roleStyle=getComputedStyle(roleEl);
+  result.pinDialogCheck={
+   tooltipLeaked:$('app-tooltip')?.matches(':popover-open')||false,
+   roleDataset:roleEl.dataset.role,
+   hasShield:!!roleEl.querySelector('.gs-guardian-mark svg'),
+   hasGlow:roleStyle.textShadow!=='none',
+   roleText:roleEl.textContent.trim()
+  };
+
+  // Complete re-enable as Guardian 1 (Pat).
+  $('pin-entry').value='7392';
+  $('pin-form').dispatchEvent(new Event('submit',{cancelable:true}));
+  await waitForUI(()=>profileState.enabled&&!$('profiles-enabled').disabled,'re-enabled by Pat');
+  $('family-controls-close').click();await waitForUI(()=>!$('family-controls-dialog').open,'fc closed');
+
+  // 3) Settings Guardian shield icon replaces text banner on gs-access-guardian-locked rows.
+  accessState.grants={};
+  await GameShelfAccess.applyLease(null);
+  const fcStrong=$('open-family-controls').closest('.gs-settings-backup').querySelector('strong');
+  const fcAfter=getComputedStyle(fcStrong,'::after');
+  result.shieldIcon={
+   content:fcAfter.content,
+   hasMask:(fcAfter.maskImage||fcAfter.webkitMaskImage||'').includes('data:image/svg+xml'),
+   width:parseFloat(fcAfter.width),
+   height:parseFloat(fcAfter.height)
+  };
+
+  // 4) Logged-in Guardian (Pat) skips #guardian-picker and goes straight to #pin-dialog bound to guardian-1.
+  const askLoggedIn=GameShelfAccess.ask(['admin'],true);
+  await waitForUI(()=>$('pin-dialog').open,'direct pin dialog for logged-in Guardian');
+  result.loggedInGuardianSkippedPicker=!$('guardian-picker').open&&$('pin-actor-name').textContent==='Pat';
+  $('pin-cancel').click();await askLoggedIn;
+
+  // 5) Out-of-band Guardian auth (Adult Alex logged in) opens #guardian-picker with "Guardian PIN Required" and updated subtitle.
+  profileState.active=profileState.profiles[2];
+  sessionStorage.setItem('gameshelf:profile-context','alex');
+  localStorage.setItem('gameshelf:active-profile','alex');
+  await GameShelfProfiles.initialize(true);
+  const askOutOfBand=GameShelfAccess.ask(['admin'],true);
+  await waitForUI(()=>$('guardian-picker').open,'out-of-band guardian picker for Adult');
+  result.outOfBandPicker={
+   title:$('guardian-picker-title').textContent,
+   explainer:$('guardian-picker-explainer').textContent
+  };
+  $('guardian-picker-close').click();await askOutOfBand;
+ `,{withProfiles:true,configured:true,profilesEnabled:false,live:true});
+ assert.deepEqual(r.disabledExport,{optionsHidden:true,noteVisible:true,profilesChecked:false});
+ assert.match(r.disableWarningText,/revert/i);
+ assert.match(r.disableWarningText,/Wipe GameShelf/i);
+ assert.match(r.disableWarningText,/saved profiles and Guardian PINs/i);
+ assert.equal(r.tooltipOverGuardianPicker,false);
+ assert.deepEqual(r.pinDialogCheck,{tooltipLeaked:false,roleDataset:'administrator',hasShield:true,hasGlow:true,roleText:'GameShelf Guardian'});
+ assert.equal(r.shieldIcon.hasMask,true);
+ assert.equal(r.shieldIcon.width,16);
+ assert.equal(r.shieldIcon.height,16);
+ assert.equal(r.loggedInGuardianSkippedPicker,true);
+ assert.equal(r.outOfBandPicker.title,'Guardian PIN Required');
+ assert.equal(r.outOfBandPicker.explainer,'This action requires permission from a GameShelf Guardian.');
+});
+
 test('issue #249: Export Data Backup Passphrase buttons have uniform sizing, spacing, contained focus, and centered theme-highlighted checkmark morph across palettes',()=>{
  const r=fullUI(`
+  window.libraryViewGames=Array.from({length:28},(_,i)=>({id:'g'+i,name:'Testing '+(i+1),hasCover:true,favorite:false,path:'/library/Testing '+(i+1),fileCount:1,sizeBytes:1024}));
+  await loadGames();
   profileState.hasProfileData=true;
   $('build-info').click();await waitForUI(()=>$('settings-dialog').open,'settings');
   $('export-library-data').click();await waitForUI(()=>$('export-dialog').open&&!$('export-profile-key-field').hidden,'export dialog');
@@ -308,8 +414,10 @@ test('issue #249: Export Data Backup Passphrase buttons have uniform sizing, spa
    window.GameShelfTheme.preview(theme);await pause(20);
    const ir=input.getBoundingClientRect(),gr=gen.getBoundingClientRect(),cr=copy.getBoundingClientRect(),sr=show.getBoundingClientRect();
    const gSvg=gen.querySelector('svg').getBoundingClientRect(),cSvg=copy.querySelector('.gs-copy-icon').getBoundingClientRect(),kSvg=copy.querySelector('.gs-copy-check').getBoundingClientRect(),sSvg=show.querySelector('svg').getBoundingClientRect();
-   copy.click();await pause(20);
+   copy.click();await pause(200);
    const copiedStyle=getComputedStyle(copy);
+   const copyIconOpacity=parseFloat(getComputedStyle(copy.querySelector('.gs-copy-icon')).opacity);
+   const checkIconOpacity=parseFloat(getComputedStyle(copy.querySelector('.gs-copy-check')).opacity);
    const accentProbe=document.createElement('span');accentProbe.style.cssText='background:var(--accent);color:var(--bg);';document.body.append(accentProbe);
    const accentBg=getComputedStyle(accentProbe).backgroundColor,accentFg=getComputedStyle(accentProbe).color;
    accentProbe.remove();
@@ -321,17 +429,32 @@ test('issue #249: Export Data Backup Passphrase buttons have uniform sizing, spa
     evenGaps:Math.abs(gap1-gap2)<0.5&&gap1>=3,
     insideInput:gr.top>=ir.top+1&&gr.bottom<=ir.bottom-1&&sr.right<=ir.right-1,
     centeredMorph:Math.abs((cSvg.left+cSvg.width/2)-(kSvg.left+kSvg.width/2))<1&&Math.abs((cSvg.top+cSvg.height/2)-(kSvg.top+kSvg.height/2))<1,
+    noCrossover:!copy.classList.contains('gs-control-feedback')&&copyIconOpacity===0&&checkIconOpacity===1,
     themeHighlight:copiedStyle.backgroundColor===accentBg&&copiedStyle.color===accentFg
    });
    input.dispatchEvent(new Event('input'));
   }
- `,{withProfiles:true,configured:false,profilesEnabled:true,live:true});
+  // Verify 125% UI scale export dialog keeps contained internal scrolling and zero footer overlap.
+  window.GameShelfTheme.preview('classic');
+  uiScale=1.25;applyUIScale();await pause(40);
+  const dlg=$('export-dialog'),body=dlg.querySelector('.gs-export-body'),actions=dlg.querySelector('.gs-export-actions');
+  const dr=dlg.getBoundingClientRect(),br=body.getBoundingClientRect(),ar=actions.getBoundingClientRect();
+  result.scale125={
+   dialogOverflowY:getComputedStyle(dlg).overflowY,
+   bodyScrolls:body.scrollHeight>body.clientHeight,
+   actionsBelowBody:ar.top>=br.bottom-1,
+   actionsInsideDialog:ar.bottom<=dr.bottom+1,
+   dialogFitsViewport:dr.height<=window.innerHeight+2
+  };
+ `,{withProfiles:true,configured:false,profilesEnabled:true,live:true,height:768});
  for(const row of r.themes){
   assert.equal(row.uniformBtns,true,JSON.stringify(row));
   assert.equal(row.uniformSvgs,true,JSON.stringify(row));
   assert.equal(row.evenGaps,true,JSON.stringify(row));
   assert.equal(row.insideInput,true,JSON.stringify(row));
   assert.equal(row.centeredMorph,true,JSON.stringify(row));
+  assert.equal(row.noCrossover,true,JSON.stringify(row));
   assert.equal(row.themeHighlight,true,JSON.stringify(row));
  }
+ assert.deepEqual(r.scale125,{dialogOverflowY:'hidden',bodyScrolls:true,actionsBelowBody:true,actionsInsideDialog:true,dialogFitsViewport:true});
 });

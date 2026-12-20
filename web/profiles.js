@@ -1688,6 +1688,8 @@
     const value=await request('/api/profiles');
     return {
       available:value.hasProfileData||value.profiles?.some(p=>!p.standaloneGuardian),
+      enabled:!!value.enabled,
+      guardianConfigured:!!value.guardianConfigured,
       defaultChecked:!!value.enabled,
       canSkip:!value.enabled&&value.backupRequiresPassphrase===false
     };
