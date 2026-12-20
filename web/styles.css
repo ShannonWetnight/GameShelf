@@ -1186,18 +1186,7 @@ input[type="checkbox"]:disabled { cursor: not-allowed; }
   .gs-has-tooltip::after { display: none; }
   .gs-card .gs-card-actions { opacity: 1; pointer-events: auto; align-items: flex-end; padding-bottom: 1rem; }
   .gs-grid.list-view .gs-card .gs-card-actions { opacity: 1; pointer-events: auto; }
-
-  .gs-grid.gs-spotlight .gs-card .gs-card-actions { display: none; }
-
   .gs-grid.gs-spotlight .gs-card .gs-card-cover img { filter: none; }
-  .gs-spotlight-tools { display: flex; gap: 0.75rem; }
-  .gs-spotlight-tools .gs-card-info {
-    position: static;
-    width: 44px;
-    height: 44px;
-    border-width: 1px;
-  }
-  .gs-spotlight-tools .gs-icon-button { width: 44px; height: 44px; }
 }
 
 .gs-button {
@@ -2199,17 +2188,6 @@ body:not(.gs-show-placeholders) .gs-grid.gs-spotlight .gs-no-cover .gs-card-cove
     opacity: 1;
     pointer-events: auto;
     transform: none;
-  }
-  .gs-grid.gs-spotlight .gs-card .gs-favorite-star {
-    top: 8px;
-    left: 8px;
-    border-radius: 50%;
-    background: color-mix(in srgb, var(--icon-background) 80%, transparent) !important;
-    backdrop-filter: blur(6px);
-    -webkit-backdrop-filter: blur(6px);
-  }
-  .gs-grid.gs-spotlight .gs-card[data-favorite="false"] .gs-favorite-star {
-    color: var(--text) !important;
   }
 }
 
@@ -3388,46 +3366,30 @@ body.gs-needs-setup{height:calc(100dvh / var(--ui-scale));min-height:0;overflow:
   }
   .gs-network-editor-actions { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .gs-network-editor-actions #network-test { grid-column: 1 / -1; width: 100%; }
+  html {
+    background: var(--bg);
+  }
+  body {
+    background-size: 100% 100vh;
+    background-size: 100% 100lvh;
+    background-position: top center;
+  }
+  .gs-weather-canvas {
+    inset: 0 0 auto 0;
+    height: 100vh;
+    height: 100lvh;
+  }
 }
 @media (max-width: 680px), (hover: none) {
-  .gs-spotlight-actions {
-    padding: 0.4rem 0.75rem;
-    border-radius: var(--radius-lg);
-    border: 1px solid var(--border-subtle);
-    background: color-mix(in srgb, var(--bg-elevated) 86%, transparent);
-    backdrop-filter: blur(10px);
-    -webkit-backdrop-filter: blur(10px);
-    box-shadow: var(--shadow-soft);
-    gap: 0.35rem;
+  .gs-spotlight-nav :is(.gs-view-toggle, .gs-board-trail) {
+    filter: drop-shadow(0 1px 4px color-mix(in srgb, var(--bg) 85%, transparent));
   }
-  .gs-spotlight-tools {
-    width: 100%;
-    align-items: center;
-    justify-content: center;
-    gap: 0.5rem;
-    padding-bottom: 0.35rem;
-    border-bottom: 1px solid color-mix(in srgb, var(--border-subtle) 65%, transparent);
-  }
-  .gs-spotlight-tools .gs-card-cart {
-    width: 44px;
-    height: 44px;
-  }
-  .gs-spotlight-tools #spotlight-download { order: 0; }
-  .gs-spotlight-tools #spotlight-cart { order: 1; }
-  .gs-spotlight-tools #spotlight-info { order: 2; }
-  .gs-spotlight-actions :is(.gs-icon-button, .gs-card-info, .gs-card-cart, .gs-view-toggle) {
+  .gs-spotlight-nav .gs-view-toggle {
     color: var(--text) !important;
   }
-  .gs-spotlight-actions .gs-board-trail {
-    width: clamp(18px, 11vw, 48px);
+  .gs-spotlight-nav .gs-board-trail {
+    width: clamp(18px, 12vw, 56px);
     opacity: 0.72;
-  }
-}
-@media (hover: none) and (max-height: 460px) {
-  .gs-spotlight-tools {
-    width: auto;
-    padding-bottom: 0;
-    border-bottom: 0;
   }
 }
 @media (max-width: 680px) {
@@ -3453,7 +3415,7 @@ body.gs-needs-setup{height:calc(100dvh / var(--ui-scale));min-height:0;overflow:
     gap: 12px;
   }
   .gs-grid.gs-spotlight {
-    --pick-width: min(74%, clamp(112px, calc((100dvh - 340px) * 2 / 3 / var(--ui-scale, 1)), 272px));
+    --pick-width: min(74%, clamp(112px, calc((100dvh - 280px) * 2 / 3 / var(--ui-scale, 1)), 272px));
   }
   .gs-grid.list-view .gs-card {
     flex-direction: column;
@@ -3537,6 +3499,5 @@ body.gs-needs-setup{height:calc(100dvh / var(--ui-scale));min-height:0;overflow:
 }
 @media (hover: none) and (max-height: 460px) {
   .gs-spotlight-actions { flex-direction: row; flex-wrap: wrap; justify-content: center; gap: 0.5rem 0.75rem; }
-  .gs-spotlight-tools { width: auto; padding-bottom: 0; border-bottom: 0; }
   .gs-grid.gs-spotlight { --pick-width: min(74%, clamp(56px, calc(20dvh / var(--ui-scale, 1)), 180px)); }
 }

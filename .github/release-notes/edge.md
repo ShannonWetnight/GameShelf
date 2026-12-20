@@ -61,7 +61,7 @@
 
 ## Fixed
 
-- Fixed mobile grid, list, and dice-roll layouts by restoring symmetric horizontal margins, visible touch favorite stars, aligned card actions, tighter list cards, and a high-contrast spotlight control dock that stays clear of the header on short screens.
+- Fixed mobile grid, list, and dice-roll layouts by restoring symmetric horizontal margins, visible touch favorite stars, aligned card actions, tighter list cards, a desktop-matching spotlight layout that stays clear of the header on short screens, and fixed-height mobile backgrounds that do not shift during scroll.
 - Restored `GAMESHELF_ADDR` so upgrades preserve custom listener addresses and existing container port mappings.
 
 - Turning off Family Profiles now clears lingering PIN locks and sessions across shared-shelf settings, excludes saved profiles from shared-shelf exports with a clear disable warning, uses the Guardian shield icon next to Guardian-protected settings, and uses a Guardian PIN Required selector for out-of-band Guardian approvals and re-enablement (skipping selection when a Guardian is already signed in).
