@@ -37,7 +37,7 @@ for(const second of [false,true])test('setup offers regular profiles repeatedly 
  assert.deepEqual(r.saved,[['Pat',true],...(second?[['Sam',true]]:[]),['Alex',false],['Jordan',false]]);
 });
 test('setup tour shows checked state and the PIN toggle stays centered through wizard motion',()=>{
- for(const width of [320,390,1280]){
+ for(const [width,renderDelay] of [[320,0],[390,0],[1280,0],[1280,350]]){
   const r=fullUI(`
    $('setup-next').click();await pause(300);
    const tour=$('setup-tour'),label=tour.nextElementSibling;
@@ -55,7 +55,15 @@ test('setup tour shows checked state and the PIN toggle stays centered through w
    const pin=$('wizard-require-pin'),fields=$('wizard-pin-fields');
    const center=e=>{const b=e.getBoundingClientRect();return b.y+b.height/2;};
    const y=center(pin);result.center=Math.abs(y-center(pin.nextElementSibling));
-   pin.click();await pause(300);
+   pin.click();
+   if(${renderDelay}){
+    // Reproduce a busy renderer outlasting the former fixed 300ms sample.
+    const sampledAfter=pause(300);
+    const blockedUntil=performance.now()+${renderDelay};
+    while(performance.now()<blockedUntil){}
+    await sampledAfter;
+   }
+   await waitForUI(()=>fields.getAnimations().length===0,'PIN hide animation completion');
    result.off=getComputedStyle(fields).visibility==='hidden'&&$('wizard-new-pin').disabled;
    result.shift=Math.abs(y-center(pin));
    pin.click();result.reveal=moving('wizard-pin-fields');
@@ -64,8 +72,8 @@ test('setup tour shows checked state and the PIN toggle stays centered through w
    window.matchMedia=q=>q.includes('prefers-reduced-motion')?{matches:true}:media(q);
    pin.click();result.reduced=moving('wizard-pin-fields');$('wizard-back').click();result.reducedBack=moving('wizard-step-1');
   `,{width,configured:false,setup:true,withProfiles:true,live:true,motion:1});
-  assert.ok(r.tour&&r.off&&r.center<1&&r.shift<1,JSON.stringify({width,...r}));
-  assert.ok(r.next&&r.back&&r.reveal&&!r.reduced&&!r.reducedBack,JSON.stringify({width,...r}));
+  assert.ok(r.tour&&r.off&&r.center<1&&r.shift<1,JSON.stringify({width,renderDelay,...r}));
+  assert.ok(r.next&&r.back&&r.reveal&&!r.reduced&&!r.reducedBack,JSON.stringify({width,renderDelay,...r}));
  }
 });
 test('setup Finish preserves validation and skips transient progress and welcome notices',()=>{
