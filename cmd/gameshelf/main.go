@@ -75,6 +75,7 @@ var (
 )
 
 func main() {
+	addr := gameShelfAddress()
 	settings := initializeServerSettings()
 	rootDir = settings.RootDir
 	rootDirs = libraryRoots(settings)
@@ -83,7 +84,7 @@ func main() {
 
 	if needsFirstSetup(settings) {
 		setupRequired.Store(true)
-		log.Print("Welcome to GameShelf. Open port 8080 to choose your library folders.")
+		log.Printf("Welcome to GameShelf. Open GameShelf at %s to choose your library folders.", addr)
 	} else if !hasLibrary(settings) {
 		logEvent("system", "Library setup deferred; add locations in Advanced Settings")
 	} else if len(settings.Sources) > 0 {
@@ -109,13 +110,18 @@ func main() {
 	fileServer := http.FileServer(http.FS(webFS))
 	mux.Handle("/", frontendAssets(fileServer))
 
-	addr := ":8080"
-
 	logEvent("system", "GameShelf serving %s on %s", rootDir, addr)
 	httpServer := newGameShelfHTTPServer(addr, loggingMiddleware(setupGate(profileGate(accessGate(mux)))))
 	if err := serveShelf(httpServer); err != nil && err != http.ErrServerClosed {
 		log.Fatal(err)
 	}
+}
+
+func gameShelfAddress() string {
+	if addr := os.Getenv("GAMESHELF_ADDR"); addr != "" {
+		return addr
+	}
+	return ":8080"
 }
 
 func newGameShelfHTTPServer(addr string, handler http.Handler) *http.Server {
