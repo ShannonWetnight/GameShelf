@@ -20,10 +20,11 @@
       const context = canvas.getContext('2d');
       if (!context) {splashCanvas?.remove();return { move() {}, refresh() {}, stop() {} };}
       function resize() {
-        const bounds = viewport ? (getComputedStyle(canvas).position === 'fixed' ? canvas.getBoundingClientRect() : null) : host.getBoundingClientRect();
+        const mobile = viewport && typeof matchMedia === 'function' && matchMedia('(max-width: 680px), (pointer: coarse)').matches;
+        const bounds = viewport ? (mobile && typeof getComputedStyle === 'function' && getComputedStyle(canvas).position === 'fixed' ? canvas.getBoundingClientRect() : null) : host.getBoundingClientRect();
         const nextWidth = Math.max(1, Math.round(bounds?.width || (viewport ? innerWidth : 1)));
         const nextHeight = Math.max(1, Math.round(bounds?.height || (viewport ? innerHeight : 1)));
-        if (nextWidth === width && nextHeight === height) return false;
+        if (mobile && nextWidth === width && nextHeight === height) return false;
         width = nextWidth;
         height = nextHeight;
         canvas.width = width * ratio; canvas.height = height * ratio;

@@ -636,10 +636,11 @@
     const rate = () => motion.matches || host.classList.contains('gs-no-animations') ? 0 : speed();
 
     function resize() {
-      const box = getComputedStyle(canvas).position === 'fixed' ? canvas.getBoundingClientRect() : null;
+      const mobile = typeof matchMedia === 'function' && matchMedia('(max-width: 680px), (pointer: coarse)').matches;
+      const box = mobile && typeof getComputedStyle === 'function' && getComputedStyle(canvas).position === 'fixed' ? canvas.getBoundingClientRect() : null;
       const nextWidth = Math.max(1, Math.round(box?.width || innerWidth));
       const nextHeight = Math.max(1, Math.round(box?.height || innerHeight));
-      if (nextWidth === width && nextHeight === height) return;
+      if (mobile && nextWidth === width && nextHeight === height) return;
       width = nextWidth;
       height = nextHeight;
       // Limit the backing store to about four megapixels, including on 4K displays.

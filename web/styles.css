@@ -3380,19 +3380,14 @@ body.gs-needs-setup{height:calc(100dvh / var(--ui-scale));min-height:0;overflow:
     height: 100lvh;
   }
 }
-@media (max-width: 680px), (hover: none) {
+@media (max-width: 680px) {
   .gs-spotlight-nav :is(.gs-view-toggle, .gs-board-trail) {
     filter: drop-shadow(0 1px 4px color-mix(in srgb, var(--bg) 85%, transparent));
-  }
-  .gs-spotlight-nav .gs-view-toggle {
-    color: var(--text) !important;
   }
   .gs-spotlight-nav .gs-board-trail {
     width: clamp(18px, 12vw, 56px);
     opacity: 0.72;
   }
-}
-@media (max-width: 680px) {
   :root button#scroll-to-top.gs-scroll-to-top {
     right: 1rem;
     bottom: 1rem;
