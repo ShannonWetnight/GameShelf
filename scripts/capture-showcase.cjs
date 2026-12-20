@@ -20,6 +20,7 @@
  *
  * Usage:
  *   node scripts/capture-showcase.cjs
+ *   node scripts/capture-showcase.cjs --video --output-dir reports/trailer
  *   node scripts/capture-showcase.cjs --readme-stills
  *   node scripts/capture-showcase.cjs --library-dir "D:\\Games\\DRM-Free"
  *   node scripts/capture-showcase.cjs --library-dir "/mnt/nas/pc" --library-dir "/mnt/nas/indie"
@@ -45,6 +46,7 @@ function printHelp() {
       '  --library-dir <path>   Scan a real local game folder (repeatable for multiple libraries).',
       '                         When omitted, uses the bundled 100-game demo catalog and WebP covers.',
       '  --output-dir <path>    Destination directory for showcase media (default: ./images).',
+      '  --video                Also score and render a 30 fps MP4 (requires numpy and imageio-ffmpeg).',
       '  --readme-stills        Capture setup, profiles, dice, and all theme options without rebuilding the GIF.',
       '  --onboarding-stills    Refresh only the setup and Family Profiles screenshots.',
       '  --width <px>           Output width in pixels (default: 1920).',
@@ -73,6 +75,8 @@ function parseArgs(argv) {
     if (arg === '-h' || arg === '--help') {
       printHelp();
       process.exit(0);
+    } else if (arg === '--video') {
+      opts.video = true;
     } else if (arg === '--readme-stills') {
       opts.readmeStills = true;
     } else if (arg === '--onboarding-stills') {
@@ -118,6 +122,9 @@ function parseArgs(argv) {
   }
   if (!Number.isFinite(opts.scale) || opts.scale < 1 || opts.scale > 3) {
     throw new Error(`Invalid --scale: ${opts.scale}`);
+  }
+  if (opts.video && (opts.outputDir === DEFAULT_OUTPUT_DIR || opts.readmeStills || opts.width % 2 || opts.height % 2)) {
+    throw new Error('--video requires an alternate --output-dir, even dimensions and a full capture');
   }
   return opts;
 }
@@ -957,11 +964,11 @@ async function captureShowcaseFrames(cdp, baseUrl, model, rawDir, opts) {
     await delay(350);
   }
 
-  async function snap(scene, durationMs, tag = null) {
+  async function snap(scene, tag = null) {
     if (frames.at(-1)?.scene !== scene) process.stdout.write(`Capturing ${scene}\n`);
     const file = path.join(rawDir, `frame_${String(frameIndex++).padStart(4, '0')}.png`);
     await cdp.screenshot(page.sessionId, file);
-    frames.push({ file, scene, duration: durationMs });
+    frames.push({ file, scene });
     if (tag) stills[tag] = file;
     return file;
   }
@@ -1011,17 +1018,6 @@ async function captureShowcaseFrames(cdp, baseUrl, model, rawDir, opts) {
       page.sessionId
     );
 
-    // Use the README icon against the Classic navy and amber palette.
-    const icon = fs.readFileSync(path.join(DEFAULT_OUTPUT_DIR, 'gameshelf_icon.png')).toString('base64');
-    await run(`(async () => {
-      document.body.innerHTML = '<img width="176"><h1>GameShelf <span>v2.2</span></h1><div>Your games. Your shelf.</div>';
-      const style = document.createElement('style');
-      style.textContent = 'body{margin:0;height:100vh;display:grid;place-content:center;justify-items:center;background:radial-gradient(ellipse at 50% 42%,#1c2b45,#0b1220 72%);color:#edf3ff;font:30px system-ui}h1{margin:18px 0 6px;font-size:76px;letter-spacing:-2px}span{color:#ffbf48}div{color:#c2cfe2;letter-spacing:1px}';
-      document.head.append(style);
-      document.images[0].src = 'data:image/png;base64,${icon}';
-      await document.images[0].decode();
-    })()`);
-    await snap('intro', 1900);
     await cdp.send('Page.navigate', { url: baseUrl + '/' }, page.sessionId);
     await cdp.waitFor(page.sessionId, `document.readyState === 'complete' && location.protocol === 'http:'`, 'sign-in page');
     // The signed-out wallpaper has its own decorative cases. Keep only its glow.
@@ -1044,14 +1040,8 @@ async function captureShowcaseFrames(cdp, baseUrl, model, rawDir, opts) {
     })()`);
     await cdp.moveMouse(page.sessionId, 40, 40);
     await delay(120);
-    await snap('profiles', 1800, 'profiles');
+    await snap('profiles', 'profiles');
 
-    const firstTile = await centerOf('#profile-picker-list .gs-profile-tile');
-    if (firstTile) {
-      await cdp.moveMouse(page.sessionId, firstTile.x, firstTile.y);
-      await delay(140);
-      await snap('profiles', 550);
-    }
     // Sign in through the fixture endpoint and boot a fresh Guardian shelf.
     await cdp.moveMouse(page.sessionId, 20, 200);
     await run(`(async () => {
@@ -1092,20 +1082,25 @@ async function captureShowcaseFrames(cdp, baseUrl, model, rawDir, opts) {
       const columns = await run(`getComputedStyle(document.querySelector('.gs-grid')).gridTemplateColumns.split(' ').length`);
       if (columns !== 6) throw Error('Expected six shelf columns, got ' + columns);
     }
-    const classicFullFile = await snap('library-grid', 1500);
+    const classicFullFile = await snap('library-grid');
     themeQuadFrames.classic = classicFullFile;
 
     const heroCardPos = await centerOf(`.gs-card[data-id="${heroGame.id}"]`);
     if (heroCardPos) {
       await cdp.moveMouse(page.sessionId, heroCardPos.x, heroCardPos.y);
       await delay(180);
-      await snap('library-grid', 700);
+      const target = await centerOf(`.gs-card[data-id="${heroGame.id}"] .gs-card-download`);
+      if (target) {
+        await cdp.moveMouse(page.sessionId, target.x, target.y);
+        await delay(250);
+        await snap('download');
+      }
     }
 
     await cdp.moveMouse(page.sessionId, 16, 220);
     // Open Sort & Library View selector showing cached online health per library
     await click('sort-button');
-    await snap('library-grid', 950);
+    await snap('library-grid');
     if (model.libraries.length > 1) {
       // Edge labels cached status as text. Pair it with the same status dot
       // used by Library Health, including when the menu rebuilds after a click.
@@ -1123,12 +1118,12 @@ async function captureShowcaseFrames(cdp, baseUrl, model, rawDir, opts) {
         showHealth();
       })()`);
       await click('library-view');
-      await snap('library-grid', 1300, 'library');
+      await snap('library-grid', 'library');
       for (const index of [1, 2]) {
         await run(`document.querySelector('#library-view-select').children[${index}].click()`);
         await delay(350);
         await cdp.waitFor(page.sessionId, `!document.querySelector('#library-menu').hidden`, 'open library menu');
-        await snap('library-grid', 900);
+        await snap('library-grid');
       }
       await run(`document.querySelector('#library-view-select').firstElementChild.click()`);
     } else {
@@ -1145,7 +1140,7 @@ async function captureShowcaseFrames(cdp, baseUrl, model, rawDir, opts) {
       5000
     );
     await delay(140);
-    await snap('library-health', 1250);
+    await snap('library-health');
     await cdp.eval(page.sessionId, `document.getElementById('health-dialog')?.close()`);
     await delay(200);
 
@@ -1171,7 +1166,7 @@ async function captureShowcaseFrames(cdp, baseUrl, model, rawDir, opts) {
       await cdp.moveMouse(page.sessionId, firstListRow.x, firstListRow.y);
       await delay(140);
     }
-    await snap('list-view', 950);
+    await snap('list-view');
 
     for (let i = 1; i <= searchTerm.length; i++) {
       const partial = searchTerm.slice(0, i);
@@ -1198,7 +1193,7 @@ async function captureShowcaseFrames(cdp, baseUrl, model, rawDir, opts) {
         await cdp.moveMouse(page.sessionId, topVisibleRow.x, topVisibleRow.y);
         await delay(90);
       }
-      await snap('list-view', i === searchTerm.length ? 1150 : 320);
+      await snap('list-view');
     }
 
     // Clear search and return to Grid View
@@ -1238,21 +1233,17 @@ async function captureShowcaseFrames(cdp, baseUrl, model, rawDir, opts) {
       await run(`Promise.all([...document.querySelectorAll('.gs-shuffle-face img')].map(img => img.decode().then(() => true)))`);
       for (let step = 0; step < 18; step++) {
         await run(`for (const a of deckMotion) a.currentTime = a.effect.getTiming().duration * ${step / 18}`);
-        await snap('dice-shuffle', 80);
+        await snap('dice-shuffle');
       }
       await run('window.finishShuffle()');
     }
     await delay(400);
-    await snap('dice-shuffle', 1200);
-    await click('roll-options');
-    await snap('dice-shuffle', 1450);
-    await run("document.querySelector('#roll-panel').hidePopover()");
-
+    await snap('dice-shuffle');
     // SCENE 5: Game Details + Cover Image Editor + Download Playlist
     // -----------------------------------------------------------------------
     await cdp.eval(page.sessionId, `document.getElementById('spotlight-info').click()`);
     await delay(260);
-    await snap('details', 1400);
+    await snap('details');
     await click('game-details-download-summary');
     if (heroGame.files.length) await cdp.waitFor(page.sessionId, `!!document.querySelector('#game-files-list a')`, 'file downloads');
     const download = await centerOf('#game-files-list a');
@@ -1260,22 +1251,22 @@ async function captureShowcaseFrames(cdp, baseUrl, model, rawDir, opts) {
       await cdp.moveMouse(page.sessionId, download.x, download.y);
       await delay(200);
     }
-    await snap('details', 1450);
+    await snap('details');
     await cdp.moveMouse(page.sessionId, 16, 220);
     await click('game-files-close');
 
     if (heroGame.hasCover) {
       await click('edit-game-cover');
       await cdp.waitFor(page.sessionId, `!document.getElementById('cover-editor-save').disabled`, 'cover preview');
-      await snap('details-editor', 500);
+      await snap('details-editor');
 
       // Smoothly adjust Cover Editor Zoom & Tilt so crop grid & live canvas respond
-      for (const [zoomVal, tiltVal, holdMs] of [
-        ['1.03', '-1', 90],
-        ['1.06', '-2', 90],
-        ['1.10', '-3', 90],
-        ['1.14', '-4', 90],
-        ['1.18', '-5', 1100],
+      for (const [zoomVal, tiltVal] of [
+        ['1.03', '-1'],
+        ['1.06', '-2'],
+        ['1.10', '-3'],
+        ['1.14', '-4'],
+        ['1.18', '-5'],
       ]) {
         await cdp.eval(
           page.sessionId,
@@ -1289,7 +1280,7 @@ async function captureShowcaseFrames(cdp, baseUrl, model, rawDir, opts) {
           })()`
         );
         await delay(90);
-        await snap('details-editor', holdMs);
+        await snap('details-editor');
       }
     }
 
@@ -1305,7 +1296,7 @@ async function captureShowcaseFrames(cdp, baseUrl, model, rawDir, opts) {
     await delay(220);
     await cdp.eval(page.sessionId, `document.getElementById('open-cart').click()`);
     await delay(240);
-    await snap('playlist', 1250);
+    await snap('playlist');
 
     await cdp.eval(page.sessionId, `document.getElementById('cart-dialog')?.close()`);
     await cdp.moveMouse(page.sessionId, 16, 220);
@@ -1314,18 +1305,11 @@ async function captureShowcaseFrames(cdp, baseUrl, model, rawDir, opts) {
     // -----------------------------------------------------------------------
     // SCENE 6: Guardian tools and settings.
     await click('profile-switcher');
-    await snap('profile-menu', 1300);
     await click('profile-menu-settings');
-    await snap('settings-basic', 1400);
     await click('settings-advanced');
-    await snap('settings', 1400);
-    await click('open-library-manager');
-    await snap('management', 1400);
-    await click('library-manager-close');
+    await snap('settings');
     await click('open-family-controls');
-    await snap('management', 1400);
-    await click('family-open-profiles');
-    await snap('profile-manager', 1600);
+    await snap('management');
     await run("for (const dialog of [...document.querySelectorAll('dialog[open]')].reverse()) dialog.close()");
     await delay(400);
 
@@ -1354,7 +1338,7 @@ async function captureShowcaseFrames(cdp, baseUrl, model, rawDir, opts) {
     await filterDemo('');
     for (const theme of ['light', 'dark']) {
       await switchThemeClean(theme);
-      themeQuadFrames[theme] = await snap('theme-' + theme, 1500);
+      themeQuadFrames[theme] = await snap('theme-' + theme);
     }
 
     // Keep the full shelf visible while showing seasonal effects.
@@ -1381,18 +1365,23 @@ async function captureShowcaseFrames(cdp, baseUrl, model, rawDir, opts) {
         if (!GameShelfSeasons.triggerSantaFlyby()) throw Error('Santa failed to launch');
       } finally { Math.random = random; }
     })()`);
-    // Let the complete flight play over the populated shelf.
+    // Preserve the full shelf for the still. Dissolve the foreground before
+    // the first drop so the entire path down to the tree stays visible.
+    await snap('winter-shelf');
+    const foreground = 'document.querySelector(".gs-main").style.opacity';
+    let sawDrop = false;
     let state;
-    for (let i = 0; i < 92; i++) {
-      state = await run('advanceWinter(165); GameShelfSeasons.winterState');
-      const tag = i === 26 ? 'winter' : null;
-      if (tag && width === 1536 && height === 864 &&
-          (!state.falling || !state.santa?.rudolph || state.santa.reindeer !== 9))
-        throw Error('Missed the gift drop: ' + JSON.stringify(state));
-      const file = await snap('theme-winter', 90, tag);
-      if (tag) themeQuadFrames.winter = file;
+    for (let i = 0; i < 270; i++) {
+      state = await run(`advanceWinter(56); ${foreground} = ${Math.max(0, 1 - i / 25)}; GameShelfSeasons.winterState`);
+      if (state.falling && state.santa?.rudolph && state.santa.reindeer === 9) sawDrop = true;
+      if (state.falling && !stills.winter) {
+        await run(`${foreground} = 1`);
+        themeQuadFrames.winter = await snap('winter-still', 'winter');
+        await run(`${foreground} = 0`);
+      }
+      await snap('theme-winter');
     }
-    if (state.santa || state.falling || state.gifts.length !== 8)
+    if (!sawDrop || state.santa || state.falling || state.gifts.length !== 8)
       throw Error('Incomplete Winter Frost delivery: ' + JSON.stringify(state));
 
     return { frames, stills, themeQuadFrames };
@@ -1519,9 +1508,10 @@ print('Saved '+str(len(captures))+' screenshots ('+str(len(themes))+' theme opti
 function encodeShowcaseOutputs(pythonBin, rawDir, captureResult, opts) {
   fs.mkdirSync(opts.outputDir, { recursive: true });
   const manifestPath = path.join(rawDir, 'manifest.json');
-  const encoderPath = path.join(rawDir, '_encode_showcase.py');
+  const encoderPath = path.join(__dirname, 'encode-showcase.py');
 
   const manifest = {
+    video: opts.video ? path.join(opts.outputDir, 'GameShelf-v2.2.mp4') : null,
     width: opts.width,
     height: opts.height,
     outputDir: opts.outputDir,
@@ -1531,254 +1521,6 @@ function encodeShowcaseOutputs(pythonBin, rawDir, captureResult, opts) {
   };
   fs.writeFileSync(manifestPath, JSON.stringify(manifest, null, 2), 'utf8');
 
-  const pyEncoder = `
-import json, os, shutil, subprocess, sys, sysconfig
-from math import pi, sin
-from pathlib import Path
-from PIL import Image, ImageDraw, ImageChops, ImageFont, ImageFilter
-
-manifest = json.loads(Path(sys.argv[1]).read_text(encoding='utf-8'))
-W, H = manifest['width'], manifest['height']
-out_dir = Path(manifest['outputDir'])
-
-def load_resized(path_str):
-    im = Image.open(path_str).convert('RGB')
-    if im.size != (W, H):
-        im = im.resize((W, H), Image.Resampling.LANCZOS)
-    return im
-
-def build_accent_seeded_palette(im, colors=255):
-    # Keep small status dots and profile badges vivid beside detailed artwork.
-    accents = [
-        (102, 197, 138),  # #66c58a healthy green dot
-        (101, 217, 140),  # #65d98c Child role badge
-        (255, 195, 79),   # #ffc34f Guardian gold
-        (112, 184, 255),  # #70b8ff Adult blue
-        (245, 158, 11),   # #f59e0b GameShelf amber
-        (237, 183, 72),   # #edb748 degraded yellow
-        (230, 107, 112),  # #e66b70 critical red
-        (255, 35, 54),    # #ff2336 Rudolph nose / ribbon red
-        (120, 239, 251),  # #78effb winter/neon cyan bulb
-    ]
-    # Reserve actual palette entries rather than relying on the cluster centers.
-    sample = im.copy()
-    sample.thumbnail((480, 270), Image.Resampling.BOX)
-    count = colors - len(accents)
-    pal = sample.quantize(colors=count, kmeans=1)
-    pal.putpalette(pal.getpalette()[:3 * count] + [c for color in accents for c in color])
-    return pal
-
-def selective_dither(im, pal, threshold=12):
-    clean = im.quantize(palette=pal, dither=Image.Dither.NONE)
-    error = ImageChops.difference(im, clean.convert('RGB')).convert('L')
-    art = error.point(lambda v: 255 if v >= threshold else 0)
-    textured = im.quantize(palette=pal, dither=Image.Dither.FLOYDSTEINBERG)
-    clean.paste(textured, mask=art)
-    return clean
-
-def save_lean_png(im, dest):
-    for colors in (256, 255, 216, 160, 128, 96, 80, 64):
-        pal = build_accent_seeded_palette(im, colors)
-        result = selective_dither(im, pal, 4) if colors == 256 else im.quantize(palette=pal, dither=0)
-        result.save(dest, format='PNG', optimize=True)
-        if dest.stat().st_size < 500000:
-            return
-    raise ValueError('PNG exceeds showcase budget: ' + str(dest))
-
-# 1. Save crisp static showcase stills
-for key, filename in [
-    ('profiles', 'showcase-profiles.png'),
-    ('library', 'showcase-library.png'),
-    ('winter', 'showcase-winter.png'),
-]:
-    src = manifest['stills'].get(key)
-    if src:
-        save_lean_png(load_resized(src), out_dir / filename)
-
-# 2. Assemble 2x2 real-screenshot Theme Showcase quad (showcase-themes.png)
-quad = manifest['themeQuad']
-canvas = Image.new('RGB', (W, H), '#0b1220')
-draw = ImageDraw.Draw(canvas)
-hw, hh = W // 2, H // 2
-for face in ('segoeuib.ttf', 'DejaVuSans-Bold.ttf', 'Arial Bold.ttf'):
-    try:
-        font = ImageFont.truetype(face, max(12, H // 45))
-        break
-    except OSError:
-        font = ImageFont.load_default()
-for i, (name, title) in enumerate([
-    ('classic', 'GameShelf Classic'), ('light', 'Light'),
-    ('dark', 'Dark'), ('winter', 'Winter Frost'),
-]):
-    x, y = i % 2 * hw, i // 2 * hh
-    tile = load_resized(quad[name]).resize((hw - 6, hh - 6), Image.Resampling.LANCZOS)
-    canvas.paste(tile, (x + 3, y + 3))
-    left, bottom = x + 24, y + hh - 24
-    right = left + draw.textlength(title, font=font) + 42
-    draw.rounded_rectangle((left, bottom - 48, right, bottom), 24, fill='#101b2e', outline='#52617a')
-    draw.text((left + 21, bottom - 26), title, font=font, anchor='lm', fill='#ffcc70')
-save_lean_png(canvas, out_dir / 'showcase-themes.png')
-
-# The shelf stays edge to edge. Cut closer for actions that otherwise occupy
-# a small part of the screen. Anchors are fractions of the available crop.
-def stage(entry):
-    scene = entry['scene']
-    scale, x, y = {
-        'intro': (1.23, .5, .5),
-        'library-health': (1.55, .5, .5),
-        'dice-shuffle': (1.42, .5, .23),
-        'details': (2, .5, .5),
-        'details-editor': (1.39, .5, .5),
-        'playlist': (1.76, .5, .5),
-        'profile-menu': (2.1, 1, 0),
-        'settings-basic': (1.41, .5, .5),
-        'settings': (1.07, .5, .5),
-        'management': (2.1, .5, .5),
-    }.get(scene, (1, .5, .5))
-    art = Image.open(entry['file']).convert('RGB')
-    dx, dy = (1-1/scale)*art.width, (1-1/scale)*art.height
-    box = (x*dx, y*dy, art.width-(1-x)*dx, art.height-(1-y)*dy)
-    return art.resize((W,H), Image.Resampling.LANCZOS, box=box)
-
-# The wipe writes each strip once. A full dissolve would re-encode every
-# detailed cover on every step. Use local palettes and keep unchanged pixels.
-def encode_gif(dest):
-    from PIL import GifImagePlugin
-    with dest.open('wb') as stream:
-        def write(tile, x, y, ms, first=False):
-            if first:
-                stream.writelines(GifImagePlugin.getheader(tile, info={'loop': 0})[0])
-            stream.writelines(GifImagePlugin.getdata(tile, (x, y), duration=ms,
-                disposal=1, transparency=255, include_color_table=not first))
-
-        previous = previous_scene = None
-        entries = manifest['frames']
-        winter_start = next(i for i,e in enumerate(entries) if e['scene'] == 'theme-winter')
-        for index, entry in enumerate(entries):
-            scene, duration = entry['scene'], entry['duration']
-            image = stage(entry)
-            change = scene != previous_scene
-            if change or scene in ('dice-shuffle', 'management', 'details'):
-                colors = 96 if scene in ('library-grid', 'profile-menu', 'dice-shuffle') else 144
-                palette = build_accent_seeded_palette(image, colors)
-            if previous is None:
-                write(image.quantize(palette=palette, dither=0), 0, 0, duration, True)
-            else:
-                delta = ImageChops.difference(image, previous)
-                r, g, b = delta.split()
-                # Tolerate tiny variations only while cards and flakes move.
-                # Compare all channels on the resting UI to prevent ghosting.
-                threshold = 0
-                if scene == 'dice-shuffle' and not change and duration <= 100:
-                    threshold = 14
-                flying = scene in ('theme-winter', 'landscape')
-                clearing = flying and 35 <= index-winter_start <= 43
-                if flying and not change:
-                    threshold = 12 if clearing else 41
-                distance = ImageChops.lighter(r, ImageChops.lighter(g, b))
-                changed = distance.point(lambda v: 255 if v > threshold else 0)
-                # The antialiased antlers and reins leave faint trails if they
-                # use the same change threshold as distant snow.
-                if flying and not change:
-                    flight = (0, round(.20*H), W, round(.43*H))
-                    changed.paste(distance.crop(flight).point(lambda v: 255 if v > 7 else 0), flight)
-                # Sample the full sky at a lower cadence than the moving team.
-                # Flashing lights, snow and the landscape need fewer updates.
-                if flying and not change and not clearing and (index-winter_start) % 4:
-                    focus = Image.new('L', (W,H))
-                    pen = ImageDraw.Draw(focus)
-                    pen.rectangle((0, .20*H, W, .43*H), fill=255)
-                    if scene == 'theme-winter' and index-winter_start >= 20:
-                        pen.rectangle((.76*W, .43*H, W, H), fill=255)
-                    changed = ImageChops.multiply(changed, focus)
-                bounds = changed.getbbox()
-                if not bounds:
-                    pause = Image.new('P', (1, 1), 255)
-                    pause.putpalette(palette.getpalette())
-                    write(pause, 0, 0, duration)
-                    continue
-                x, y, right, bottom = bounds
-                crop = image.crop(bounds)
-                tile = crop.quantize(palette=palette, dither=0)
-                tile.paste(255, mask=ImageChops.invert(changed.crop(bounds)))
-                # Let the sleigh keep moving as the shelf clears.
-                reveal = (change and scene != 'landscape') or scene in ('library-grid', 'management', 'settings', 'details')
-                if reveal:
-                    steps = 16 if change or scene != 'library-grid' else 10
-                    start = 0
-                    for step in range(1, steps + 1):
-                        t = step / steps
-                        end = round(tile.width * t * t * (3 - 2 * t))
-                        if end > start:
-                            write(tile.crop((start, 0, end, tile.height)), x + start, y,
-                                  duration if step == steps else 30)
-                            start = end
-                else:
-                    write(tile, x, y, duration)
-                image = Image.composite(image, previous, changed)
-            previous, previous_scene = image, scene
-        # Leave space for the snow to settle before the closing dissolve.
-        hold = Image.new('P', (1, 1), 255)
-        hold.putpalette(palette.getpalette())
-        write(hold, 0, 0, 650)
-        # Defocus the lights after the team exits, then bring the opening
-        # title back into focus, matching the first frame of the loop.
-        logo = stage(entries[0])
-        for i in range(1, 11):
-            t = i / 11
-            alpha = t*t*(3-2*t)
-            radius = 10 * sin(pi*t)**2
-            panel = Image.blend(previous, logo, alpha).filter(ImageFilter.GaussianBlur(radius))
-            pal = build_accent_seeded_palette(panel, 40)
-            q = panel.quantize(palette=pal, dither=0)
-            write(q, 0, 0, 110)
-        write(logo.quantize(palette=build_accent_seeded_palette(logo, 144), dither=0), 0, 0, 350)
-        stream.write(b';')
-
-# Only replace the published GIF once a complete encode fits the budget.
-scratch = Path(sys.argv[1]).parent
-source = scratch / 'full.gif'
-encode_gif(source)
-result = source
-if source.stat().st_size > 9500000:
-    binary = os.environ.get('GIFSICLE_BIN') or shutil.which('gifsicle')
-    if not binary:
-        for scheme in (sysconfig.get_default_scheme(), sysconfig.get_preferred_scheme('user')):
-            candidate = Path(sysconfig.get_path('scripts', scheme=scheme)) / ('gifsicle.exe' if os.name == 'nt' else 'gifsicle')
-            if candidate.is_file():
-                binary = str(candidate)
-                break
-    if not binary:
-        raise RuntimeError('Full HD compression needs Gifsicle. Install gifsicle-bin or set GIFSICLE_BIN.')
-    result = scratch / 'inline.gif'
-    for loss in (35, 55, 80):
-        subprocess.run([binary, '--lossy=' + str(loss), '-o', str(result), str(source)], check=True)
-        if result.stat().st_size <= 9500000:
-            break
-if result.stat().st_size >= 10000000:
-    raise ValueError('GIF exceeds GitHub inline budget')
-shutil.copyfile(result, out_dir / 'gameshelf_showcase.gif')
-
-summary = {}
-for name in [
-    'gameshelf_showcase.gif',
-    'showcase-profiles.png',
-    'showcase-library.png',
-    'showcase-themes.png',
-    'showcase-winter.png',
-]:
-    p = out_dir / name
-    if p.is_file():
-        im = Image.open(p)
-        summary[name] = {
-            'bytes': p.stat().st_size,
-            'size': list(im.size),
-            'frames': getattr(im, 'n_frames', 1),
-        }
-print(json.dumps(summary, indent=2))
-`;
-
-  fs.writeFileSync(encoderPath, pyEncoder, 'utf8');
   const run = spawnSync(pythonBin, [encoderPath, manifestPath], {
     encoding: 'utf8',
     timeout: 600000,
@@ -1848,6 +1590,7 @@ async function main() {
         `  - ${path.join(opts.outputDir, file)} (${info.size[0]}x${info.size[1]}, ${info.frames} frame(s), ${sizeLabel})\n`
       );
     }
+    if (opts.video) process.stdout.write(`Trailer: ${path.join(opts.outputDir, 'GameShelf-v2.2.mp4')}\n`);
     // The current README uses the full gallery, rather than the legacy GIF quad.
     await captureReadmeStills(cdp, httpSrv.baseUrl, model, rawDir, pythonBin, opts);
   } finally {
