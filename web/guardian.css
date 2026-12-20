@@ -262,24 +262,33 @@ body.gs-no-animations summary::before{transition:none;}
 #family-auto-profile-option:has(input:disabled),#profile-guardian-pin-option:has(input:disabled){opacity:.55;cursor:help;}
 :root body .gs-passphrase-input input{padding-right:116px!important;}
 .gs-passphrase-tools{position:absolute;right:5px;top:50%;transform:translateY(-50%);display:inline-flex;align-items:center;gap:4px;}
-.gs-passphrase-tool{position:relative;display:inline-grid;place-items:center;width:32px;height:32px;min-width:32px;min-height:32px;padding:0;margin:0;border:1px solid transparent;border-radius:calc(var(--radius-sm) - 2px);background:transparent;color:var(--text-muted);cursor:pointer;flex:none;box-sizing:border-box;transition:color .16s ease,background-color .16s ease,border-color .16s ease,transform .14s ease;}
-.gs-passphrase-tool:not(:disabled):hover{color:var(--accent);background:var(--accent-soft);}
-.gs-passphrase-tool:focus-visible{color:var(--accent);background:var(--accent-soft);outline:2px solid var(--accent);outline-offset:-1px;}
-.gs-passphrase-tool svg{width:18px;height:18px;display:block;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round;pointer-events:none;}
-.gs-passphrase-copy svg{position:absolute;inset:0;margin:auto;transition:opacity .18s ease,transform .18s ease;}
+.gs-passphrase-tool{position:relative;display:inline-grid;place-items:center;width:32px;height:32px;min-width:32px;min-height:32px;padding:0;margin:0;border:0;border-radius:calc(var(--radius-sm) - 2px);background:transparent;color:var(--text-muted);cursor:pointer;flex:none;box-sizing:border-box;transition:color .16s ease,background-color .16s ease,transform .14s ease;}
+.gs-passphrase-tool:not(:disabled):hover{color:var(--accent);background:transparent;}
+.gs-passphrase-tool:not(:disabled):hover svg{transform:scale(1.08);}
+.gs-passphrase-tool:focus-visible{color:var(--accent);background:transparent;outline:2px solid var(--accent);outline-offset:-2px;}
+.gs-passphrase-tool svg{width:18px;height:18px;display:block;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round;pointer-events:none;transition:transform .16s ease;}
+.gs-passphrase-copy svg{position:absolute;inset:0;margin:auto;transition:opacity .16s ease,transform .16s ease;}
 .gs-passphrase-copy .gs-copy-check{opacity:0;transform:scale(.5);stroke-width:2.2;}
-.gs-passphrase-copy.is-copied,.gs-passphrase-copy.is-copied:hover,.gs-passphrase-copy.is-copied:focus-visible{background:var(--accent);border-color:var(--accent);color:var(--bg);}
+.gs-passphrase-copy.is-copied,.gs-passphrase-copy.is-copied:hover,.gs-passphrase-copy.is-copied:focus-visible{background:var(--accent);color:var(--bg);}
+.gs-passphrase-copy.is-copied:hover svg{transform:scale(1);}
 .gs-passphrase-copy.is-copied:focus-visible{outline:2px solid var(--text);outline-offset:-2px;}
 .gs-passphrase-copy.is-copied .gs-copy-icon{opacity:0;transform:scale(.55);}
 .gs-passphrase-copy.is-copied .gs-copy-check{opacity:1;transform:scale(1);}
-@media(prefers-reduced-motion:reduce){.gs-passphrase-tool,.gs-passphrase-copy svg{transition:none;}}
-body.gs-no-animations .gs-passphrase-tool,body.gs-no-animations .gs-passphrase-copy svg{transition:none;}
-#export-dialog{width:min(620px,calc(100vw - 24px));}
+@media(prefers-reduced-motion:reduce){.gs-passphrase-tool,.gs-passphrase-tool svg,.gs-passphrase-copy svg{transition:none;}}
+body.gs-no-animations .gs-passphrase-tool,body.gs-no-animations .gs-passphrase-tool svg,body.gs-no-animations .gs-passphrase-copy svg{transition:none;}
+:root #export-dialog{width:min(620px,calc((100dvw - 24px)/var(--ui-scale)));max-height:calc((100dvh - 24px)/var(--ui-scale));box-sizing:border-box;overflow:hidden;}
+:root #export-dialog[open]{display:flex;flex-direction:column;}
+#export-dialog>.gs-settings-header,#export-dialog>#export-status,#export-dialog>.gs-export-actions{flex:none;}
+#export-dialog>.gs-export-actions{position:static;bottom:auto;margin-top:0;padding-block:12px 0;border-top:1px solid var(--border-subtle);background:transparent;}
+.gs-export-body{flex:1 1 auto;min-height:0;overflow-y:auto;overflow-x:hidden;overscroll-behavior:contain;padding:2px 6px 8px 2px;margin-inline:-2px -6px;box-sizing:border-box;}
+#export-dialog #export-options{max-height:none;overflow:visible;}
 #export-dialog .gs-export-section{margin:0 0 8px;}
 #export-dialog .gs-export-section:first-child{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,220px),1fr));}
 #export-dialog .gs-export-section:first-child .gs-settings-option{padding:6px 8px;border:0;}
 #export-dialog #export-profile-options{margin-block:8px;}
 #export-dialog #export-skip-option[hidden],#export-dialog #export-status:empty{display:none;}
+.gs-disable-warning-list{margin:10px 0;padding-left:1.25rem;display:grid;gap:6px;line-height:1.45;color:var(--text);}
+.gs-disable-warning-note{margin:8px 0 0;color:var(--text-muted);font-size:var(--type-help);line-height:1.45;}
 #export-dialog .gs-passphrase-requirements{display:flex;flex-wrap:wrap;justify-content:center;align-items:center;gap:5px 18px;max-width:440px;margin:6px auto 0;font-size:var(--type-compact);}
 @media(max-width:540px){
   #export-dialog .gs-passphrase-requirements{gap:5px 14px;max-width:100%;}

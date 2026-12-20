@@ -120,7 +120,7 @@ test('family toggle confirms export/restore/wipe warning and restores saved stat
   $('profiles-enabled').click();await waitForUI(()=>$('profiles-disable-dialog').open,'disable confirmation before denied save');
   $('profiles-disable-confirm').click();await waitForUI(()=>!$('profiles-enabled').disabled&&$('notification-text').textContent.includes('Configuration denied'),'restored after denied configuration');result.failed=profileState.enabled&&$('profiles-enabled').checked&&!$('profiles-enabled').disabled;result.message=$('notification-text').textContent;
  `,{withProfiles:true,configured:true,live:true});
- assert.match(r.warning,/export, restore, and wipe GameShelf/i);assert.equal(r.cancelledConfirm,true);assert.equal(r.cancelled,true);assert.equal(r.failed,true);assert.match(r.message,/Configuration denied/);
+ assert.match(r.warning,/export or restore[\s\S]*Wipe GameShelf/i);assert.equal(r.cancelledConfirm,true);assert.equal(r.cancelled,true);assert.equal(r.failed,true);assert.match(r.message,/Configuration denied/);
 });
 
 test('log checklist filters immediately, clears, and closes with Escape',()=>{

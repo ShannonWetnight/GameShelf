@@ -16,7 +16,17 @@
   let pendingPointer = null;
   const descriptions = new Map();
   const guardianTargets = new Set();
+  const openDialogStack = [];
   let nextDescription = 0;
+
+  function syncDialogStack(dialog) {
+    if (!dialog || dialog.tagName !== 'DIALOG') return;
+    const idx = openDialogStack.indexOf(dialog);
+    if (idx >= 0) openDialogStack.splice(idx, 1);
+    if (dialog.isConnected && dialog.open && !dialog.dataset.closing) {
+      openDialogStack.push(dialog);
+    }
+  }
 
   const tooltipSelector = '[title],[data-tooltip],[data-guardian-tooltip]';
 
@@ -117,7 +127,13 @@
     let hasRemovals = false;
     for (const record of records) {
       if (record.type === 'attributes') {
-        if (record.target.nodeType === 1) migrateItem(record.target);
+        if (record.target.nodeType === 1) {
+          if (record.attributeName === 'open' && record.target.tagName === 'DIALOG') {
+            syncDialogStack(record.target);
+          } else {
+            migrateItem(record.target);
+          }
+        }
       } else {
         for (const child of record.addedNodes) migrate(child);
         if (record.removedNodes.length) hasRemovals = true;
@@ -133,6 +149,10 @@
       for (const element of guardianTargets) {
         if (!element.isConnected || !element.dataset.guardianTooltip) guardianTargets.delete(element);
       }
+    }
+    if (anchor && isObscuredByModal(anchor)) {
+      hide();
+      return;
     }
     if (anchor && bubble.matches(':popover-open')) {
       const nextText = anchor.dataset.guardianTooltip || anchor.dataset.tooltip || associatedHelpText(anchor) || '';
@@ -167,8 +187,33 @@
     subtree: true,
     childList: true,
     attributes: true,
-    attributeFilter: ['title', 'data-tooltip', 'data-guardian-tooltip']
+    attributeFilter: ['title', 'data-tooltip', 'data-guardian-tooltip', 'open']
   });
+
+  for (const dialog of document.querySelectorAll('dialog[open]')) syncDialogStack(dialog);
+
+  function topModalDialog() {
+    for (let i = openDialogStack.length - 1; i >= 0; i--) {
+      const dialog = openDialogStack[i];
+      if (!dialog.isConnected || !dialog.open || dialog.dataset.closing) {
+        openDialogStack.splice(i, 1);
+      }
+    }
+    const allOpen = [...document.querySelectorAll('dialog[open]')].filter(dialog => !dialog.dataset.closing);
+    for (const dialog of allOpen) {
+      if (!openDialogStack.includes(dialog)) openDialogStack.push(dialog);
+    }
+    const modals = openDialogStack.filter(dialog => {
+      try { return dialog.matches(':modal'); } catch { return false; }
+    });
+    return (modals.length ? modals : openDialogStack).at(-1) || null;
+  }
+
+  function isObscuredByModal(element) {
+    if (!element) return false;
+    const top = topModalDialog();
+    return Boolean(top && !top.contains(element));
+  }
 
   function flushMutations() {
     const pending = observer.takeRecords();
@@ -189,13 +234,13 @@
   }
 
   function show(target, immediate = false, overrideText = '') {
-    if (suppressed(target)) return;
+    if (suppressed(target) || isObscuredByModal(target)) return;
     if (document.body.classList.contains('gs-hide-tooltips') && !target.dataset.guardianTooltip) return;
     anchor = target;
     anchorText = overrideText;
     clearTimeout(timer);
     timer = setTimeout(() => {
-      if (anchor !== target || !target.isConnected || suppressed(target)) return;
+      if (anchor !== target || !target.isConnected || suppressed(target) || isObscuredByModal(target)) return;
       const text = anchorText || target.dataset.guardianTooltip || target.dataset.tooltip || associatedHelpText(target);
       if (!text) return;
       bubble.textContent = text;
@@ -218,6 +263,7 @@
         guardianTargets.delete(element);
         continue;
       }
+      if (isObscuredByModal(element)) continue;
       const rect = element.getBoundingClientRect();
       if (rect.width > 0 && clientX >= rect.left && clientX <= rect.right && clientY >= rect.top && clientY <= rect.bottom) {
         target = element;

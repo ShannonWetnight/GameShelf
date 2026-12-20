@@ -75,7 +75,7 @@
   const guardians=(state.guardians||[]).length?state.guardians:(window.GameShelfProfiles?.guardians?.()||[]);
   if(!dialog||!list||guardians.length<2)return guardians[0]||null;
   if(note){
-   note.textContent=explainer||'Choose which GameShelf Guardian is authorizing this PIN.';
+   note.textContent=explainer||'This action requires permission from a GameShelf Guardian.';
    note.hidden=!note.textContent;
   }
   list.replaceChildren();
@@ -117,7 +117,15 @@
    if(actor&&actor.name){
     avatarEl.replaceChildren(makeAvatarNode(actor.avatar||(isGuardian?'builtin:ember-knight':'')));
     nameEl.textContent=actor.name;
-    roleEl.textContent=isGuardian?'GameShelf Guardian':'Personal Profile';
+    if(isGuardian){
+     roleEl.className='gs-role-badge gs-pin-actor-role';
+     roleEl.dataset.role='administrator';
+     roleEl.replaceChildren(guardianShieldMarkup(),document.createTextNode('GameShelf Guardian'));
+    }else{
+     roleEl.className='gs-pin-actor-role';
+     delete roleEl.dataset.role;
+     roleEl.textContent='Personal Profile';
+    }
     actorEl.hidden=false;
    }else{
     actorEl.hidden=true;
@@ -142,21 +150,24 @@
   actions=[...new Set(actions)];if(promptPromise){const prior=await promptPromise;return prior?ask(actions,force,options):false;}
   const required=force?actions:locked(actions);if(!required.length)return true;
   if(!state.configured){showNotification('An item requiring a PIN has been selected, but no PIN has been set.','error');return false;}
+  const activeProfile=window.GameShelfProfiles?.activeProfile?.()||null;
+  const pickerOpen=Boolean($('profile-picker')?.open);
+  const loggedInGuardian=profilesEnabled()&&!pickerOpen&&activeProfile?.usesGuardianPIN?(activeProfile.guardianID||'guardian-1'):'';
   const needsGuardian=Boolean(options?.requireGuardian||options?.guardianID||required.some(a=>requiresGuardian(a))||!state.personalPIN);
   let selectedGuardian=null;
   if(needsGuardian){
    let guardians=(state.guardians||[]).length?state.guardians:(window.GameShelfProfiles?.guardians?.()||[]);
    if(!guardians.length){await refresh().catch(()=>{});guardians=(state.guardians||[]).length?state.guardians:(window.GameShelfProfiles?.guardians?.()||[]);}
-   if(options?.guardianID){
-    selectedGuardian=guardians.find(g=>g.id===options.guardianID)||{id:options.guardianID,name:options.guardianID==='guardian-2'?'Guardian 2':'Guardian 1',avatar:'builtin:ember-knight'};
+   const preferredGuardianID=options?.guardianID||loggedInGuardian;
+   if(preferredGuardianID){
+    selectedGuardian=guardians.find(g=>g.id===preferredGuardianID)||{id:preferredGuardianID,name:(activeProfile?.usesGuardianPIN&&(activeProfile.guardianID||'guardian-1')===preferredGuardianID&&activeProfile.nickname)||(preferredGuardianID==='guardian-2'?'Guardian 2':'Guardian 1'),avatar:(activeProfile?.usesGuardianPIN&&(activeProfile.guardianID||'guardian-1')===preferredGuardianID&&activeProfile.avatar)||'builtin:ember-knight'};
    }else if(guardians.length===1){
     selectedGuardian=guardians[0];
    }else if(guardians.length>=2){
-    selectedGuardian=await chooseGuardian(options?.explainer||'Choose which GameShelf Guardian is authorizing this PIN.');
+    selectedGuardian=await chooseGuardian(options?.explainer||'This action requires permission from a GameShelf Guardian.');
     if(!selectedGuardian)return false;
    }
   }
-  const activeProfile=window.GameShelfProfiles?.activeProfile?.()||null;
   pinHandler=null;promptActions=required;promptGuardianID=selectedGuardian?.id||'';
   renderPinContext({
    isGuardian:needsGuardian,

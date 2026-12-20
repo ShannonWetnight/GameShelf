@@ -763,14 +763,14 @@ func handleAccessUnlock(w http.ResponseWriter, r *http.Request) {
 		} else if len(creds) == 1 {
 			targetGuardianSlot = creds[0].ID
 		} else {
-			writeAccessError(w, 400, "guardian_required", request.Actions, "Choose which GameShelf Guardian is authorizing this PIN.")
+			writeAccessError(w, 400, "guardian_required", request.Actions, "This action requires permission from a GameShelf Guardian.")
 			return
 		}
 	} else if view := profileView(r); view == nil {
 		if len(creds) == 1 {
 			targetGuardianSlot = creds[0].ID
 		} else {
-			writeAccessError(w, 400, "guardian_required", request.Actions, "Choose which GameShelf Guardian is authorizing this PIN.")
+			writeAccessError(w, 400, "guardian_required", request.Actions, "This action requires permission from a GameShelf Guardian.")
 			return
 		}
 	} else if view.Profile.UsesGuardianPIN {
