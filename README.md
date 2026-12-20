@@ -92,7 +92,7 @@ docker run -d \
 
 Keep the same `/data` volume across container recreations. To use host storage instead of a named volume, replace `gameshelf-data:/data` with `/your/app-data/gameshelf:/data` and grant write access to UID/GID `10001:10001`. Removing the volume deletes saved application data; recreating only the container does not.
 
-GameShelf always listens on **port 8080 inside the container**. Change only the host side if port 8080 is busy (for example `8090:8080`). No environment variables are required. To compare `latest` and `edge`, use separate container names, host ports, and `/data` volumes—never share a writable data volume between channels.
+GameShelf listens on **port 8080 inside the container** by default. To use another host port, change the host side of the mapping (for example `8090:8080`). Existing installs can keep a custom internal port with `GAMESHELF_ADDR`: for example, `GAMESHELF_ADDR=:8081` with `8081:8081`. The container side of the mapping must match the configured listener port. No environment variables are required for the default. To compare `latest` and `edge`, use separate container names, host ports, and `/data` volumes—never share a writable data volume between channels.
 
 ## Upgrade from v2.1.x
 
@@ -389,10 +389,11 @@ The container runs as unprivileged UID/GID **`10001:10001`**. Keep game mounts `
 | Environment Variable | Default | Purpose |
 | --- | --- | --- |
 | `GAMESHELF_ROOT` | Unset | Initial mapped library folder; optional when using interactive setup. |
+| `GAMESHELF_ADDR` | `:8080` | Server listen address; set to `:8081` to preserve an existing `8081:8081` port mapping. |
 | `GAMESHELF_IDENTITY_DIR` | Unset | Enables mTLS client-certificate HTTPS (`owner`/`member` access) from this read-only directory. |
 | `GAMESHELF_DATA_DIR` | `/data` | Writable application-data mount. |
 
-`GAMESHELF_ADDR` is unused (port is always `8080` internally). Legacy `GAMESHELF_REFRESH_INTERVAL` is read only as an initial compatibility default. Request headers time out after 10 seconds (1 MiB max), and idle keep-alive connections close after 2 minutes without capping streaming ZIP downloads or large backup uploads.
+Legacy `GAMESHELF_REFRESH_INTERVAL` is read only as an initial compatibility default. Request headers time out after 10 seconds (1 MiB max), and idle keep-alive connections close after 2 minutes without capping streaming ZIP downloads or large backup uploads.
 
 ### Client Certificates (mTLS)
 

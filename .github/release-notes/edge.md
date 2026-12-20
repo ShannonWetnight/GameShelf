@@ -61,6 +61,8 @@
 
 ## Fixed
 
+- Restored `GAMESHELF_ADDR` so upgrades preserve custom listener addresses and existing container port mappings.
+
 - Turning off Family Profiles now clears lingering PIN locks and sessions across shared-shelf settings, excludes saved profiles from shared-shelf exports with a clear disable warning, uses the Guardian shield icon next to Guardian-protected settings, and uses a Guardian PIN Required selector for out-of-band Guardian approvals and re-enablement (skipping selection when a Guardian is already signed in).
 - Export Data keeps its scroll area and footer cleanly contained at 125%+ UI scaling, removes copy-button icon crossover and shaded icon hovers, and prevents tooltips behind stacked modals from leaking through.
 - Manage Roles stays centered without shifting section borders on hover, and Guardian removal respects custom role colors.

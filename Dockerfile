@@ -89,7 +89,7 @@ USER 10001:10001
 # Docker creates writable state storage when no explicit /data mount is supplied.
 VOLUME ["/data"]
 
-# GameShelf always listens on 8080; Docker can map a different host port.
+# Default internal port; GAMESHELF_ADDR can override the listener address.
 EXPOSE 8080
 
 ENTRYPOINT ["/app/gameshelf"]

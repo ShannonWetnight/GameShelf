@@ -13,6 +13,22 @@ import (
 	"time"
 )
 
+func TestGameShelfAddress(t *testing.T) {
+	for _, addr := range []string{"", ":8081", "127.0.0.1:8081", "[::1]:8081"} {
+		t.Run(addr, func(t *testing.T) {
+			t.Setenv("GAMESHELF_ADDR", addr)
+			want := addr
+			if want == "" {
+				want = ":8080"
+			}
+			server := newGameShelfHTTPServer(gameShelfAddress(), http.NotFoundHandler())
+			if server.Addr != want {
+				t.Fatalf("listener address = %q, want %q", server.Addr, want)
+			}
+		})
+	}
+}
+
 func limitedHTTPServer(t *testing.T, handler http.Handler) *httptest.Server {
 	t.Helper()
 	s := httptest.NewUnstartedServer(handler)
