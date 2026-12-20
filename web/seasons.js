@@ -636,8 +636,13 @@
     const rate = () => motion.matches || host.classList.contains('gs-no-animations') ? 0 : speed();
 
     function resize() {
-      width = innerWidth;
-      height = innerHeight;
+      const mobile = typeof matchMedia === 'function' && matchMedia('(max-width: 680px), (pointer: coarse)').matches;
+      const box = mobile && typeof getComputedStyle === 'function' && getComputedStyle(canvas).position === 'fixed' ? canvas.getBoundingClientRect() : null;
+      const nextWidth = Math.max(1, Math.round(box?.width || innerWidth));
+      const nextHeight = Math.max(1, Math.round(box?.height || innerHeight));
+      if (mobile && nextWidth === width && nextHeight === height) return;
+      width = nextWidth;
+      height = nextHeight;
       // Limit the backing store to about four megapixels, including on 4K displays.
       const ratio = Math.min(window.devicePixelRatio || 1, 1.25, Math.sqrt(4000000 / (width * (height + (strand ? strandHeight : 0)))));
       canvas.width = width * ratio;
@@ -652,8 +657,9 @@
         landscape?.destroy?.();
         landscape = winterScene(ctx, width, height, ratio, strand, progress);
         const scale = teamScale(width);
+        const heightUnit = matchMedia('(max-width: 680px), (pointer: coarse)').matches && CSS?.supports?.('height', '100lvh') ? 'lvh' : '%';
         team.style.width = 300 * scale / width * 100 + '%';
-        team.style.height = 80 * scale / height * 100 + '%';
+        team.style.height = 80 * scale / height * 100 + heightUnit;
       }
       const count = Math.round(winter ? Math.min(260, Math.max(48, width * height / 6800))
                                      : Math.min(68, Math.max(16, width * height / 27000)));

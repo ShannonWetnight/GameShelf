@@ -120,6 +120,9 @@ body.gs-no-animations::before,body.gs-no-animations::after { animation:none !imp
 .gs-winter-strand {
   position:absolute;inset:auto 0 -25px;width:100%;height:48px;pointer-events:none;
 }
+@media (max-width: 680px) {
+  .gs-winter-strand { inset:auto 0 -17px;height:34px; }
+}
 .gs-needs-setup .gs-winter-strand { display:none; }
 /* Keep text readable against bright snow when list rows are transparent. */
 :root[data-theme="winter"] body.gs-list-view :is(.gs-season-canvas,.gs-winter-team) {
@@ -287,6 +290,20 @@ body.gs-no-animations::before,body.gs-no-animations::after { animation:none !imp
 
 /* Overscan the drifting mist so its rectangular edges never enter the viewport. */
 :root:is([data-theme="rain"],[data-theme="autumn"]) body::after{inset:-18%;width:auto;height:auto;}
+
+/* Keep mobile fixed background layers locked to the large viewport so URL-bar scroll collapses never shift the scene. */
+@media (max-width: 680px), (pointer: coarse) {
+  body::before, body::after, .gs-season-canvas, .gs-space-canvas {
+    inset: 0 0 auto 0;
+    height: 100vh;
+    height: 100lvh;
+  }
+  :root:is([data-theme="rain"],[data-theme="autumn"]) body::after {
+    inset: -18% -18% auto -18%;
+    height: 136vh;
+    height: 136lvh;
+  }
+}
 
 /* A single outer clip keeps hover trays and every cover shape inside smooth corners. */
 :root body .gs-grid .gs-card{border-radius:18px;overflow:hidden;isolation:isolate;}
