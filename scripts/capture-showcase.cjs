@@ -46,6 +46,7 @@ function printHelp() {
       '                         When omitted, uses the bundled 100-game demo catalog and WebP covers.',
       '  --output-dir <path>    Destination directory for showcase media (default: ./images).',
       '  --readme-stills        Capture setup, profiles, dice, and all theme options without rebuilding the GIF.',
+      '  --onboarding-stills    Refresh only the setup and Family Profiles screenshots.',
       '  --width <px>           Output width in pixels (default: 1920).',
       '  --height <px>          Output height in pixels (default: 1080).',
       '  --scale <factor>       Supersampling deviceScaleFactor for CDP capture (default: 1.5).',
@@ -74,6 +75,9 @@ function parseArgs(argv) {
       process.exit(0);
     } else if (arg === '--readme-stills') {
       opts.readmeStills = true;
+    } else if (arg === '--onboarding-stills') {
+      opts.readmeStills = true;
+      opts.onboardingOnly = true;
     } else if (/^--(library|output)-dir(?:=|$)/.test(arg)) {
       const [flag] = arg.split('=', 1);
       const value = arg === flag ? argv[++i] : arg.slice(flag.length + 1);
@@ -440,6 +444,16 @@ class CdpSession {
     const { sessionId } = await this.send('Target.attachToTarget', { targetId, flatten: true });
     await this.send('Page.enable', {}, sessionId);
     await this.send('Runtime.enable', {}, sessionId);
+    const page = { browserContextId, targetId, sessionId };
+    await this.setViewport(page, { width, height, scale });
+    return page;
+  }
+
+  async setViewport(page, { width, height, scale }) {
+    // Match the actual window to the emulated viewport. Onboarding uses their
+    // ratio to account for browser zoom; Chrome's default 780px window distorts it.
+    const { windowId } = await this.send('Browser.getWindowForTarget', { targetId: page.targetId });
+    await this.send('Browser.setWindowBounds', { windowId, bounds: { width, height } });
     await this.send(
       'Emulation.setDeviceMetricsOverride',
       {
@@ -447,12 +461,11 @@ class CdpSession {
         height,
         deviceScaleFactor: scale,
         mobile: false,
-        screenWidth: 1920,
-        screenHeight: 1080,
+        screenWidth: width,
+        screenHeight: height,
       },
-      sessionId
+      page.sessionId
     );
-    return { browserContextId, targetId, sessionId };
   }
 
   async eval(sessionId, expression) {
@@ -715,7 +728,8 @@ function startShowcaseServer(model) {
       return sendJson(res, {
         enabled: true,
         needsProfile: !activeProfile,
-        active: activeProfile,
+        active: activeProfile && model.readmeOnboarding ? { ...activeProfile,
+          preferences: { ...activeProfile.preferences, 'ui-scale': '1' } } : activeProfile,
         guardians,
         profiles,
         roleNames: { administrator: 'Guardian', adult: 'Adult', child: 'Child' },
@@ -1392,10 +1406,17 @@ async function captureShowcaseFrames(cdp, baseUrl, model, rawDir, opts) {
 // ---------------------------------------------------------------------------
 
 async function captureReadmeStills(cdp, baseUrl, model, rawDir, pythonBin, opts) {
-  const page = await cdp.newPage({ width: 1536, height: 864, scale: 1.25 });
+  const page = await cdp.newPage({ width: 1280, height: 800, scale: 1.5 });
+  model.readmeOnboarding = true;
   const run = expression => cdp.eval(page.sessionId, expression);
   const captures = [];
   async function snap(id, title) {
+    if (id === 'setup' || id === 'profiles') {
+      const geometry = await run(`({outer:outerWidth,inner:innerWidth,scale:uiScale,widths:[...document.querySelectorAll('.gs-onboarding-ambient i')].map(tile=>Math.round(tile.getBoundingClientRect().width))})`);
+      if (Math.abs(geometry.outer - geometry.inner) > 1 || geometry.scale !== 1 || geometry.widths.some(width => width < 70 || width > 200))
+        throw Error('Distorted onboarding capture: ' + JSON.stringify(geometry));
+      process.stdout.write(`${id} geometry: ${JSON.stringify(geometry)}\n`);
+    }
     await run(`Promise.all([...document.images].filter(img => img.getBoundingClientRect().bottom > 0 && img.getBoundingClientRect().top < innerHeight).map(img => img.decode().catch(() => {})))`);
     await cdp.moveMouse(page.sessionId, 8, 420);
     const file = path.join(rawDir, id + '.png');
@@ -1411,7 +1432,7 @@ async function captureReadmeStills(cdp, baseUrl, model, rawDir, pythonBin, opts)
     await cdp.send('Page.addScriptToEvaluateOnNewDocument', { source: `
       localStorage.setItem('gameshelf:theme', 'classic');
       localStorage.setItem('gameshelf:dynamic-scale', 'false');
-      localStorage.setItem('gameshelf:ui-scale', '0.8');
+      if (localStorage.getItem('gameshelf:ui-scale') === null) localStorage.setItem('gameshelf:ui-scale', '1');
       localStorage.setItem('gameshelf:animate-tiles', 'false');
       localStorage.setItem('gameshelf:animation-speed', '1');
     ` }, page.sessionId);
@@ -1428,26 +1449,30 @@ async function captureReadmeStills(cdp, baseUrl, model, rawDir, pythonBin, opts)
     await cdp.send('Page.reload', {}, page.sessionId);
     await ready(`document.body.classList.contains('gs-needs-setup')`, 'first-time setup');
     await snap('setup', 'First-Time Setup');
-    model.showSetup = false;
-    await cdp.send('Page.reload', {}, page.sessionId);
-    await ready(`document.querySelectorAll('.gs-card').length > 0`, 'Classic shelf');
-    const themes = await run(`[...document.querySelector('#theme-select').options].map(option => ({id:option.value,title:option.textContent}))`);
-    themes.sort((a, b) => (a.id === 'classic' ? -1 : b.id === 'classic' ? 1 : 0));
-    for (const theme of themes) {
-      await run(`GameShelfTheme.commit(${JSON.stringify(theme.id)})`);
-      await delay(1100);
-      const visibleGames = await run(`[...document.querySelectorAll('.gs-card')].filter(card => {const box=card.getBoundingClientRect();return box.width>0 && box.top<innerHeight && box.bottom>0;}).length`);
-      if (visibleGames < 6) throw Error(`${theme.title} showcase needs at least six visible games, got ${visibleGames}`);
-      await snap('theme-' + theme.id, theme.title);
+    if (!opts.onboardingOnly) {
+      model.showSetup = false;
+      model.readmeOnboarding = false;
+      await cdp.setViewport(page, { width: 1536, height: 864, scale: 1.25 });
+      await cdp.send('Page.reload', {}, page.sessionId);
+      await ready(`document.querySelectorAll('.gs-card').length > 0`, 'Classic shelf');
+      const themes = await run(`[...document.querySelector('#theme-select').options].map(option => ({id:option.value,title:option.textContent}))`);
+      themes.sort((a, b) => (a.id === 'classic' ? -1 : b.id === 'classic' ? 1 : 0));
+      for (const theme of themes) {
+        await run(`GameShelfTheme.commit(${JSON.stringify(theme.id)})`);
+        await delay(1100);
+        const visibleGames = await run(`[...document.querySelectorAll('.gs-card')].filter(card => {const box=card.getBoundingClientRect();return box.width>0 && box.top<innerHeight && box.bottom>0;}).length`);
+        if (visibleGames < 6) throw Error(`${theme.title} showcase needs at least six visible games, got ${visibleGames}`);
+        await snap('theme-' + theme.id, theme.title);
+      }
+      await run(`GameShelfTheme.commit('classic')`);
+      await run(`document.querySelector('#clear-search').click()`);
+      // Select a reproducible demo title while using the real shuffle and controls.
+      const hero = chooseShowcaseHero(model.games);
+      await run(`(() => {const original=Math.random;const pool=rollPools().all;const index=pool.findIndex(game=>game.id===${JSON.stringify(hero.id)});if(index<0)throw Error('Dice showcase is missing its Star Wars title');Math.random=()=>(index+.5)/pool.length;try{document.querySelector('#random-game').click();}finally{Math.random=original;}})()`);
+      await ready(`!isShuffling && suggestedGameId && document.querySelector('.gs-random-selected')`, 'Dice Shuffle result');
+      if (await run('suggestedGameId') !== hero.id) throw Error('Dice showcase selected an unexpected game');
+      await snap('dice', 'Dice Shuffle: ' + hero.name);
     }
-    await run(`GameShelfTheme.commit('classic')`);
-    await run(`document.querySelector('#clear-search').click()`);
-    // Select a reproducible demo title while using the real shuffle and controls.
-    const hero = chooseShowcaseHero(model.games);
-    await run(`(() => {const original=Math.random;const pool=rollPools().all;const index=pool.findIndex(game=>game.id===${JSON.stringify(hero.id)});if(index<0)throw Error('Dice showcase is missing its Star Wars title');Math.random=()=>(index+.5)/pool.length;try{document.querySelector('#random-game').click();}finally{Math.random=original;}})()`);
-    await ready(`!isShuffling && suggestedGameId && document.querySelector('.gs-random-selected')`, 'Dice Shuffle result');
-    if (await run('suggestedGameId') !== hero.id) throw Error('Dice showcase selected an unexpected game');
-    await snap('dice', 'Dice Shuffle: ' + hero.name);
     for (const capture of captures.filter(item => !item.id.startsWith('theme-'))) {
       if (capture.theme !== 'classic') throw Error(`${capture.id} must use Classic, got ${capture.theme}`);
     }
@@ -1467,24 +1492,26 @@ for item in captures:
     if item['id'].startswith('theme-'):
         target=out/'themes'/(item['id'][6:]+'.webp'); size=(960,540)
     else:
-        target=out/('showcase-'+item['id']+'.png'); size=(1600,900)
+        target=out/('showcase-'+item['id']+'.png'); size=(1600,1000) if item['id'] in ('setup','profiles') else (1600,900)
     save(image.resize(size,Image.Resampling.LANCZOS),target)
-canvas=Image.new('RGB',(1920,1080),'#0b1220'); draw=ImageDraw.Draw(canvas)
-try: font=ImageFont.truetype('C:/Windows/Fonts/segoeuib.ttf',22)
-except OSError: font=ImageFont.load_default(size=22)
-for i,item in enumerate(themes):
-    x,y=(i%5)*384,(i//5)*270
-    image=Image.open(item['file']).convert('RGB').resize((376,222),Image.Resampling.LANCZOS)
-    canvas.paste(image,(x+4,y+4)); draw.text((x+12,y+237),item['title'],font=font,fill='#ffcc70')
-draw.text((4*384+25,3*270+105),'Explore All 19 Options',font=font,fill='#ffcc70')
-save(canvas,out/'showcase-themes.png')
-print('Saved setup, profiles, dice, gallery preview, and '+str(len(themes))+' theme screenshots.')
+if themes:
+    canvas=Image.new('RGB',(1920,1080),'#0b1220'); draw=ImageDraw.Draw(canvas)
+    try: font=ImageFont.truetype('C:/Windows/Fonts/segoeuib.ttf',22)
+    except OSError: font=ImageFont.load_default(size=22)
+    for i,item in enumerate(themes):
+        x,y=(i%5)*384,(i//5)*270
+        image=Image.open(item['file']).convert('RGB').resize((376,222),Image.Resampling.LANCZOS)
+        canvas.paste(image,(x+4,y+4)); draw.text((x+12,y+237),item['title'],font=font,fill='#ffcc70')
+    draw.text((4*384+25,3*270+105),'Explore All 19 Options',font=font,fill='#ffcc70')
+    save(canvas,out/'showcase-themes.png')
+print('Saved '+str(len(captures))+' screenshots ('+str(len(themes))+' theme options).')
 `;
     const result = spawnSync(pythonBin, ['-c', encoder, manifest, opts.outputDir], { encoding: 'utf8', timeout: 60000 });
     if (result.status !== 0) throw Error(result.stderr || 'README encoder failed');
     process.stdout.write(result.stdout);
   } finally {
     model.showSetup = false;
+    model.readmeOnboarding = false;
     await cdp.closePage(page);
   }
 }

@@ -12,7 +12,7 @@ GameShelf turns a DRM-free collection into a fast, read-only game library for yo
 Designed for a small LAN (typically 1–10 people) with **no mandatory accounts, no game launchers, and no database service**. GameShelf does not supply games or bypass DRM. Security is built in from the ground up: server-enforced access rules, confined read-only library access, encrypted network credentials, PBKDF2-hashed PINs, optional client-certificate identity, and automated vulnerability scanning.
 
 > [!TIP]
-> **Live Demo:** Explore GameShelf directly in your browser at **[gameshelf.shannonwetnight.com](https://gameshelf.shannonwetnight.com)** — an isolated per-visitor sandbox featuring 100 sample titles, pre-configured Family Profiles, and all 19 themes.
+> **Live Demo:** Explore GameShelf directly in your browser at **[gameshelf.shannonwetnight.com](https://gameshelf.shannonwetnight.com)** — a browser-local sandbox with sample games. Use sample data only; demo changes stay in your browser.
 
 ### Highlights
 
@@ -23,10 +23,16 @@ Designed for a small LAN (typically 1–10 people) with **no mandatory accounts,
 - **19 themes:** Including **GameShelf Classic**, **Light**, **Dark**, **System**, **Randomize**, expressive animated themes, and four seasonal themes (**Spring Bloom**, **Summer Solstice**, **Autumn Rain**, and **Winter Frost**).
 - **Portable backups & safe recovery:** Selective ZIP export/restore, AES-256-GCM encrypted profile backups, one-click **Revert Settings**, and Guardian-protected **Game Over** wipe.
 
-| First-Time Setup | Family Profiles |
-| :---: | :---: |
-| ![First-time setup in GameShelf Classic](images/showcase-setup.png) | ![Family Profiles in GameShelf Classic](images/showcase-profiles.png) |
+| First-Time Setup |
+| :---: |
+| ![First-time setup in GameShelf Classic](images/showcase-setup.png) |
+
+| Family Profiles |
+| :---: |
+| ![Family Profiles in GameShelf Classic](images/showcase-profiles.png) |
+
 | **[Theme Gallery](#theme-gallery)** | **Dice Shuffle** |
+| :---: | :---: |
 | [![Preview of all 19 theme options](images/showcase-themes.png)](#theme-gallery) | ![Dice Shuffle featuring Star Wars: Knights of the Old Republic in GameShelf Classic](images/showcase-dice.png) |
 
 ## Contents

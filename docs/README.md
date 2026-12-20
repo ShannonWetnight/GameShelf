@@ -52,6 +52,7 @@ Point-in-time records retained as evidence. They do **not** supersede the standi
 
 | Document | Date / Scope |
 | --- | --- |
+| [gh-pages-security-review.md](gh-pages-security-review.md) | 2026-12-20 public demo deployment, static asset exposure, browser-local runtime, and verification limits. |
 | [ui-polish-audit.md](ui-polish-audit.md) | 2026-11-30 baseline UI audit (13 fixture surfaces, 14 explicit palettes) and first shared-control pass (custom-select focus, accessible descriptions, 44px narrow targets, sticky form footers, mobile permission fields). |
 | [ui-library-flow-review.md](ui-library-flow-review.md) | 2026-12-01 live-server review of game details/files, artwork selection/upload/transforms, Playlist flows, nested dialog focus recovery, and narrow-layout scrollbar hiding. |
 | [ui-admin-flow-review.md](ui-admin-flow-review.md) | 2026-12-01 live-server review of Library Manager, Sources, Health/history, monitoring, logs, Export/Restore previews, unencrypted profile restore, and destructive confirmations. |
