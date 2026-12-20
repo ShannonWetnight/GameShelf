@@ -1,3 +1,16 @@
+# Edge-to-Main promotion
+
+Always use the selective promotion workflow in [.github/RELEASING.md](.github/RELEASING.md)
+when moving Edge changes to Main. Never merge the entire `edge` branch into `main`
+or copy its complete tree. Start the release PR from Main and promote only approved
+files. Preserve public images and validate documentation links against the resulting
+candidate; internal documentation and testing tools stay on Edge.
+
+For screenshots and showcase media that feature one game, use a Star Wars title,
+preferably Knights of the Old Republic or a classic Battlefront game (2004/2005).
+Theme showcase images must include a full shelf of games, rather than one or two
+cards, so readers can see the theme in normal library use.
+
 # UI work
 
 Before changing UI structure, styling, themes, interactions, help, accessibility,

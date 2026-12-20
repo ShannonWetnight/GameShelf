@@ -58,7 +58,6 @@ Point-in-time records retained as evidence. They do **not** supersede the standi
 | [ui-polish-settings-regressions.md](ui-polish-settings-regressions.md) | UI review for settings, Library Health centering/intervals, the streamlined Family Controls hub, tooltip help marks, and top-layer log-source checklist. |
 | [family-controls-review.md](family-controls-review.md) | UI and backend security review for independent Guardian credentials, current-PIN verification, last-Guardian removal/recovery, custom group permission bundles, and paint-control alignment. |
 | [profile-avatar-prompts.json](profile-avatar-prompts.json) & [profile-avatar-prompts-v2.json](profile-avatar-prompts-v2.json) | Generation prompts and asset mapping for the 51 original built-in profile portraits in `web/profile-avatars/`. |
-| [images/SETUP-ART.md](../images/SETUP-ART.md) | Provenance and generation prompts for the ten original GameShelf Edition setup background covers (`web/setup-covers.png` and `web/setup-cover-tidebreaker.png`). |
 
 ## 5. Testing, verification, and release documentation
 

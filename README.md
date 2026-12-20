@@ -23,11 +23,11 @@ Designed for a small LAN (typically 1–10 people) with **no mandatory accounts,
 - **19 themes:** Including **GameShelf Classic**, **Light**, **Dark**, **System**, **Randomize**, expressive animated themes, and four seasonal themes (**Spring Bloom**, **Summer Solstice**, **Autumn Rain**, and **Winter Frost**).
 - **Portable backups & safe recovery:** Selective ZIP export/restore, AES-256-GCM encrypted profile backups, one-click **Revert Settings**, and Guardian-protected **Game Over** wipe.
 
-| Library Views | Family Profiles |
+| First-Time Setup | Family Profiles |
 | :---: | :---: |
-| ![GameShelf Library Grid](images/showcase-library.png) | ![GameShelf Family Profiles](images/showcase-profiles.png) |
-| **Theme Gallery** | **Winter Frost** |
-| ![GameShelf Themes](images/showcase-themes.png) | ![GameShelf Winter Frost Theme](images/showcase-winter.png) |
+| ![First-time setup in GameShelf Classic](images/showcase-setup.png) | ![Family Profiles in GameShelf Classic](images/showcase-profiles.png) |
+| **[Theme Gallery](#theme-gallery)** | **Dice Shuffle** |
+| [![Preview of all 19 theme options](images/showcase-themes.png)](#theme-gallery) | ![Dice Shuffle featuring Star Wars: Knights of the Old Republic in GameShelf Classic](images/showcase-dice.png) |
 
 ## Contents
 
@@ -108,6 +108,8 @@ The welcome screen appears when no completed setup is saved, waiting for your ch
 - **Skipping setup:** Open the header **settings cog → Set Up Later** to enter an empty shelf and add sources later in **Settings → Library Manager → Library Sources**. Reopen the wizard anytime via **Data and Diagnostics → Finish First-time Setup** until setup is completed.
 - **Quick tour:** Highlights core navigation, search, sorting, views, the dice picker, Playlist, and Settings. Replay anytime from **Settings → Appearance → Quick tour**.
 - **Pre-seeded mounts:** Supplying a valid `GAMESHELF_ROOT` with its matching mount skips setup while preserving existing saved configuration.
+
+<a id="choosing-library-locations"></a>
 
 ## Library Locations
 
@@ -302,6 +304,50 @@ GameShelf includes **19 theme choices** (17 explicit palettes plus **System** an
 | **Spring Bloom** | Deep botanical green and blush tones with drifting blossom petals and soft hover highlights. |
 | **Summer Solstice** | Twilight plum and golden sunset tones with gently pulsing fireflies and warm hover glow. |
 | **Winter Frost** | Midnight-ice palette with falling snow, layered snow hills and evergreens, frosted hover cracks, twinkling header lights, festive gift-wrapped/gingerbread cards, a lit Christmas tree with presents, and an occasional Santa sleigh and reindeer flyby dropping gifts. |
+
+### Theme Gallery
+
+Every theme option is shown below. **System** follows your device's Light or Dark preference; **Randomize** chooses a palette for the session. Their screenshots show example results. Select a screenshot to see it at full size.
+
+| GameShelf Classic | Light |
+| :---: | :---: |
+| [![GameShelf Classic](images/themes/classic.webp)](images/themes/classic.webp) | [![Light](images/themes/light.webp)](images/themes/light.webp) |
+
+| Dark | Retro Arcade |
+| :---: | :---: |
+| [![Dark](images/themes/dark.webp)](images/themes/dark.webp) | [![Retro Arcade](images/themes/retro.webp)](images/themes/retro.webp) |
+
+| Neon Mirage | Cartridge Gray |
+| :---: | :---: |
+| [![Neon Mirage](images/themes/neon.webp)](images/themes/neon.webp) | [![Cartridge Gray](images/themes/cartridge.webp)](images/themes/cartridge.webp) |
+
+| Deep Space | Ion Grid |
+| :---: | :---: |
+| [![Deep Space](images/themes/cosmos.webp)](images/themes/cosmos.webp) | [![Ion Grid](images/themes/ion.webp)](images/themes/ion.webp) |
+
+| Rose Quartz | Midnight |
+| :---: | :---: |
+| [![Rose Quartz](images/themes/rose.webp)](images/themes/rose.webp) | [![Midnight](images/themes/midnight.webp)](images/themes/midnight.webp) |
+
+| Lattice | Rain |
+| :---: | :---: |
+| [![Lattice](images/themes/lattice.webp)](images/themes/lattice.webp) | [![Rain](images/themes/rain.webp)](images/themes/rain.webp) |
+
+| Midnight Storm | Autumn Rain |
+| :---: | :---: |
+| [![Midnight Storm](images/themes/storm.webp)](images/themes/storm.webp) | [![Autumn Rain](images/themes/autumn.webp)](images/themes/autumn.webp) |
+
+| Spring Bloom | Summer Solstice |
+| :---: | :---: |
+| [![Spring Bloom](images/themes/spring.webp)](images/themes/spring.webp) | [![Summer Solstice](images/themes/summer.webp)](images/themes/summer.webp) |
+
+| Winter Frost | System (Light Example) |
+| :---: | :---: |
+| [![Winter Frost](images/themes/winter.webp)](images/themes/winter.webp) | [![System (Light Example)](images/themes/system.webp)](images/themes/system.webp) |
+
+| Randomize (Example Selection) | Choose Your Look |
+| :---: | :---: |
+| [![Randomize (Example Selection)](images/themes/random.webp)](images/themes/random.webp) | All 19 options are available in **Settings → Appearance → Theme**. |
 
 ## Backup & Recovery
 

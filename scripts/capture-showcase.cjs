@@ -9,14 +9,18 @@
  *   - images/gameshelf_showcase.gif  (1920x1080 animated walkthrough)
  *   - images/showcase-profiles.png   ("Whose shelf?" Family Profiles picker)
  *   - images/showcase-library.png    (Library Grid, Favorites & Library View)
- *   - images/showcase-themes.png     (2x2 signature Theme Showcase quad)
+ *   - images/showcase-themes.png     (preview of all theme options)
  *   - images/showcase-winter.png     (Winter Frost snow, lights & Santa flyby)
+ *   - images/showcase-setup.png      (Classic first-time setup)
+ *   - images/showcase-dice.png       (Classic Star Wars spotlight)
+ *   - images/themes/*.webp          (all theme selector options)
  *
  * Full HD requirements: Chrome or Edge, Python with Pillow, and Gifsicle
  * (python -m pip install Pillow gifsicle-bin). Set GIFSICLE_BIN to override.
  *
  * Usage:
  *   node scripts/capture-showcase.cjs
+ *   node scripts/capture-showcase.cjs --readme-stills
  *   node scripts/capture-showcase.cjs --library-dir "D:\\Games\\DRM-Free"
  *   node scripts/capture-showcase.cjs --library-dir "/mnt/nas/pc" --library-dir "/mnt/nas/indie"
  */
@@ -41,6 +45,7 @@ function printHelp() {
       '  --library-dir <path>   Scan a real local game folder (repeatable for multiple libraries).',
       '                         When omitted, uses the bundled 100-game demo catalog and WebP covers.',
       '  --output-dir <path>    Destination directory for showcase media (default: ./images).',
+      '  --readme-stills        Capture setup, profiles, dice, and all theme options without rebuilding the GIF.',
       '  --width <px>           Output width in pixels (default: 1920).',
       '  --height <px>          Output height in pixels (default: 1080).',
       '  --scale <factor>       Supersampling deviceScaleFactor for CDP capture (default: 1.5).',
@@ -67,6 +72,8 @@ function parseArgs(argv) {
     if (arg === '-h' || arg === '--help') {
       printHelp();
       process.exit(0);
+    } else if (arg === '--readme-stills') {
+      opts.readmeStills = true;
     } else if (/^--(library|output)-dir(?:=|$)/.test(arg)) {
       const [flag] = arg.split('=', 1);
       const value = arg === flag ? argv[++i] : arg.slice(flag.length + 1);
@@ -656,7 +663,9 @@ function startShowcaseServer(model) {
       return sendJson(res, { channel: 'stable', version: 'v2.2.0' });
     }
     if (pathname === '/api/setup') {
-      return sendJson(res, { required: false, mounts: ['/library'], port: 8080, settings: serverSettings });
+      const setup = model.showSetup === true;
+      return sendJson(res, { required: setup, mounts: ['/library'], port: 8080,
+        settings: setup ? { ...serverSettings, setupCompleted: false, setupStatus: 'pending', rootDir: '', rootDirs: [], sources: [] } : serverSettings });
     }
     if (pathname === '/api/source-status') {
       return sendJson(res, { busy: false, sources: [] });
@@ -904,6 +913,15 @@ function chooseSearchQuery(games) {
   return sample || 'a';
 }
 
+function chooseShowcaseHero(games) {
+  const preferred = ['star-wars-knights-of-the-old-republic', 'star-wars-knights-of-the-old-republic-ii',
+    'star-wars-battlefront-ii-2005', 'star-wars-battlefront-2004'];
+  const hero = preferred.map(id => games.find(game => game.id === id && game.hasCover)).find(Boolean)
+    || games.find(game => /star wars/i.test(game.name) && game.hasCover);
+  if (!hero) throw Error('Single-game showcase media requires a covered Star Wars title, preferably KOTOR or classic Battlefront.');
+  return hero;
+}
+
 // ---------------------------------------------------------------------------
 // Storyboard capture across real GameShelf v2.2.0 UI flows
 // ---------------------------------------------------------------------------
@@ -926,6 +944,7 @@ async function captureShowcaseFrames(cdp, baseUrl, model, rawDir, opts) {
   }
 
   async function snap(scene, durationMs, tag = null) {
+    if (frames.at(-1)?.scene !== scene) process.stdout.write(`Capturing ${scene}\n`);
     const file = path.join(rawDir, `frame_${String(frameIndex++).padStart(4, '0')}.png`);
     await cdp.screenshot(page.sessionId, file);
     frames.push({ file, scene, duration: durationMs });
@@ -946,10 +965,7 @@ async function captureShowcaseFrames(cdp, baseUrl, model, rawDir, opts) {
   }
 
   try {
-    const heroGame =
-      model.games.find((g) => g.id === 'hades' && g.hasCover) ||
-      model.games.find((g) => g.hasCover) ||
-      model.games[0];
+    const heroGame = chooseShowcaseHero(model.games);
     const playlistIds = model.games.slice(0, Math.min(3, model.games.length)).map((g) => g.id);
     const searchTerm = chooseSearchQuery(model.games);
 
@@ -1321,14 +1337,13 @@ async function captureShowcaseFrames(cdp, baseUrl, model, rawDir, opts) {
       })()`);
       await delay(500);
     }
-    await filterDemo('Knight');
+    await filterDemo('');
     for (const theme of ['light', 'dark']) {
       await switchThemeClean(theme);
       themeQuadFrames[theme] = await snap('theme-' + theme, 1500);
     }
 
-    // Give the seasonal landscape room beside two decorated cards.
-    await filterDemo('LEGO Star Wars');
+    // Keep the full shelf visible while showing seasonal effects.
     // Step only the seasonal canvas clock. Warm up the snow before launching
     // the team from the right, so gifts are falling as Rudolph crosses center.
     await run(`(() => {
@@ -1351,35 +1366,16 @@ async function captureShowcaseFrames(cdp, baseUrl, model, rawDir, opts) {
       try {
         if (!GameShelfSeasons.triggerSantaFlyby()) throw Error('Santa failed to launch');
       } finally { Math.random = random; }
-      // Clear only the UI. The header also carries the animated light strand.
-      window.clearShelf = () => {
-        document.querySelector('.gs-main').style.visibility = 'hidden';
-        document.querySelector('.gs-header-row').style.opacity = '0';
-      };
     })()`);
-    // Let the complete 14-second flight play. During delivery, expose the
-    // landscape behind the shelf so the team can cross the left side unobscured.
+    // Let the complete flight play over the populated shelf.
     let state;
     for (let i = 0; i < 92; i++) {
-      // Draw back the shelf over the last part of the drop, without
-      // interrupting the team's animation or the lights on the strand.
-      if (i >= 35 && i < 43) {
-        const t = (i - 34) / 9;
-        const opacity = 1 - t * t * (3 - 2 * t);
-        await run(`(() => {
-          const shelf = document.querySelector('.gs-main');
-          const edge = ${opacity} * ${opts.libraryDirs.length ? 105 : 40} - 4;
-          shelf.style.maskImage = 'linear-gradient(to right, black ' + edge + '%, transparent ' + (edge + 4) + '%)';
-          document.querySelector('.gs-header-row').style.opacity = ${opacity};
-        })()`);
-      }
-      if (i === 43) await run('clearShelf()');
       state = await run('advanceWinter(165); GameShelfSeasons.winterState');
       const tag = i === 26 ? 'winter' : null;
       if (tag && width === 1536 && height === 864 &&
           (!state.falling || !state.santa?.rudolph || state.santa.reindeer !== 9))
         throw Error('Missed the gift drop: ' + JSON.stringify(state));
-      const file = await snap(i < 43 ? 'theme-winter' : 'landscape', 90, tag);
+      const file = await snap('theme-winter', 90, tag);
       if (tag) themeQuadFrames.winter = file;
     }
     if (state.santa || state.falling || state.gifts.length !== 8)
@@ -1394,6 +1390,104 @@ async function captureShowcaseFrames(cdp, baseUrl, model, rawDir, opts) {
 // ---------------------------------------------------------------------------
 // Pillow GIF and PNG encoder
 // ---------------------------------------------------------------------------
+
+async function captureReadmeStills(cdp, baseUrl, model, rawDir, pythonBin, opts) {
+  const page = await cdp.newPage({ width: 1536, height: 864, scale: 1.25 });
+  const run = expression => cdp.eval(page.sessionId, expression);
+  const captures = [];
+  async function snap(id, title) {
+    await run(`Promise.all([...document.images].filter(img => img.getBoundingClientRect().bottom > 0 && img.getBoundingClientRect().top < innerHeight).map(img => img.decode().catch(() => {})))`);
+    await cdp.moveMouse(page.sessionId, 8, 420);
+    const file = path.join(rawDir, id + '.png');
+    await cdp.screenshot(page.sessionId, file);
+    captures.push({ id, title, file, theme: await run('document.body.dataset.theme') });
+    process.stdout.write(`Captured ${title}\n`);
+  }
+  async function ready(predicate, label) {
+    await cdp.waitFor(page.sessionId, `document.readyState === 'complete' && !document.body.classList.contains('gs-booting') && (${predicate})`, label);
+    await delay(650);
+  }
+  try {
+    await cdp.send('Page.addScriptToEvaluateOnNewDocument', { source: `
+      localStorage.setItem('gameshelf:theme', 'classic');
+      localStorage.setItem('gameshelf:dynamic-scale', 'false');
+      localStorage.setItem('gameshelf:ui-scale', '0.8');
+      localStorage.setItem('gameshelf:animate-tiles', 'false');
+      localStorage.setItem('gameshelf:animation-speed', '1');
+    ` }, page.sessionId);
+    await cdp.send('Emulation.setEmulatedMedia', { features: [{ name: 'prefers-color-scheme', value: 'light' }] }, page.sessionId);
+    // Full walkthrough capture leaves the fixture signed in; start portraits signed out.
+    const logout = await fetch(baseUrl + '/api/profiles/logout', { method: 'POST' });
+    if (!logout.ok) throw Error('Could not reset the showcase profile');
+    await cdp.send('Page.navigate', { url: baseUrl }, page.sessionId);
+    await cdp.waitFor(page.sessionId, `document.querySelectorAll('#profile-picker[open] .gs-profile-tile').length === 6`, 'Family Profiles');
+    await delay(650);
+    await snap('profiles', 'Family Profiles');
+    await run(`fetch('/api/profiles/login', {method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({id:'shannon'})})`);
+    model.showSetup = true;
+    await cdp.send('Page.reload', {}, page.sessionId);
+    await ready(`document.body.classList.contains('gs-needs-setup')`, 'first-time setup');
+    await snap('setup', 'First-Time Setup');
+    model.showSetup = false;
+    await cdp.send('Page.reload', {}, page.sessionId);
+    await ready(`document.querySelectorAll('.gs-card').length > 0`, 'Classic shelf');
+    const themes = await run(`[...document.querySelector('#theme-select').options].map(option => ({id:option.value,title:option.textContent}))`);
+    themes.sort((a, b) => (a.id === 'classic' ? -1 : b.id === 'classic' ? 1 : 0));
+    for (const theme of themes) {
+      await run(`GameShelfTheme.commit(${JSON.stringify(theme.id)})`);
+      await delay(1100);
+      const visibleGames = await run(`[...document.querySelectorAll('.gs-card')].filter(card => {const box=card.getBoundingClientRect();return box.width>0 && box.top<innerHeight && box.bottom>0;}).length`);
+      if (visibleGames < 6) throw Error(`${theme.title} showcase needs at least six visible games, got ${visibleGames}`);
+      await snap('theme-' + theme.id, theme.title);
+    }
+    await run(`GameShelfTheme.commit('classic')`);
+    await run(`document.querySelector('#clear-search').click()`);
+    // Select a reproducible demo title while using the real shuffle and controls.
+    const hero = chooseShowcaseHero(model.games);
+    await run(`(() => {const original=Math.random;const pool=rollPools().all;const index=pool.findIndex(game=>game.id===${JSON.stringify(hero.id)});if(index<0)throw Error('Dice showcase is missing its Star Wars title');Math.random=()=>(index+.5)/pool.length;try{document.querySelector('#random-game').click();}finally{Math.random=original;}})()`);
+    await ready(`!isShuffling && suggestedGameId && document.querySelector('.gs-random-selected')`, 'Dice Shuffle result');
+    if (await run('suggestedGameId') !== hero.id) throw Error('Dice showcase selected an unexpected game');
+    await snap('dice', 'Dice Shuffle: ' + hero.name);
+    for (const capture of captures.filter(item => !item.id.startsWith('theme-'))) {
+      if (capture.theme !== 'classic') throw Error(`${capture.id} must use Classic, got ${capture.theme}`);
+    }
+    const manifest = path.join(rawDir, 'readme-stills.json');
+    fs.writeFileSync(manifest, JSON.stringify(captures, null, 2));
+    const encoder = `
+import json, sys
+from pathlib import Path
+from PIL import Image, ImageDraw, ImageFont
+captures=json.loads(Path(sys.argv[1]).read_text())
+out=Path(sys.argv[2]); (out/'themes').mkdir(parents=True,exist_ok=True)
+def save(image, target):
+    image.convert('RGB').save(target,optimize=True,**({'quality':92,'method':4} if target.suffix=='.webp' else {}))
+themes=[item for item in captures if item['id'].startswith('theme-')]
+for item in captures:
+    image=Image.open(item['file']).convert('RGB')
+    if item['id'].startswith('theme-'):
+        target=out/'themes'/(item['id'][6:]+'.webp'); size=(960,540)
+    else:
+        target=out/('showcase-'+item['id']+'.png'); size=(1600,900)
+    save(image.resize(size,Image.Resampling.LANCZOS),target)
+canvas=Image.new('RGB',(1920,1080),'#0b1220'); draw=ImageDraw.Draw(canvas)
+try: font=ImageFont.truetype('C:/Windows/Fonts/segoeuib.ttf',22)
+except OSError: font=ImageFont.load_default(size=22)
+for i,item in enumerate(themes):
+    x,y=(i%5)*384,(i//5)*270
+    image=Image.open(item['file']).convert('RGB').resize((376,222),Image.Resampling.LANCZOS)
+    canvas.paste(image,(x+4,y+4)); draw.text((x+12,y+237),item['title'],font=font,fill='#ffcc70')
+draw.text((4*384+25,3*270+105),'Explore All 19 Options',font=font,fill='#ffcc70')
+save(canvas,out/'showcase-themes.png')
+print('Saved setup, profiles, dice, gallery preview, and '+str(len(themes))+' theme screenshots.')
+`;
+    const result = spawnSync(pythonBin, ['-c', encoder, manifest, opts.outputDir], { encoding: 'utf8', timeout: 60000 });
+    if (result.status !== 0) throw Error(result.stderr || 'README encoder failed');
+    process.stdout.write(result.stdout);
+  } finally {
+    model.showSetup = false;
+    await cdp.closePage(page);
+  }
+}
 
 function encodeShowcaseOutputs(pythonBin, rawDir, captureResult, opts) {
   fs.mkdirSync(opts.outputDir, { recursive: true });
@@ -1708,6 +1802,11 @@ async function main() {
     }
 
     httpSrv = await startShowcaseServer(model);
+    if (opts.readmeStills) {
+      fs.mkdirSync(opts.outputDir, { recursive: true });
+      await captureReadmeStills(cdp, httpSrv.baseUrl, model, rawDir, pythonBin, opts);
+      return;
+    }
     process.stdout.write(`Capturing real GameShelf v2.2.0 UI at ${opts.width}x${opts.height} (@${opts.scale}x)...\n`);
     const captureResult = await captureShowcaseFrames(cdp, httpSrv.baseUrl, model, rawDir, opts);
     process.stdout.write(`Captured ${captureResult.frames.length} raw frames. Encoding GIF and PNG stills...\n`);
@@ -1722,6 +1821,8 @@ async function main() {
         `  - ${path.join(opts.outputDir, file)} (${info.size[0]}x${info.size[1]}, ${info.frames} frame(s), ${sizeLabel})\n`
       );
     }
+    // The current README uses the full gallery, rather than the legacy GIF quad.
+    await captureReadmeStills(cdp, httpSrv.baseUrl, model, rawDir, pythonBin, opts);
   } finally {
     if (httpSrv) await httpSrv.close().catch(() => {});
     try {

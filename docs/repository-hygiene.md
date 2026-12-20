@@ -14,7 +14,7 @@ Place every new file inside its owning directory. Only the approved root files b
 | `web/` | Static frontend assets (`index.html`, `*.css`, `*.js`, `*.png`, `profile-avatars/*.webp`), exact `web/embed.go`, and `web/embed_test.go` | Static assets + `web/embed.go` only |
 | `connectors/rclone/` | Scoped rclone connector module (`go.mod`, `go.sum`, `main.go`, `cat.go`, `notices/`), plus Edge-only `cat_test.go` and `servers.go` | Production connector files only (`cat_test.go` and `servers.go` stay on `edge`) |
 | `native/` | Production userspace NFS helper (`network-nfs.c`) | `native/network-nfs.c` only |
-| `images/` | Public README artwork (`*.png`, `*.gif`) and Edge-only provenance notes (`SETUP-ART.md`) | Approved image assets only |
+| `images/` | Public README artwork (`*.png`, `*.gif`) and theme screenshots (`themes/*.webp`) | Approved image assets only |
 | `docs/` | Standing guides, design specs, roadmap (`docs/ROADMAP.md`), SOPs, and dated historical reviews | Excluded (`edge` only) |
 | `scripts/` | Verification, smoke, containment, staging, packaging, and Edge release helpers | Excluded (`edge` only) |
 | `tests/` | Node/browser suites (`*.test.cjs`), live browser helpers (`*-live.cjs`), Python harness tests (`test_*.py`), and disposable container fixtures | Excluded (`edge` only) |

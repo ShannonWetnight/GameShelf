@@ -1,5 +1,28 @@
 # Edge testing and release preparation
 
+## Required promotion workflow
+
+Always move Edge changes to Main through the selective promotion job described
+below. Do not merge `edge` directly into `main` or replace Main with Edge's tree.
+Review the generated release PR's file list and require Main's `public-files`
+check before merging.
+
+The selective source regression checks local documentation paths and Markdown
+heading links on Edge and in the projected Main tree. It also compares promoted
+public and application images byte-for-byte with Edge. Keep README images and
+links self-contained in the public tree; internal guides remain on Edge. These
+checks do not contact external websites or guarantee their continued availability.
+
+## Verification and promotion
+
+Refresh README panels and all theme screenshots with
+`node scripts/capture-showcase.cjs --readme-stills`. Run the same script without
+that flag to also regenerate the animated walkthrough. Both use a disposable
+demo catalog by default. Keep setup, profiles, and dice in GameShelf Classic;
+theme previews must show a populated shelf. Single-game scenes use Star Wars,
+preferring KOTOR or classic Battlefront. Verify the gallery links, image
+preservation, and public placeholder parity with `tests/test_promotion.py`.
+
 This branch owns the backend tests, frontend tests, Docker smoke checks, scan scripts, fixtures, and test package generation. Keep these files on Edge. Keep promotion selective; never merge this entire branch into main. Run **Edge tests and Docker image** from Edge with `promote_version` set to the planned stable version and **publish** unchecked. This does not tag or publish Edge with that version. After verification, the promotion job starts from main, copies only approved application paths, Docker Compose, `README.md`, and `LICENSE`, creates draft stable notes from main's template, and opens a draft release PR. Complete those notes on the PR branch before merging. Main's release automation, workflows, and existing release notes remain unchanged. Tests, fixtures, Edge notes, `docs/` (including `docs/ROADMAP.md`), `AGENTS.md`, `.dockerignore`, and top-level `scripts/` are excluded. Application-file deletions are preserved. Promotion also removes legacy root `*.go` files and legacy `ROADMAP.md` from main; the roadmap remains on Edge at `docs/ROADMAP.md` and the public README is self-contained.
 
 Run **Edge tests and Docker image** from `edge`. Leave **publish** unchecked for a fresh downloadable verification artifact. Checking **publish** reuses the successful automatic Edge push verification for the exact selected commit; it does not rebuild or repeat the tests. If that verification is still running, publication waits for it. A missing, failed, expired, mismatched, or superseded verification stops publication. Rerun the matching push verification if its package has expired. Standalone manual builds and pull-request packages cannot be published through this path. A successful publication updates the versioned Docker image and `:edge` for Portainer, without a Git tag or GitHub Release. Its summary links to the original verification bundle. Update `.github/release-notes/edge.md` with brief notes for the test package and Action summary.

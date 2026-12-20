@@ -2,12 +2,16 @@
 import importlib.util
 import re
 import os
+import posixpath
 import subprocess
+import unicodedata
+from html import unescape
 from pathlib import Path
 from tempfile import TemporaryDirectory
 from types import SimpleNamespace
 import unittest
 from unittest.mock import patch
+from urllib.parse import unquote, urlsplit
 
 promotion_script = Path(__file__).parents[1] / '.github/scripts/promote.py'
 if not promotion_script.is_file():
@@ -19,6 +23,102 @@ spec.loader.exec_module(promote)
 
 def entry(path, sha='a' * 40):
     return {'path': path, 'mode': '100644', 'type': 'blob', 'sha': sha}
+
+
+def documentation_text(text):
+    """Ignore fenced examples and inline code when finding rendered links."""
+    text = re.sub(r'^(`{3,}|~{3,})[^\n]*\n.*?^\1[^\n]*$', '', text, flags=re.M | re.S)
+    return re.sub(r'(`+).*?\1', '', text)
+
+
+def local_document_links(text):
+    text = documentation_text(text)
+    targets = re.findall(r'!?\[(?:[^\[\]]|\[[^\]]*\])*\]\((<[^>]+>|(?:[^\s()]|\([^()]*\))+)(?:\s+"[^"]*")?\)', text)
+    targets += re.findall(r'^\s{0,3}\[[^\]]+\]:\s*(<[^>]+>|\S+)', text, re.M)
+    targets += re.findall(r'\b(?:src|href)=["\']([^"\']+)["\']', text)
+    for target in targets:
+        url = urlsplit(unescape(target.strip('<>')))
+        if not url.scheme and not url.netloc:
+            yield unquote(url.path), unquote(url.fragment)
+
+
+def document_anchors(text):
+    text = re.sub(r'^(`{3,}|~{3,})[^\n]*\n.*?^\1[^\n]*$', '', text, flags=re.M | re.S)
+    anchors, counts = set(), {}
+    for heading in re.findall(r'^ {0,3}#{1,6}\s+(.+?)(?:\s+#+)?\s*$', text, re.M):
+        heading = re.sub(r'<[^>]*>', '', unescape(heading)).lower()
+        slug = ''.join(c for c in heading if c in '-_ ' or unicodedata.category(c)[0] in 'LN').replace(' ', '-')
+        count = counts.get(slug, 0)
+        counts[slug] = count + 1
+        anchors.add(f'{slug}-{count}' if count else slug)
+    anchors.update(re.findall(r'\b(?:id|name)=["\']([^"\']+)["\']', text))
+    return anchors
+
+
+def documentation_errors(root, paths):
+    """Resolve against the supplied tree, with case-sensitive Git path spelling."""
+    paths = set(paths)
+    errors = []
+    for source in sorted(p for p in paths if p.endswith('.md')):
+        for target, fragment in local_document_links((root / source).read_text(encoding='utf-8')):
+            resolved = posixpath.normpath(posixpath.join(posixpath.dirname(source), target)) if target else source
+            if resolved not in paths:
+                errors.append(f'{source}: missing {target}')
+            elif fragment and resolved.endswith('.md') and fragment not in document_anchors((root / resolved).read_text(encoding='utf-8')):
+                errors.append(f'{source}: missing anchor {target}#{fragment}')
+    return errors
+
+
+class DocumentationTests(unittest.TestCase):
+    def test_application_readme_help_links_keep_working(self):
+        root = Path(__file__).parents[1]
+        html = (root / 'web/index.html').read_text(encoding='utf-8')
+        anchors = document_anchors((root / 'README.md').read_text(encoding='utf-8'))
+        fragments = re.findall(r'https://github.com/ShannonWetnight/GameShelf#([^"\s]+)', html)
+        self.assertTrue(fragments)
+        for fragment in fragments:
+            self.assertIn(fragment, anchors)
+
+    def test_readme_gallery_includes_every_theme_option(self):
+        root = Path(__file__).parents[1]
+        html = (root / 'web/index.html').read_text(encoding='utf-8')
+        selector = re.search(r'<select id="theme-select"[^>]*>(.*?)</select>', html, re.S).group(1)
+        themes = re.findall(r'<option value="([^"]+)"', selector)
+        readme = (root / 'README.md').read_text(encoding='utf-8')
+        for theme in themes:
+            image = f'images/themes/{theme}.webp'
+            with self.subTest(theme=theme):
+                self.assertTrue((root / image).is_file(), image)
+                self.assertIn(image, readme)
+        self.assertIn('[Theme Gallery](#theme-gallery)', readme)
+
+    def test_public_placeholder_matches_application_artwork(self):
+        root = Path(__file__).parents[1]
+        self.assertEqual((root / 'images/placeholder.png').read_bytes(),
+                         (root / 'web/placeholder.png').read_bytes())
+
+    def test_edge_documentation_links_and_images_resolve(self):
+        root = Path(__file__).parents[1]
+        paths = subprocess.check_output(['git', '-C', str(root), 'ls-files', '--cached', '--others', '--exclude-standard'], text=True).splitlines()
+        paths = [p for p in paths if (root / p).is_file()]
+        self.assertEqual(documentation_errors(root, paths), [])
+
+    def test_missing_images_excluded_documents_and_stale_anchors_are_detected(self):
+        with TemporaryDirectory() as folder:
+            root = Path(folder)
+            (root / 'README.md').write_text('# Shelf\n![Cover](images/cover.png)\n[Guide](docs/guide.md)\n[Old](#old)\n')
+            self.assertEqual(documentation_errors(root, {'README.md'}), [
+                'README.md: missing images/cover.png', 'README.md: missing docs/guide.md', 'README.md: missing anchor #old'])
+
+    def test_link_forms_and_examples(self):
+        text = ('[Guide](guide.md#setup) ![Art][cover]\n[cover]: images/cover.png\n'
+                '<img src="images/other.png"> [Certificate](#client-certificates-mtls)\n'
+                '`[Example](missing.md)`\n```md\n[Example](missing.md)\n```\n'
+                '[Remote](https://example.com)')
+        self.assertEqual(list(local_document_links(text)), [('guide.md', 'setup'), ('', 'client-certificates-mtls'),
+                         ('images/cover.png', ''), ('images/other.png', '')])
+        self.assertEqual(document_anchors('## Client Certificates (mTLS)\n## Setup\n## Setup\n'),
+                         {'client-certificates-mtls', 'setup', 'setup-1'})
 
 
 class PromotionTests(unittest.TestCase):
@@ -365,7 +465,8 @@ class ProjectedTreeTests(unittest.TestCase):
         with TemporaryDirectory() as folder:
             output = Path(folder) / 'candidate'
             paths = check.materialize(public, output)
-            tracked = subprocess.check_output(['git', '-C', str(root), 'ls-files'], text=True).splitlines()
+            tracked = subprocess.check_output(['git', '-C', str(root), 'ls-files', '--cached', '--others', '--exclude-standard'], text=True).splitlines()
+            tracked = [p for p in tracked if (root / p).is_file()]
             # Derive expected production files independently of the planner's selection.
             expected = {p for p in tracked if p.startswith('cmd/gameshelf/') and p.count('/') == 2
                         and p.endswith('.go') and not p.endswith('_test.go')}
@@ -382,6 +483,14 @@ class ProjectedTreeTests(unittest.TestCase):
             self.assertNotIn('ROADMAP.md', paths)
             for path in ('README.md', 'LICENSE'):
                 self.assertEqual((output / path).read_bytes(), (root / path).read_bytes())
+            # Public artwork and app images must survive selection and copying unchanged.
+            images = {p for p in tracked if promote.is_application_path(p) and p.startswith(('images/', 'web/'))
+                      and Path(p).suffix.lower() in {'.png', '.jpg', '.jpeg', '.svg', '.gif', '.webp', '.ico'}}
+            self.assertTrue(images <= paths, sorted(images - paths))
+            for path in sorted(images):
+                with self.subTest(image=path):
+                    self.assertEqual((output / path).read_bytes(), (root / path).read_bytes())
+            self.assertEqual(documentation_errors(output, paths), [])
             for path in ('.github/scripts/release.py', '.github/scripts/publish.sh', '.github/workflows/edge.yml', '.github/workflows/release.yml'):
                 if (public / path).is_file():
                     self.assertEqual((output / path).read_bytes(), (public / path).read_bytes())
