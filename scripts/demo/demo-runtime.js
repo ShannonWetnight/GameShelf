@@ -7,6 +7,7 @@
 
   const STORAGE_KEY = 'gameshelf-demo:state:v2';
   const BANNER_STATE_KEY = 'gameshelf-demo:banner:v1';
+  const TOUR_STATE_KEY = 'gameshelf-demo:tour-offered:v1';
   const DEFAULT_DEMO_PIN = '1234';
   const DAY_MS = 24 * 60 * 60 * 1000;
 
@@ -280,7 +281,7 @@
       id: 'child',
       name: 'Child',
       rules: {
-        settings: { mode: 'allow', hidden: false },
+        settings: { mode: 'disable', hidden: true },
         advanced: { mode: 'disable', hidden: true },
         admin: { mode: 'disable', hidden: true },
         libraryManager: { mode: 'disable', hidden: true },
@@ -452,6 +453,7 @@
 
     return {
       version: 1,
+      seedRevision: 2,
       setupRequired: false,
       lastIndexedAt: nowIso,
       games,
@@ -569,7 +571,19 @@
             games: kidGames,
             preferences: { theme: 'spring' },
             favorites: { 'minecraft': true, 'lego-star-wars-the-skywalker-saga': true, 'portal-2': true, 'rocket-league': true, 'hollow-knight': true }
-          }
+          },
+          ...[
+            ['morgan', 'Morgan', 'court-champion', 'adult', 'classic'],
+            ['jamie', 'Jamie', 'kid-robot-builder', 'child', 'summer'],
+            ['casey', 'Casey', 'kid-snow-fox', 'child', 'winter']
+          ].map(([id, nickname, avatar, role, theme]) => ({
+            id, nickname, avatar: 'builtin:' + avatar, usesGuardianPIN: false,
+            guardianID: '', pinRequired: false, hasSavedPIN: false, hidden: false,
+            forcePINChange: false, tourPending: false, roles: [role],
+            allLibraries: true, libraries: [], allGames: role !== 'child',
+            games: role === 'child' ? [...kidGames] : [],
+            preferences: { theme }, favorites: {}
+          }))
         ],
         profilePins: {}
       },
@@ -617,6 +631,21 @@
           if (raw) {
             const parsed = JSON.parse(raw);
             if (parsed && parsed.version === 1 && Array.isArray(parsed.games) && parsed.serverSettings && parsed.profiles) {
+              if (parsed.seedRevision !== 2) {
+                const seed = buildInitialState();
+                for (const profile of seed.profiles.profiles.slice(3)) {
+                  if (!parsed.profiles.profiles.some(existing => existing.id === profile.id)) {
+                    parsed.profiles.profiles.push(profile);
+                  }
+                }
+                for (const roles of [parsed.profiles.roles, parsed.profiles.roleDefaults]) {
+                  if (roles?.child) {
+                    roles.child.rules = { ...roles.child.rules, settings: clone(BUILTIN_ROLES.child.rules.settings) };
+                  }
+                }
+                parsed.seedRevision = 2;
+                saveState(parsed);
+              }
               return parsed;
             }
           }
@@ -1485,6 +1514,8 @@
           return jsonResponse(clone(state.serverSettings));
         }
         if (method === 'PUT') {
+          const denied = guardActions(['settings'], headers);
+          if (denied) return denied;
           const next = JSON.parse(await readBodyAsText(body) || '{}');
           state.serverSettings = { ...state.serverSettings, ...next };
           saveState();
@@ -2140,6 +2171,13 @@
   /* =============================
      Browser Runtime Installation
      ============================= */
+  function prepareDemoTour(storage) {
+    if (storage.getItem(TOUR_STATE_KEY) !== 'true') {
+      storage.setItem('gameshelf:pending-tour', 'true');
+      storage.setItem(TOUR_STATE_KEY, 'true');
+    }
+  }
+
   if (typeof window !== 'undefined' && typeof document !== 'undefined') {
     const originalFetch = typeof window.fetch === 'function' ? window.fetch.bind(window) : null;
     const demo = createDemoBackend({
@@ -2152,6 +2190,7 @@
     // Avoid first-visit reload loop in profiles.js / setup.js by aligning session profile context
     // when a brand-new tab opens into the pre-configured active demo profile.
     try {
+      prepareDemoTour(window.localStorage);
       const active = demo.getActiveProfile();
       if (active && window.sessionStorage.getItem('gameshelf:profile-context') === null) {
         window.sessionStorage.setItem('gameshelf:profile-context', active.id);
@@ -2362,7 +2401,8 @@
       DEFAULT_DEMO_PIN,
       ACCESS_ACTIONS,
       ACCESS_GROUPS,
-      ACCESS_LEVELS
+      ACCESS_LEVELS,
+      prepareDemoTour
     };
   }
 })();

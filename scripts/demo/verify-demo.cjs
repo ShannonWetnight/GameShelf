@@ -5,7 +5,7 @@ const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
 const { execFileSync } = require("node:child_process");
-const { buildZip, createDemoBackend, parseZipEntries, DEFAULT_DEMO_PIN } = require('./demo-runtime.js');
+const { buildZip, createDemoBackend, parseZipEntries, DEFAULT_DEMO_PIN, prepareDemoTour } = require('./demo-runtime.js');
 
 const REPO_ROOT = path.resolve(__dirname, '..', '..');
 const DEMO_CATALOG = JSON.parse(fs.readFileSync(path.join(__dirname, 'catalog.json'), 'utf8'));
@@ -456,7 +456,14 @@ async function verifyMockApi() {
   const profiles = await (await req('/api/profiles?manage=1')).json();
   assert.equal(profiles.enabled, true);
   assert.equal(profiles.active.id, 'alex');
-  assert.equal(profiles.profiles.length, 3);
+  assert.equal(profiles.profiles.length, 6);
+  assert.equal(new Set(profiles.profiles.map(profile => profile.id)).size, 6);
+  for (const id of ['riley', 'jamie', 'casey']) {
+    await req('/api/profiles/login', { method: 'POST', body: JSON.stringify({ id, pin: '' }) });
+    const access = await (await req('/api/access')).json();
+    assert.deepEqual(access.policy.rules.settings, { mode: 'disable', hidden: true }, id);
+    assert.equal((await req('/api/server-settings', { method: 'PUT', body: '{}' })).status, 403, id);
+  }
 
   // Switch to Child profile Riley and verify filtered game list + Child restrictions
   const loginRiley = await (await req('/api/profiles/login', {
@@ -570,6 +577,30 @@ async function verifyMockApi() {
 }
 
 (async () => {
+  const tourStorage = makeMemoryStorage();
+  prepareDemoTour(tourStorage);
+  assert.equal(tourStorage.getItem('gameshelf:pending-tour'), 'true');
+  tourStorage.removeItem('gameshelf:pending-tour');
+  prepareDemoTour(tourStorage);
+  assert.equal(tourStorage.getItem('gameshelf:pending-tour'), null, 'Reload must not offer the tour again');
+  tourStorage.clear();
+  prepareDemoTour(tourStorage);
+  assert.equal(tourStorage.getItem('gameshelf:pending-tour'), 'true', 'Reset offers the tour again');
+
+  const legacyStorage = makeMemoryStorage();
+  const seed = createDemoBackend({ storage: legacyStorage }).getState();
+  delete seed.seedRevision;
+  seed.profiles.profiles = seed.profiles.profiles.slice(0, 3);
+  seed.profiles.profiles[0].nickname = 'Visitor Guardian';
+  seed.profiles.roles.child.rules.settings = { mode: 'allow', hidden: false };
+  seed.profiles.roleDefaults.child.rules.settings = { mode: 'allow', hidden: false };
+  legacyStorage.setItem('gameshelf-demo:state:v2', JSON.stringify(seed));
+  const migrated = createDemoBackend({ storage: legacyStorage }).getState();
+  assert.equal(migrated.profiles.profiles.length, 6);
+  assert.equal(migrated.profiles.profiles[0].nickname, 'Visitor Guardian');
+  assert.deepEqual(migrated.profiles.roles.child.rules.settings, { mode: 'disable', hidden: true });
+  assert.deepEqual(migrated.profiles.roleDefaults.child.rules.settings, { mode: 'disable', hidden: true });
+  assert.equal(createDemoBackend({ storage: legacyStorage }).getState().profiles.profiles.length, 6, 'Migration is idempotent');
   verifyOutputSafety();
   verifyDistOutput(DIST_DIR);
   verifyExternalBuild();
