@@ -5,7 +5,7 @@
 > **AI Workflow Notice**  
 > Parts of GameShelf are developed with the assistance of AI tools to accelerate boilerplate generation, UI layout, and documentation drafting. All logic, architecture decisions, and final code have been reviewed and curated by the project maintainers. GameShelf is fully open-source (MIT licensed), and all contributors are welcome.
 
-## Your games. Your shelf.
+## Your Games. Your Shelf.
 
 GameShelf turns a DRM-free collection into a fast, read-only game library for your home network. Browse cover art, search and filter across libraries, roll the dice for something to play, and download any game folder—or a multi-game Playlist—as a ZIP. Your original game files stay untouched; display titles, favorites, edited artwork, profiles, and settings live separately in application data.
 
@@ -23,31 +23,31 @@ Designed for a small LAN (typically 1–10 people) with **no mandatory accounts,
 - **19 themes:** Including **GameShelf Classic**, **Light**, **Dark**, **System**, **Randomize**, expressive animated themes, and four seasonal themes (**Spring Bloom**, **Summer Solstice**, **Autumn Rain**, and **Winter Frost**).
 - **Portable backups & safe recovery:** Selective ZIP export/restore, AES-256-GCM encrypted profile backups, one-click **Revert Settings**, and Guardian-protected **Game Over** wipe.
 
-| Library Grid & Multi-Library View | Family Profiles (*Whose shelf?*) |
+| Library Views | Family Profiles |
 | :---: | :---: |
 | ![GameShelf Library Grid](images/showcase-library.png) | ![GameShelf Family Profiles](images/showcase-profiles.png) |
-| **Themes (Classic, Light, Dark, Winter Frost)** | **Seasonal Winter Frost** |
+| **Theme Gallery** | **Winter Frost** |
 | ![GameShelf Themes](images/showcase-themes.png) | ![GameShelf Winter Frost Theme](images/showcase-winter.png) |
 
 ## Contents
 
-- [Install with Docker](#install-with-docker)
-- [Upgrading from v2.1.x](#upgrading-from-v21x)
-- [First-time setup](#first-time-setup)
-- [Choosing library locations](#choosing-library-locations)
-- [Browse, download, and customize](#browse-download-and-customize)
-- [Settings and defaults](#settings-and-defaults)
+- [Docker Install](#docker-install)
+- [Upgrade from v2.1.x](#upgrade-from-v21x)
+- [First-Time Setup](#first-time-setup)
+- [Library Locations](#library-locations)
+- [Browsing & Downloads](#browsing--downloads)
+- [Settings & Defaults](#settings--defaults)
 - [Family Controls](#family-controls)
-- [Family profiles](#family-profiles)
+- [Family Profiles](#family-profiles)
 - [Library Manager & Health](#library-manager--health)
 - [Themes](#themes)
-- [Backup, import, and recovery](#backup-import-and-recovery)
-- [Permissions and deployment](#permissions-and-deployment)
+- [Backup & Recovery](#backup--recovery)
+- [Deployment & Permissions](#deployment--permissions)
 - [Troubleshooting](#troubleshooting)
-- [Source and licenses](#source-and-licenses)
-- [Responsible Use & Distribution](#responsible-use--distribution)
+- [Source & Licenses](#source--licenses)
+- [Responsible Use](#responsible-use)
 
-## Install with Docker
+## Docker Install
 
 Use [Docker Engine](https://docs.docker.com/engine/install/) with [Compose](https://docs.docker.com/compose/install/). You need a reachable file server or a games folder to share with the container.
 
@@ -88,7 +88,7 @@ Keep the same `/data` volume across container recreations. To use host storage i
 
 GameShelf always listens on **port 8080 inside the container**. Change only the host side if port 8080 is busy (for example `8090:8080`). No environment variables are required. To compare `latest` and `edge`, use separate container names, host ports, and `/data` volumes—never share a writable data volume between channels.
 
-## Upgrading from v2.1.x
+## Upgrade from v2.1.x
 
 Upgrading from `v2.1.x` to `v2.2.0` preserves your existing `/data` volume:
 
@@ -97,7 +97,7 @@ Upgrading from `v2.1.x` to `v2.2.0` preserves your existing `/data` volume:
 3. **Guardian-only defaults with Family Profiles enabled:** **Export Data**, **Restore Data**, and **Wipe GameShelf** enforce Guardian approval by default while Family Profiles are enabled (`Wipe` always requires fresh Guardian approval; `Export` and `Restore` require a Guardian PIN unless explicitly disabled on a role). Turning Family Profiles off warns explicitly before returning those actions to shared-shelf access.
 4. **Building from source:** Application Go sources moved from the repository root into `cmd/gameshelf/`. Build with `go build ./cmd/gameshelf` (Docker builds handle this automatically).
 
-## First-time setup
+## First-Time Setup
 
 The welcome screen appears when no completed setup is saved, waiting for your choices without repeatedly scanning a missing folder.
 
@@ -109,11 +109,11 @@ The welcome screen appears when no completed setup is saved, waiting for your ch
 - **Quick tour:** Highlights core navigation, search, sorting, views, the dice picker, Playlist, and Settings. Replay anytime from **Settings → Appearance → Quick tour**.
 - **Pre-seeded mounts:** Supplying a valid `GAMESHELF_ROOT` with its matching mount skips setup while preserving existing saved configuration.
 
-## Choosing library locations
+## Library Locations
 
 Combine mounted **Folder** paths and direct **Network** shares freely. Manage locations later in **Settings → Library Manager → Library Sources**. Removing a location requires confirmation and removes only GameShelf configuration—never original game files.
 
-### Folder shared with the container
+### Mounted Folders
 
 Map your host games folder read-only in `compose.yaml`, recreate the container, and select **Folder → Browse → /library → Select**:
 
@@ -125,11 +125,11 @@ Map your host games folder read-only in `compose.yaml`, recreate the container, 
 
 Enter the container path (`/library`), not the host path (`/mnt/my-games`). Browse lists permitted mounts and excludes system and `/data` directories. Host-mounted network shares work the same way.
 
-### Direct network connection
+### Network Shares
 
 Choose **Network**, pick a protocol, enter a location, and supply credentials if needed. **Test Connection** verifies access without saving; **Add Location** tests and adds in one step; **More options** exposes a friendly name and protocol settings.
 
-| Type | Example location | Authentication and options |
+| Type | Example Location | Authentication & Options |
 | --- | --- | --- |
 | SMB | `smb://nas.example/games` | SMB 2/3; username/password and optional Windows domain. Guest shares may omit credentials. `\\nas.example\games` and `nas.example/games` also work. |
 | NFS | `nfs://nas.example/export/games` | Automatic NFS 4 then NFS 3, or choose a version. Numeric UID/GID default to `10001`. Export must permit this client and identity. |
@@ -141,12 +141,12 @@ Choose **Network**, pick a protocol, enter a location, and supply credentials if
 Connections originate from inside the container—no privileged mode, FUSE, or kernel mounts are needed. Kerberos, SSH private keys, and client certificates are not configurable for network connectors. SFTP listings omit symbolic links and special files.
 
 > [!IMPORTANT]
-> **Read-only access & server-side confinement**  
+> **Read-Only Access & Confinement**\
 > GameShelf's connectors only issue read operations, but they cannot revoke write permissions granted to the account you supply. Use a dedicated read-only account or read-only share on your file server. Passwords are encrypted at rest with a private key in `/data` and are never returned to the browser; leaving the password blank while editing keeps the saved password.
 >
 > Confine every direct network location on the server using a dedicated share, export, jail, or virtual root rooted at the intended library, and disable links, junctions, reparse points, referrals, and aliases pointing outside it (for example, in Samba set `read only = yes`, `wide links = no`, and `follow symlinks = no`). Remote downloads and cached folder covers are bound to the indexed location and account identity—changing either requires a fresh scan.
 
-### Organize the collection
+### Folder Structure
 
 Each direct child folder becomes one game entry. All files and subfolders inside it are included in ZIP downloads:
 
@@ -164,13 +164,13 @@ Games/
 
 GameShelf indexes metadata and streams downloads on demand—it never copies your game library into `/data`. Duplicate folder names across sources receive deterministic, collision-safe IDs.
 
-### Offline servers
+### Offline Libraries
 
 Previously indexed network games stay browsable while a server is unreachable (including across container restarts), retaining titles, favorites, dates, sizes, file lists, uploaded covers, and cached folder art. Downloads and Playlists containing offline games require reconnecting and refreshing.
 
 The disposable catalog snapshot (`network-index.json`, bounded to 64 MiB) and folder cover cache (20 MiB per image, 256 MiB total, 7-day TTL) are excluded from backups; a restored server rebuilds them on its next online scan.
 
-## Browse, download, and customize
+## Browsing & Downloads
 
 - **Home & refresh:** Click the console logo to return to the full grid; click the **GAMESHELF** wordmark to refresh the library.
 - **Search, sort & filter:** Search titles instantly (`/` focuses search, `Escape` clears). Open **Sort by** to sort by title or size, filter **Favorites** or **Recently Added**, or choose **All** to reset. Sort changes show a brief confirmation toast.
@@ -181,19 +181,19 @@ The disposable catalog snapshot (`network-index.json`, bounded to 64 MiB) and fo
 - **Downloads & Playlist:** Download a full game folder as a streaming ZIP, or open the info panel's file count to download individual files. Use **+** to queue up to **50 games** into the **Playlist**, review total uncompressed size in the header Playlist dialog, and download a single `gameshelf-playlist.zip` with one folder per game. Playlist selections stay in your browser per profile.
 - **Game Details & Reset Metadata:** Edit display titles or covers without modifying original folders. **Reset Metadata** resets any combination of **GameShelf Title**, **Cover Art** (including per-game stretch override), and **Favorite** while preserving the original **Date Added**.
 
-### Cover art & Cover Image Editor
+### Cover Image Editor
 
 Open **Add or Edit** beside Cover Art in Game Details to launch the centered **Cover Image Editor** with a live 2:3 preview. From the preview toolbar you can **Upload** a PNG, JPEG, GIF, or WebP or pick an image **From game folder**, then drag to crop, adjust **Zoom** and **Tilt**, or toggle **Stretch** (per-game override), **Mirror**, **Snap** (edge snapping), and **Rotate** (counterclockwise).
 
 Edited covers save as 600×900 PNGs in `/data` and override auto-detected root files (`cover.jpg`, `cover.jpeg`, `cover.png`, `folder.jpg`, `folder.jpeg`, `folder.png`). Non-2:3 covers preserve aspect ratio inside a 2:3 frame with a soft cover-derived backdrop unless global **Stretch covers to fill** or a per-game **Stretch** override is enabled.
 
-## Settings and defaults
+## Settings & Defaults
 
 Open **Settings** from the header cog on a shared shelf, or from the active profile avatar menu when Family Profiles are enabled. Switch between **Basic** and **Advanced** with the sliding toggle at the top. **Library Manager** and **Family Controls** appear in **Basic** for Guardians and in **Advanced** by default for other users (customizable via Category, Visibility, and Access rules).
 
 Display preferences save per browser (or per signed-in profile); sources, schedules, logging, health options, and access rules are shared on the server.
 
-| Setting | Default | Location / notes |
+| Setting | Default | Location / Notes |
 | --- | --- | --- |
 | Theme | GameShelf Classic | Appearance; 19 choices including System and Randomize. |
 | UI Scale | Dynamic (75–150%) | Advanced Appearance; auto-maps 1080p → 100%, 1440p → 125%, 4K → 150%. Compatible with native browser zoom (including 200%). |
@@ -243,24 +243,24 @@ The Family Controls hub provides three controls:
 > [!NOTE]
 > Use **HTTPS** when entering PINs or share credentials, and place authentication in front of GameShelf if exposed beyond a trusted household LAN. Four-digit PINs are household controls, not internet account authentication.
 
-## Family profiles
+## Family Profiles
 
 Profiles are completely optional. When enabled, **Whose shelf?** displays up to six square profile cards per row over an ambient onboarding background (or blurred library when switching profiles).
 
-### Creating & customizing profiles
+### Profile Setup
 
 - **3-step Add Profile walkthrough:** Pick a nickname (with theme-aware nickname dice suggestions), live-preview a personal theme, and choose an optional photo; pick a **Role**; and set an optional 4-digit **PIN** (Guardians always require a Guardian PIN; ordinary profiles with administrative permissions require an explicit confirmation to save without a personal PIN).
 - **Portraits:** Choose from **50 original built-in GameShelf portraits** (including 25 playful kid-friendly designs) plus an exclusive **GameShelf Guardian** portrait, or upload a PNG/JPEG/WebP up to 8 MB with drag, zoom, and tilt cropping (re-encoded to metadata-stripped 256×256 images). Profiles without a photo display a neutral user silhouette.
 - **Personal shelves & server-enforced access:** Each profile keeps its own favorites, theme/display preferences, and browser Playlist. In **Edit Profile**, assign **All Libraries** or specific libraries and individual games—enforced server-side across catalogs, stats, covers, files, and ZIP downloads. Guardians can also toggle **Hide Profile**, **Require PIN Change at Next Sign-In**, and **Show GameShelf Tour on Next Sign-In**.
 - **Active profile menu & My Profile:** Click the active profile avatar in the toolbar for **My Profile** (self-service nickname, photo, theme, and current-PIN-verified PIN changes), **Settings**, **Switch Profile**, and **Sign Out**. Profile sessions last 8 hours (rate-limited to 10/min per client, 120/min server-wide) and invalidate on profile/role edits. Profile events are recorded in Application Logs (never logging PINs or passphrases).
 
-### Roles & two Guardians
+### Roles & Guardians
 
 - **One direct role per profile:** Built-in roles are **Guardian** (gold), **Adult** (blue — personal preferences including Advanced display settings, with Guardian approval on shared administration, Export, Restore, and Wipe), and **Child** (green — browse and download only). Use **Manage Roles** to customize starter roles (with **Reset to Defaults**) or build reusable custom roles with custom colors. Global Family Controls policies apply across every role.
 - **Up to two Guardians:** Create a second Guardian during initial setup or later via **Add Profile** or **Promote to Guardian**. Each Guardian occupies an independent PIN slot (PIN values may match; changing a Guardian PIN requires that Guardian's current PIN). When two Guardians exist, multi-Guardian PIN prompts let you select which Guardian is authorizing; while a Guardian is signed in, only their own PIN approves protected actions. Removing a Guardian reassigns or deletes its linked profile; removing the last Guardian offers **Create Replacement Guardian** or turns Family Profiles off while preserving libraries and other profiles.
 - **Legacy migration:** Older standalone Guardian PINs appear under **Standalone Guardian PINs** in Profile Manager for one-click linking or completion. Group-era and multi-role profiles migrate automatically on load or restore to a single direct role (retaining the first direct role in saved order) and per-profile library limits.
 
-### Protected profile backups
+### Profile Backups
 
 When profiles exist, **Export Data** includes **Family profiles, roles, and personal shelves** (nicknames, photos, roles, assignments, favorites, preferences, and salted personal PIN verifiers—never Guardian PIN verifiers or passphrases).
 
@@ -284,7 +284,7 @@ Click the **Refresh library health** icon beside the heading to probe configured
 
 GameShelf includes **19 theme choices** (17 explicit palettes plus **System** and **Randomize**). All motion and seasonal effects respect animation speed (set `0` to pause) and your device's reduced-motion preference.
 
-| Theme | Appearance & ambient effects |
+| Theme | Appearance & Effects |
 | --- | --- |
 | **System** | Follows your device's Light or Dark preference with standard GameShelf branding. |
 | **Randomize** | Picks one theme on each visit and keeps it stable for the session. |
@@ -303,7 +303,7 @@ GameShelf includes **19 theme choices** (17 explicit palettes plus **System** an
 | **Summer Solstice** | Twilight plum and golden sunset tones with gently pulsing fireflies and warm hover glow. |
 | **Winter Frost** | Midnight-ice palette with falling snow, layered snow hills and evergreens, frosted hover cracks, twinkling header lights, festive gift-wrapped/gingerbread cards, a lit Christmas tree with presents, and an occasional Santa sleigh and reindeer flyby dropping gifts. |
 
-## Backup, import, and recovery
+## Backup & Recovery
 
 Open **Settings → Data and Diagnostics → Export Data** to back up any combination of saved library metadata, server settings, recent logs, library health history, uploaded/available covers, and family profiles. These are **application data backups**, not backups of your original game installers.
 
@@ -316,13 +316,13 @@ To restore onto a fresh container:
 
 For a full server migration **including encrypted share passwords and Guardian PINs**, stop GameShelf and securely copy the entire `/data` volume (including hidden files).
 
-### Game Over: erase all GameShelf data
+### Game Over
 
 **Advanced Settings → Data and Diagnostics → Game Over → Wipe** permanently erases all GameShelf settings, credentials, Guardian PINs, profiles, roles, favorites, edited covers, cached catalogs, and logs—returning the container to first-time setup while leaving original game folders untouched.
 
 While Family Profiles are enabled, Wipe requires **fresh Guardian approval** (remembered unlocks cannot authorize entry), presents an inline **Export Data** backup reminder, and requires typing **Game Over** to confirm.
 
-## Permissions and deployment
+## Deployment & Permissions
 
 The container runs as unprivileged UID/GID **`10001:10001`**. Keep game mounts `:ro` and retain `no-new-privileges:true`. For maximum container hardening, you can also add:
 
@@ -334,7 +334,7 @@ The container runs as unprivileged UID/GID **`10001:10001`**. Keep game mounts `
 
 `/data` must remain writable. To match a host folder's ownership, use Compose `user: "1000:1000"` or `group_add: ["2000"]` (GameShelf does not use `PUID`/`PGID`).
 
-| Optional environment variable | Default | Purpose |
+| Environment Variable | Default | Purpose |
 | --- | --- | --- |
 | `GAMESHELF_ROOT` | Unset | Initial mapped library folder; optional when using interactive setup. |
 | `GAMESHELF_IDENTITY_DIR` | Unset | Enables mTLS client-certificate HTTPS (`owner`/`member` access) from this read-only directory. |
@@ -342,7 +342,7 @@ The container runs as unprivileged UID/GID **`10001:10001`**. Keep game mounts `
 
 `GAMESHELF_ADDR` is unused (port is always `8080` internally). Legacy `GAMESHELF_REFRESH_INTERVAL` is read only as an initial compatibility default. Request headers time out after 10 seconds (1 MiB max), and idle keep-alive connections close after 2 minutes without capping streaming ZIP downloads or large backup uploads.
 
-### Owner and member access (optional mTLS)
+### Client Certificates (mTLS)
 
 Mount a read-only directory at `GAMESHELF_IDENTITY_DIR` (for example `./identity:/identity:ro`) containing:
 - `server.crt` and `server.key` (readable by container UID/GID, trusted by client devices)
@@ -355,7 +355,7 @@ openssl x509 -in owner.crt -outform DER -out owner.der &&
 
 GameShelf serves HTTPS on port `8080` and requires an enrolled client certificate. Owners manage setup and administration; members browse and download under Family Controls/profile rules. Edit `enrollments` and restart to add, rotate, or revoke access. Connect directly or through a TCP/TLS passthrough proxy.
 
-### Reverse proxy and local integrations
+### Reverse Proxy & Integrations
 
 Behind a reverse proxy on a shared Docker network, forward to **`http://gameshelf:8080`** regardless of the published host port. Minimal Traefik example:
 
@@ -392,13 +392,13 @@ Use an authenticated proxy (such as Authelia, Authentik, or Tinyauth) if accessi
 | Wrong external port | Change only the left side of `ports:` (e.g. `8090:8080`); proxy backends still target `8080`. |
 | Cover not auto-detected | Place `cover.{png,jpg,jpeg}` or `folder.{png,jpg,jpeg}` at the game folder root, or pick any image via **Edit Cover → From game folder**. |
 
-## Source and licenses
+## Source & Licenses
 
 GameShelf is built with Go and static browser assets. Docker images bundle a restricted [rclone](https://rclone.org/) connector (SMB/SFTP/WebDAV/FTP/FTPS) and a read-only [libnfs](https://github.com/sahlberg/libnfs) adapter, with third-party notices shipped under `/usr/share/licenses/gameshelf-network`.
 
 Building from source requires **Go 1.27.5 or later** (`go build ./cmd/gameshelf`), `connectors/rclone` built as `rclone`, and `native/network-nfs.c` compiled with `libnfs` as `/app/gameshelf-nfs`. Docker builds handle all stages automatically.
 
-## Responsible Use & Distribution
+## Responsible Use
 
 GameShelf is a general-purpose file indexing and download utility. While it is designed to organize and serve locally stored game files, it does not enforce or restrict the type of content being served. As such, it can be used to distribute any files accessible within its configured root directory.
 
