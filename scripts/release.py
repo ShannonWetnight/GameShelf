@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
 """Prepare release metadata and validate source/tag integrity."""
+import base64
 import datetime
 import json
 import os
@@ -110,6 +111,7 @@ def prepare():
         raise ValueError("Unknown release channel.")
 
     body = render_notes(version, notes)
+    notes_b64 = base64.b64encode(notes.encode("utf-8")).decode("ascii")
     Path("dist").mkdir(exist_ok=True)
     Path("dist/RELEASE-NOTES.md").write_text(body)
     metadata = {"version": version, "channel": channel, "source_commit": sha,
@@ -117,6 +119,7 @@ def prepare():
     Path("dist/release.json").write_text(json.dumps(metadata, indent=2) + "\n")
     with open(os.environ["GITHUB_ENV"], "a") as env:
         env.write(f"VERSION={version}\n")
+        env.write(f"RELEASE_NOTES_B64={notes_b64}\n")
     with open(os.environ["GITHUB_OUTPUT"], "a") as output:
         output.write(f"version={version}\n")
     with open(os.environ["GITHUB_STEP_SUMMARY"], "a") as summary:

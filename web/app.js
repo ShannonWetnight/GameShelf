@@ -1,5 +1,8 @@
 const preferenceKeys = ['dynamic-scale','ui-scale','theme','stretch-covers','favorite-stars-only','favorites-first','favorites-order-decided','list-image-click','animation-speed','list-opacity','card-depth','animate-tiles','playlist-enabled','show-hover-text','show-game-titles','hover-game-titles','show-placeholder-images','show-list-images','recent-days','recent-days-v2','view','settings-level'];
 const hasSavedPreferences = preferenceKeys.some(key=>localStorage.getItem('gameshelf:'+key)!==null);
+const versionSeenKey = 'gameshelf:last-seen-version';
+const initialSeenVersion = localStorage.getItem(versionSeenKey);
+const hadPriorBrowserState = initialSeenVersion === null && (hasSavedPreferences || localStorage.getItem('gameshelf:cart') !== null || localStorage.getItem('gameshelf:tour-seen') !== null || localStorage.getItem('gameshelf:active-profile') !== null);
 function capturePreferences(){
   const values = {'dynamic-scale':dynamicScale,'ui-scale':uiScale,theme:themePreference,'stretch-covers':stretchCovers,'favorite-stars-only':favoriteStarsOnly,'favorites-first':favoritesFirst,'favorites-order-decided':favoritesOrderDecided,'list-image-click':listImageClick,'animation-speed':animationSpeed,'list-opacity':listOpacity,'card-depth':cardDepth,'animate-tiles':animateTiles,'playlist-enabled':playlistEnabled,'show-hover-text':showHoverText,'show-game-titles':showGameTitles,'hover-game-titles':hoverGameTitles,'show-placeholder-images':showPlaceholderImages,'show-list-images':showListImages,'recent-days':recentDays,'recent-days-v2':true,view:currentView,'settings-level':settingsLevel};
   return Object.fromEntries(Object.entries(values).map(([key,value])=>[key,String(value)]));
@@ -389,20 +392,217 @@ function setDownloadAvailability(link, unavailable) {
 /* =============================
    Data Fetching
    ============================= */
+let pendingVersionInfo = null;
+let activeReleaseNotesVersion = '';
+let releaseNotesWaitDialog = null;
+
+function parseStableVersion(value) {
+  const match = /^v(0|[1-9]\d*)\.(0|[1-9]\d*)(?:\.(0|[1-9]\d*))?$/.exec(String(value || '').trim());
+  return match ? [Number(match[1]), Number(match[2]), match[3] ? Number(match[3]) : 0] : null;
+}
+
+function parseEdgeVersion(value) {
+  const match = /^edge-(\d{8})-(0|[1-9]\d*)\.(0|[1-9]\d*)-([0-9a-f]+)$/i.exec(String(value || '').trim());
+  return match ? [Number(match[1]), Number(match[2]), Number(match[3])] : null;
+}
+
+function isReleaseVersion(value) {
+  return Boolean(parseStableVersion(value) || parseEdgeVersion(value));
+}
+
+function compareVersionTuples(a, b) {
+  for (let i = 0; i < 3; i++) {
+    if (a[i] !== b[i]) return a[i] - b[i];
+  }
+  return 0;
+}
+
+function isVersionJumpForward(previous, current) {
+  const prev = String(previous || '').trim();
+  const curr = String(current || '').trim();
+  if (!isReleaseVersion(curr) || !prev || prev === curr) return false;
+  if (prev === 'legacy') return true;
+  const prevStable = parseStableVersion(prev), currStable = parseStableVersion(curr);
+  if (prevStable && currStable) return compareVersionTuples(currStable, prevStable) > 0;
+  const prevEdge = parseEdgeVersion(prev), currEdge = parseEdgeVersion(curr);
+  if (prevEdge && currEdge) return compareVersionTuples(currEdge, prevEdge) > 0;
+  return Boolean((prevStable && currEdge) || (prevEdge && currStable));
+}
+
+function appendFormattedInline(parent, text) {
+  const tokenPattern = /(`[^`]+`|\*\*[^*]+\*\*|\*[^*]+\*)/g;
+  let lastIndex = 0;
+  for (const match of String(text).matchAll(tokenPattern)) {
+    const start = match.index;
+    if (start > lastIndex) parent.appendChild(document.createTextNode(text.slice(lastIndex, start)));
+    const token = match[0];
+    if (token.startsWith('`') && token.endsWith('`')) {
+      const code = document.createElement('code');
+      code.textContent = token.slice(1, -1);
+      parent.appendChild(code);
+    } else if (token.startsWith('**') && token.endsWith('**')) {
+      const strong = document.createElement('strong');
+      strong.textContent = token.slice(2, -2);
+      parent.appendChild(strong);
+    } else if (token.startsWith('*') && token.endsWith('*')) {
+      const em = document.createElement('em');
+      em.textContent = token.slice(1, -1);
+      parent.appendChild(em);
+    } else {
+      parent.appendChild(document.createTextNode(token));
+    }
+    lastIndex = start + token.length;
+  }
+  if (lastIndex < text.length) parent.appendChild(document.createTextNode(text.slice(lastIndex)));
+}
+
+function renderReleaseNotes(container, markdown) {
+  const nodes = [];
+  let section = null;
+  let list = null;
+  const ensureSection = title => {
+    if (section) return section;
+    section = document.createElement('section');
+    section.className = 'gs-release-notes-section';
+    if (title) {
+      const heading = document.createElement('h3');
+      heading.textContent = title;
+      section.appendChild(heading);
+    }
+    nodes.push(section);
+    list = null;
+    return section;
+  };
+  for (const rawLine of String(markdown || '').replace(/\r\n?/g, '\n').split('\n')) {
+    const line = rawLine.trim();
+    if (!line || /^<img\b[^>]*>$/i.test(line)) continue;
+    const headingMatch = /^#{1,3}\s+(.+)$/.exec(line);
+    if (headingMatch) {
+      const headingText = headingMatch[1].trim();
+      if (/^(?:v\d+\.\d+(?:\.\d+)?|edge-[^\s]+)\s+changes$/i.test(headingText)) continue;
+      section = null;
+      list = null;
+      ensureSection(headingText);
+      continue;
+    }
+    const bulletMatch = /^[-*]\s+(.+)$/.exec(line);
+    if (bulletMatch) {
+      const target = ensureSection();
+      if (!list) {
+        list = document.createElement('ul');
+        list.className = 'gs-release-notes-list';
+        target.appendChild(list);
+      }
+      const item = document.createElement('li');
+      appendFormattedInline(item, bulletMatch[1].trim());
+      list.appendChild(item);
+      continue;
+    }
+    list = null;
+    const target = ensureSection();
+    const paragraph = document.createElement('p');
+    paragraph.className = 'gs-release-notes-paragraph';
+    appendFormattedInline(paragraph, line);
+    target.appendChild(paragraph);
+  }
+  container.replaceChildren(...nodes);
+}
+
+function openReleaseNotesDialog(info) {
+  const dialog = document.getElementById('release-notes-dialog');
+  const title = document.getElementById('release-notes-title');
+  const subtitle = document.getElementById('release-notes-subtitle');
+  const body = document.getElementById('release-notes-body');
+  const link = document.getElementById('release-notes-link');
+  const dismiss = document.getElementById('release-notes-dismiss');
+  if (!dialog || !body || typeof dialog.showModal !== 'function') return false;
+  const version = String(info?.version || '').trim();
+  const notes = String(info?.releaseNotes || '').trim();
+  if (!version || !notes) return false;
+  const isStable = Boolean(parseStableVersion(version));
+  title.textContent = 'GameShelf Updated!';
+  subtitle.textContent = info?.channel === 'edge' ? `What's new in Edge (${version}):` : `What's new in ${version}:`;
+  renderReleaseNotes(body, notes);
+  body.scrollTop = 0;
+  if (link) {
+    link.hidden = !isStable;
+    if (isStable) link.href = `https://github.com/ShannonWetnight/GameShelf/releases/tag/${encodeURIComponent(version)}`;
+  }
+  activeReleaseNotesVersion = version;
+  openModal(dialog);
+  if (!dialog._returnFocus || dialog._returnFocus === document.body || dialog._returnFocus === document.documentElement || dialog._returnFocus.closest?.('dialog')) {
+    dialog._returnFocus = document.getElementById('search-input') || document.getElementById('gs-home-trigger') || null;
+  }
+  dismiss?.focus?.({ preventScroll: true });
+  return true;
+}
+
+function maybeShowReleaseNotes() {
+  const info = pendingVersionInfo;
+  if (!info || document.body.classList.contains('gs-booting')) return false;
+  const version = typeof info.version === 'string' ? info.version.trim() : '';
+  const notes = typeof info.releaseNotes === 'string' ? info.releaseNotes.trim() : '';
+  if (!isReleaseVersion(version)) {
+    pendingVersionInfo = null;
+    return false;
+  }
+  if (document.body.classList.contains('gs-needs-setup')) {
+    localStorage.setItem(versionSeenKey, version);
+    pendingVersionInfo = null;
+    return false;
+  }
+  if (document.body.classList.contains('gs-profile-required')) return false;
+  const seen = localStorage.getItem(versionSeenKey);
+  const shouldShow = seen !== null
+    ? isVersionJumpForward(seen, version)
+    : Boolean(info.upgraded) || hadPriorBrowserState;
+  if (!shouldShow) {
+    if (seen === null) localStorage.setItem(versionSeenKey, version);
+    pendingVersionInfo = null;
+    return false;
+  }
+  if (!notes) {
+    localStorage.setItem(versionSeenKey, version);
+    pendingVersionInfo = null;
+    return false;
+  }
+  const activeDialog = [...document.querySelectorAll('dialog[open]')].filter(item => item.id !== 'release-notes-dialog' && !item.dataset?.closing).at(-1);
+  if (activeDialog) {
+    if (releaseNotesWaitDialog !== activeDialog) {
+      releaseNotesWaitDialog = activeDialog;
+      activeDialog.addEventListener('close', () => {
+        if (releaseNotesWaitDialog === activeDialog) releaseNotesWaitDialog = null;
+        setTimeout(maybeShowReleaseNotes, 0);
+      }, { once: true });
+    }
+    return false;
+  }
+  pendingVersionInfo = null;
+  return openReleaseNotesDialog(info);
+}
+
 async function loadVersion() {
   const label = document.getElementById('settings-version');
   try {
-    const res = await fetch('/api/version');
+    const res = await fetch('/api/version', { cache: 'no-store' });
     if (!res.ok) throw new Error(`HTTP ${res.status}`);
     const info = await res.json();
     if (!info || typeof info.version !== 'string' || typeof info.channel !== 'string') {
       throw new Error('Invalid version response');
     }
     label.textContent = info.channel === 'edge' ? `Edge: ${info.version}` : info.version;
+    pendingVersionInfo = info;
+    maybeShowReleaseNotes();
   } catch {
     label.textContent = 'Version unavailable';
   }
 }
+
+window.GameShelfReleaseNotes = {
+  check: maybeShowReleaseNotes,
+  open: openReleaseNotesDialog,
+  isVersionJumpForward
+};
 
 async function loadServerSettings() {
   try {
@@ -2119,7 +2319,25 @@ document.addEventListener('DOMContentLoaded', () => {
   document.body.classList.toggle('gs-show-placeholders', showPlaceholderImages);
   document.body.classList.toggle('gs-show-list-images', showListImages);
   document.body.classList.toggle('gs-no-animations', disableEffects);
-  const begin=async()=>{if(window.GameShelfProfiles&&!await window.GameShelfProfiles.initialize()){showPendingNotice();return;}loadVersion();if(window.GameShelfSetup)window.GameShelfSetup.boot();else{document.body.classList.remove('gs-booting');loadServerSettings();loadGames();showPendingNotice();}};
+  const begin=async()=>{if(window.GameShelfProfiles&&!await window.GameShelfProfiles.initialize()){showPendingNotice();return;}loadVersion();if(window.GameShelfSetup)window.GameShelfSetup.boot();else{document.body.classList.remove('gs-booting');loadServerSettings();loadGames();showPendingNotice();maybeShowReleaseNotes();}};
+  const releaseNotesDialog = document.getElementById('release-notes-dialog');
+  if (releaseNotesDialog) {
+    const markReleaseNotesSeen = () => {
+      if (activeReleaseNotesVersion) {
+        localStorage.setItem(versionSeenKey, activeReleaseNotesVersion);
+        activeReleaseNotesVersion = '';
+      }
+    };
+    const closeReleaseNotes = () => {
+      markReleaseNotesSeen();
+      releaseNotesDialog.close();
+    };
+    document.getElementById('release-notes-close')?.addEventListener('click', closeReleaseNotes);
+    document.getElementById('release-notes-dismiss')?.addEventListener('click', closeReleaseNotes);
+    closeOnBackdropClick(releaseNotesDialog, closeReleaseNotes);
+    releaseNotesDialog.addEventListener('cancel', markReleaseNotesSeen);
+    releaseNotesDialog.addEventListener('close', markReleaseNotesSeen);
+  }
   if(window.GameShelfAccess)window.GameShelfAccess.initialize().then(begin).catch(()=>{document.getElementById('boot-message').textContent='Could not load family controls. Reload to try again.';document.getElementById('boot-retry').hidden=false;});else begin();
 
   /* -------- Search -------- */

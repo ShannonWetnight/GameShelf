@@ -156,6 +156,7 @@ func performGameOver(w http.ResponseWriter, r *http.Request) {
 	defaults.SetupStatus = "pending"
 	defaults.SetupCompleted = false
 	defaults.Access = nil
+	stampCurrentVersion(&defaults)
 	if err := wipeOwnedState(defaults); err != nil {
 		http.Error(w, err.Error(), 503)
 		return

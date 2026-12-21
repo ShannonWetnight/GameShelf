@@ -1,5 +1,6 @@
 ## Added
 
+- One-time "What's new" release-notes popup on first launch after upgrading to a newer version, displaying the pinned release's official notes in the active theme and UI scale.
 - Seasonal themes: Winter Frost (falling snowflakes, rolling snow hills, twinkling Christmas trees, header lights, and frosted hover edges), Spring Bloom, and Summer Solstice alongside Autumn Rain.
 - Optional owner and member certificates protect the shelf, with host-controlled enrollment before first setup.
 

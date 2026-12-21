@@ -169,7 +169,8 @@
         syncRefresh(); setStep(1, false); $('setup-status').textContent = '';
       }
       document.body.classList.remove('gs-booting');
-      if (!current.required) { await loadGames(); if(!current.member)watchScan();window.GameShelfProfiles?.offerTour();if(localStorage.getItem('gameshelf:pending-tour')==='true'){localStorage.removeItem('gameshelf:pending-tour');window.GameShelfTour?.prepare();window.GameShelfTour?.offer();}showPendingNotice(); }
+      if (!current.required) { await loadGames(); if(!current.member)watchScan();window.GameShelfProfiles?.offerTour();if(localStorage.getItem('gameshelf:pending-tour')==='true'){localStorage.removeItem('gameshelf:pending-tour');window.GameShelfTour?.prepare();window.GameShelfTour?.offer();}showPendingNotice();window.GameShelfReleaseNotes?.check?.(); }
+      else { window.GameShelfReleaseNotes?.check?.(); }
     } catch {
       $('boot-message').textContent = 'Could not connect to GameShelf. Try again when the server is ready.'; $('boot-retry').hidden = false;
     }
