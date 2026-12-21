@@ -3,7 +3,7 @@ on:
   workflow_dispatch:
     inputs:
       source_ref:
-        description: Source ref (main, edge, or vX.Y.Z tag) whose web/ frontend is built into the demo
+        description: Frontend ref (only main may publish; edge and tags require dry_run)
         type: string
         default: main
       dry_run:
@@ -56,6 +56,8 @@ jobs:
             [[ "$GITHUB_EVENT_NAME" == workflow_dispatch && "$GITHUB_REF" == refs/heads/edge ]]
           fi
           [[ "$SOURCE_REF" =~ ^(main|edge|v(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*))$ ]]
+          # Development refs are preview artifacts only, never the public demo.
+          [[ "$DRY_RUN" == true || "$SOURCE_REF" == main ]]
           namespace=heads
           if [[ "$SOURCE_REF" == v* ]]; then namespace=tags; fi
           echo "ref=refs/$namespace/$SOURCE_REF" >> "$GITHUB_OUTPUT"
@@ -87,14 +89,20 @@ jobs:
           if-no-files-found: error
           retention-days: 7
   publish:
-    if: ${{ !inputs.dry_run }}
+    if: ${{ !inputs.dry_run && inputs.source_ref == 'main' }}
     needs: build
+    environment: gameshelf-demo
     runs-on: ubuntu-latest
-    timeout-minutes: 5
+    timeout-minutes: 15
     permissions:
       actions: read
       contents: write
     steps:
+      - name: Require the Cloudflare production deploy hook
+        env:
+          DEPLOY_HOOK: ${{ secrets.CLOUDFLARE_DEPLOY_HOOK }}
+        run: |
+          test -n "$DEPLOY_HOOK" || { echo 'Configure CLOUDFLARE_DEPLOY_HOOK in the gameshelf-demo environment.' >&2; exit 1; }
       - name: Unpack this build's verified artifact
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
@@ -122,3 +130,37 @@ jobs:
           git commit -m "Deploy GameShelf live demo from $SOURCE_REF (${SOURCE_SHA:0:7})" -m "Source commit: $SOURCE_SHA"
           gh auth setup-git
           git push --force "$GITHUB_SERVER_URL/$GITHUB_REPOSITORY.git" HEAD:refs/heads/gh-pages
+      - name: Trigger Cloudflare Pages explicitly
+        env:
+          DEPLOY_HOOK: ${{ secrets.CLOUDFLARE_DEPLOY_HOOK }}
+        run: |
+          curl --fail --silent --show-error --max-time 30 --request POST "$DEPLOY_HOOK" --output hook-response.json
+          python3 -c 'import json; r=json.load(open("hook-response.json")); assert r.get("success") is True, "Cloudflare rejected the deployment"'
+      - name: Verify the public demo serves this artifact
+        env:
+          SOURCE_SHA: ${{ needs.build.outputs.source_sha }}
+        run: |
+          python3 - <<'PY'
+          import hashlib
+          import os
+          from pathlib import Path
+          import subprocess
+          import time
+
+          files = ('styles.css', 'themes.css', 'demo-runtime.js')
+          expected = {name: hashlib.sha256((Path('site') / name).read_bytes()).digest() for name in files}
+          for attempt in range(18):
+              stale = []
+              for name in files:
+                  result = subprocess.run(['curl', '--fail', '--silent', '--show-error', '--max-time', '10',
+                      f'https://gameshelf.shannonwetnight.com/{name}?build={os.environ["SOURCE_SHA"]}'], capture_output=True)
+                  if result.returncode or hashlib.sha256(result.stdout).digest() != expected[name]:
+                      stale.append(name)
+              if not stale:
+                  print('Public demo assets match the verified Main artifact.')
+                  break
+              print(f'Waiting for Cloudflare ({attempt + 1}/18): {", ".join(stale)}', flush=True)
+              if attempt == 17:
+                  raise SystemExit('Public demo did not update to the verified Main artifact.')
+              time.sleep(10)
+          PY
