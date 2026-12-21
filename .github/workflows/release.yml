@@ -92,3 +92,4 @@ jobs:
       source_ref: main
     secrets:
       DEMO_PAGES_TOKEN: ${{ secrets.DEMO_PAGES_TOKEN }}
+      CLOUDFLARE_DEPLOY_HOOK: ${{ secrets.CLOUDFLARE_DEPLOY_HOOK }}
