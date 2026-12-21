@@ -211,6 +211,7 @@ func handleSetup(w http.ResponseWriter, r *http.Request) {
 			settingsMu.RUnlock()
 			value.SetupCompleted = true
 			value.SetupStatus = "skipped"
+			stampCurrentVersion(&value)
 			if err := saveServerSettings(value); err != nil {
 				http.Error(w, "Could not save your choice. Check data storage permissions.", http.StatusServiceUnavailable)
 				return
@@ -249,6 +250,9 @@ func handleSetup(w http.ResponseWriter, r *http.Request) {
 		settingsMu.RLock()
 		value.Access = publicAccessPolicy(configuredSettings.Access)
 		value.onboarding = configuredSettings.onboarding
+		value.lastVersion = configuredSettings.lastVersion
+		value.upgradedFrom = configuredSettings.upgradedFrom
+		value.upgradedTo = configuredSettings.upgradedTo
 		settingsMu.RUnlock()
 		draft := r.URL.Query().Get("draft") == "1"
 		value.SetupCompleted = false
@@ -277,6 +281,7 @@ func handleSetup(w http.ResponseWriter, r *http.Request) {
 			saved.SetupCompleted = true
 			saved.SetupStatus = "complete"
 			saved.captureOnboarding()
+			stampCurrentVersion(&saved)
 			if err := saveServerSettings(saved); err != nil {
 				http.Error(w, "Could not finish setup. Check saved data permissions and try again.", 503)
 				return
