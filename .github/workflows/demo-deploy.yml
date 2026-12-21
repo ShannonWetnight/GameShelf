@@ -20,6 +20,8 @@ on:
         type: boolean
         default: false
     secrets:
+      CLOUDFLARE_DEPLOY_HOOK:
+        required: false
       DEMO_PAGES_TOKEN:
         required: false
 permissions:
