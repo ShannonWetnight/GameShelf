@@ -2139,8 +2139,13 @@ function suggestRandomGame(event, previousId) {
   const deck = document.createElement('div');
   deck.className = 'gs-shuffle-deck';
   deck.setAttribute('aria-hidden', 'true');
-  const firstPreview = alternatives[Math.floor(Math.random() * alternatives.length)];
-  const previews = [firstPreview, alternatives.find(candidate => candidate.id !== firstPreview.id) || firstPreview, game];
+  const firstPreviewIndex = Math.floor(Math.random() * alternatives.length);
+  const firstPreview = alternatives[firstPreviewIndex];
+  const remainingPreviews = alternatives.filter((_, index) => index !== firstPreviewIndex);
+  const secondPreview = remainingPreviews.length
+    ? remainingPreviews[Math.floor(Math.random() * remainingPreviews.length)]
+    : firstPreview;
+  const previews = [firstPreview, secondPreview, game];
   for (const preview of previews) {
     const face = document.createElement('div');
     face.className = 'gs-shuffle-face';
