@@ -77,6 +77,7 @@ First land the workflow on `edge`. Add this job under `jobs` in `main`'s existin
       source_ref: main
     secrets:
       DEMO_PAGES_TOKEN: ${{ secrets.DEMO_PAGES_TOKEN }}
+      CLOUDFLARE_DEPLOY_HOOK: ${{ secrets.CLOUDFLARE_DEPLOY_HOOK }}
 ```
 
 GitHub [requires a workflow on the default branch for dispatch](https://docs.github.com/en/actions/how-tos/manage-workflow-runs/manually-run-a-workflow). This repository defaults to `main`, whose public file rules exclude `demo-deploy.yml`. Calling the Edge workflow directly keeps the implementation on Edge and reports failures in the same run. The workflow checks [its own ref](https://docs.github.com/en/actions/reference/workflows-and-actions/contexts#job-context) as well as the caller event. Allow the publishing identity to force-push `gh-pages`. Wait for the first successful run to create the branch before connecting a host.
@@ -120,7 +121,7 @@ In **Workers & Pages → Create → Pages**, connect GitHub and select **Shannon
 
 Disable automatic production deployments and preview deployments from other branches. The workflow triggers production explicitly after publishing a verified Main artifact, avoiding duplicate builds and dependence on Git integration events. Leave `DEMO_PAGES_TOKEN` unset for Cloudflare.
 
-In Cloudflare Pages **Settings > Build > Deploy hooks**, create a hook named `Main demo publication` for branch **`gh-pages`**. In GitHub **Settings > Environments**, create `gameshelf-demo` and add its URL as the environment secret **`CLOUDFLARE_DEPLOY_HOOK`**. Restrict this environment to deployment branches `main` and `edge` (the reusable workflow runs on Edge for manual Main publication). The hook is a credential: keep its URL out of source control and logs. Environment secrets are available to the reusable publish job without adding a secret to Main's caller. See [Cloudflare deploy hooks](https://developers.cloudflare.com/pages/configuration/deploy-hooks/).
+In Cloudflare Pages **Settings > Build > Deploy hooks**, create a hook named `Main demo publication` for branch **`gh-pages`**. In GitHub **Settings > Environments**, create `gameshelf-demo` and add its URL as the environment secret **`CLOUDFLARE_DEPLOY_HOOK`**. Restrict this environment to deployment branches `main` and `edge` (the reusable workflow runs on Edge for manual Main publication). The hook is a credential: keep its URL out of source control and logs. Main's caller must explicitly pass `CLOUDFLARE_DEPLOY_HOOK` by name, even though its value exists only in the environment. The reusable publish job then receives the environment value. The declaration is optional so preview callers can omit it; the publishing preflight requires a nonempty value. See [GitHub's reusable environment-secret contract](https://docs.github.com/en/actions/how-tos/reuse-automations/reuse-workflows#using-inputs-and-secrets-in-a-reusable-workflow). See [Cloudflare deploy hooks](https://developers.cloudflare.com/pages/configuration/deploy-hooks/).
 
 The public host remains Cloudflare Pages. The GitHub Pages alternative below requires adapting the host-specific trigger and verification steps.
 
