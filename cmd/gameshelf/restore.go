@@ -317,6 +317,9 @@ func handleLibraryRestore(w http.ResponseWriter, r *http.Request) {
 		var restored serverSettings
 		json.Unmarshal(archive.settings, &restored)
 		restored.onboarding = effective.onboarding
+		restored.lastVersion = effective.lastVersion
+		restored.upgradedFrom = effective.upgradedFrom
+		restored.upgradedTo = effective.upgradedTo
 		effective = restored
 		if record, _ := readPINRecord(); record != nil {
 			effective.Access = &accessPolicy{Rules: record.Rules, Remember: record.Remember}
@@ -344,6 +347,7 @@ func handleLibraryRestore(w http.ResponseWriter, r *http.Request) {
 		effective.SetupCompleted = true
 		effective.SetupStatus = "complete"
 		effective.captureOnboarding()
+		stampCurrentVersion(&effective)
 	}
 	writeSettings := settingsSelected || firstSetup
 	if writeSettings {

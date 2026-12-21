@@ -28,8 +28,9 @@ COPY web/ ./web/
 
 ARG GAMESHELF_BUILD_VERSION=Development
 ARG GAMESHELF_BUILD_CHANNEL=development
+ARG GAMESHELF_RELEASE_NOTES_B64=
 RUN CGO_ENABLED=0 GOOS=linux GOARCH=amd64 go build \
-    -ldflags "-X main.buildVersion=${GAMESHELF_BUILD_VERSION} -X main.buildChannel=${GAMESHELF_BUILD_CHANNEL}" \
+    -ldflags "-X main.buildVersion=${GAMESHELF_BUILD_VERSION} -X main.buildChannel=${GAMESHELF_BUILD_CHANNEL} -X main.buildReleaseNotesB64=${GAMESHELF_RELEASE_NOTES_B64}" \
     -o gameshelf ./cmd/gameshelf
 
 # Userspace NFS adapter; the app never mounts filesystems or needs extra capabilities.

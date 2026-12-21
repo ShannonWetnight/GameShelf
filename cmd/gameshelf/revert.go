@@ -12,7 +12,10 @@ import (
 // accept it from a settings request or include it in a portable backup.
 type storedSettings struct {
 	serverSettings
-	Onboarding json.RawMessage `json:"onboardingDefaults,omitempty"`
+	Onboarding   json.RawMessage `json:"onboardingDefaults,omitempty"`
+	LastVersion  string          `json:"lastVersion,omitempty"`
+	UpgradedFrom string          `json:"upgradedFrom,omitempty"`
+	UpgradedTo   string          `json:"upgradedTo,omitempty"`
 }
 
 type onboardingDefaults struct {
@@ -24,7 +27,7 @@ type onboardingDefaults struct {
 }
 
 func (s serverSettings) forStorage() storedSettings {
-	return storedSettings{s, s.onboarding}
+	return storedSettings{s, s.onboarding, s.lastVersion, s.upgradedFrom, s.upgradedTo}
 }
 
 func (s serverSettings) resettableSettings() onboardingDefaults {
