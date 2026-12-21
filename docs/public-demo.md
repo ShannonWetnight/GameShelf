@@ -57,7 +57,9 @@ python3 -m http.server 8088 --directory dist/preview
 
 ## Auto-Updating Deployment Pipeline
 
-After the one-time hook below is installed, a push to `main` runs `public-files` and then calls [Deploy live demo](../.github/workflows/demo-deploy.yml) on `edge`. The read-only build job checks out Edge tooling and the latest `main` separately, builds from `source/web`, verifies `dist/demo`, removes the build marker and saves a seven-day artifact. The publish job downloads that artifact by ID and force-pushes one parentless commit to **`gh-pages` only**. Its message identifies the frontend ref and exact commit. Treat that branch as disposable. It contains the static site, `CNAME` and `.nojekyll`. No generated files, demo scripts or deployment workflow are promoted to `main`.
+After the one-time hooks below are installed, a push to `main` runs `public-files` and then calls [Deploy live demo](../.github/workflows/demo-deploy.yml) on `edge`. The read-only build job checks out Edge tooling and the latest `main` separately, builds from `source/web`, verifies `dist/demo`, removes the build marker and saves a seven-day artifact. Only `source_ref: main` may publish; Edge and tag refs require `dry_run: true`. Edge supplies demo tooling, while the application frontend comes from Main. 
+
+The publish job uses the `gameshelf-demo` GitHub environment, requires its `CLOUDFLARE_DEPLOY_HOOK` secret, downloads that artifact by ID and force-pushes one parentless commit to **`gh-pages` only**. It explicitly triggers Cloudflare and waits for the public styles, themes and demo runtime to match the verified artifact byte-for-byte. Missing configuration, a rejected trigger or stale public assets fails the run. Its message identifies the frontend ref and exact commit. Treat that branch as disposable. It contains the static site, `CNAME` and `.nojekyll`. No generated files, demo scripts or deployment workflow are promoted to `main`.
 
 ### One-time hook on main
 
@@ -99,7 +101,7 @@ GitHub checks the reusable workflow's requested permissions before evaluating jo
 
 Run `gh workflow run edge.yml --ref main -f preview_ref=edge` from the repository. Choose `main`, `edge` or a stable tag such as `v2.2.0`. Download the artifact from Actions and serve the extracted files locally.
 
-If `demo-deploy.yml` is registered on the default branch, the direct dispatch equivalent is `gh workflow run demo-deploy.yml --ref edge -f source_ref=main -f dry_run=true`. Direct dispatch defaults to publishing when `dry_run` is omitted.
+If `demo-deploy.yml` is registered on the default branch, the direct dispatch equivalent is `gh workflow run demo-deploy.yml --ref edge -f source_ref=main -f dry_run=true`. Direct dispatch defaults to publishing Main when `dry_run` is omitted; other source refs require `dry_run: true`.
 
 ### Option A: Cloudflare Pages (Recommended)
 
@@ -116,7 +118,11 @@ In **Workers & Pages → Create → Pages**, connect GitHub and select **Shannon
 | Build output directory | `/` |
 | Custom domain | `gameshelf.shannonwetnight.com` |
 
-Enable automatic production deployments and disable preview deployments from other branches to avoid serving source checkouts. Cloudflare picks up each published commit through its Git integration. Leave `DEMO_PAGES_TOKEN` unset for Cloudflare.
+Disable automatic production deployments and preview deployments from other branches. The workflow triggers production explicitly after publishing a verified Main artifact, avoiding duplicate builds and dependence on Git integration events. Leave `DEMO_PAGES_TOKEN` unset for Cloudflare.
+
+In Cloudflare Pages **Settings > Build > Deploy hooks**, create a hook named `Main demo publication` for branch **`gh-pages`**. In GitHub **Settings > Environments**, create `gameshelf-demo` and add its URL as the environment secret **`CLOUDFLARE_DEPLOY_HOOK`**. Restrict this environment to deployment branches `main` and `edge` (the reusable workflow runs on Edge for manual Main publication). The hook is a credential: keep its URL out of source control and logs. Environment secrets are available to the reusable publish job without adding a secret to Main's caller. See [Cloudflare deploy hooks](https://developers.cloudflare.com/pages/configuration/deploy-hooks/).
+
+The public host remains Cloudflare Pages. The GitHub Pages alternative below requires adapting the host-specific trigger and verification steps.
 
 #### 2. Custom Domain & DNS Record
 1. In your Pages project, open **Custom domains → Set up a custom domain** and enter `gameshelf.shannonwetnight.com`.

@@ -15,6 +15,26 @@ spec.loader.exec_module(verify)
 
 
 class VerifyRunnerTests(unittest.TestCase):
+    def test_demo_publication_rejects_development_refs(self):
+        workflow = (Path(__file__).parents[1] / '.github/workflows/demo-deploy.yml').read_text()
+        start = workflow.index('          set -euo pipefail')
+        end = workflow.index('      - uses:', start)
+        script = '\n'.join(line[10:] for line in workflow[start:end].splitlines())
+        bash = 'bash' if os.name == 'posix' else r'C:\Program Files\Git\bin\bash.exe'
+        if os.name != 'posix' and not Path(bash).exists():
+            self.skipTest('Git Bash required to exercise workflow validation')
+        with tempfile.TemporaryDirectory() as directory:
+            for ref in ('main', 'edge', 'v2.2.0', 'untrusted'):
+                for dry_run in ('true', 'false'):
+                    env = dict(os.environ, SOURCE_REF=ref, DRY_RUN=dry_run,
+                               GITHUB_REPOSITORY='ShannonWetnight/GameShelf',
+                               WORKFLOW_REF='ShannonWetnight/GameShelf/.github/workflows/demo-deploy.yml@refs/heads/edge',
+                               GITHUB_EVENT_NAME='workflow_dispatch', GITHUB_REF='refs/heads/edge',
+                               GITHUB_OUTPUT=(Path(directory) / 'output').as_posix())
+                    result = subprocess.run([bash, '-c', script], env=env, capture_output=True, text=True)
+                    allowed = ref == 'main' or (dry_run == 'true' and ref in ('edge', 'v2.2.0'))
+                    self.assertEqual(result.returncode == 0, allowed, (ref, dry_run, result.stderr))
+
     def setUp(self):
         # Simulated failures must not appear in the real Actions summary.
         env = patch.dict(os.environ, GITHUB_STEP_SUMMARY='')
