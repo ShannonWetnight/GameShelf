@@ -1,4 +1,5 @@
 """Release failure cases; no credentials, registry, or Docker daemon required."""
+import base64
 import importlib.util
 import json
 import os
@@ -140,6 +141,8 @@ class ReleaseTests(unittest.TestCase):
                 self.assertIn('-123.2-aaaaaaaaaaaa', metadata['version'])
                 self.assertEqual(metadata['previous_version'], 'edge-previous')
                 self.assertEqual(Path('dist/RELEASE-NOTES.md').read_text(), release.render_notes(metadata['version'], '## Fixed\n\n- Fix refresh failures.'))
+                env_lines = dict(line.split('=', 1) for line in Path('env').read_text().splitlines() if '=' in line)
+                self.assertEqual(base64.b64decode(env_lines['RELEASE_NOTES_B64']).decode('utf-8'), '## Fixed\n\n- Fix refresh failures.')
             finally:
                 os.chdir(previous)
 

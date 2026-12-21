@@ -1194,3 +1194,66 @@ test('offline games label cached metadata and block download actions', async () 
 test('manual refresh cooldown preserves the current catalog without a failed-refresh state',async()=>{
  const ui=app();ui.start();ui.requests[0].resolve(response(games));await settle();ui.search('alpha');const before=[...ui.cards()];ui.click('gs-refresh-trigger');ui.requests[1].resolve({ok:false,status:429,headers:{get:()=> '9'}});await settle();assert.deepEqual(ui.cards(),before);assert.equal(ui.hidden('error-state'),true);assert.notEqual(ui.element('gs-logo-text').textContent,'FAILED');assert.match(ui.element('notification-text').textContent,/wait 9 seconds/);
 });
+
+test('release notes popup opens once on forward version jumps and legacy upgrades, never on fresh installs or rollbacks', async () => {
+  const sampleNotes = '## Changes\n\n- Keep `/data` on persistent storage.\n- Avoid `<script>alert(1)</script>` HTML injection.\n\n## Added\n\n- **Family Profiles** with *custom* roles.\n';
+
+  // 1. Fresh install (no prior browser state, server upgraded=false) stays closed and seeds version.
+  const freshStorage = new Map();
+  const fresh = app({ version: 'v2.2.0', channel: 'stable', releaseNotes: sampleNotes }, freshStorage);
+  fresh.start();
+  await settle();
+  assert.notEqual(fresh.element('release-notes-dialog').open, true);
+  assert.equal(freshStorage.get('gameshelf:last-seen-version'), 'v2.2.0');
+
+  // 2. Forward jump v2.1.3 -> v2.2.0 opens once, renders safe DOM markdown, and persists on dismiss.
+  const jumpStorage = new Map([['gameshelf:last-seen-version', 'v2.1.3']]);
+  const jumped = app({ version: 'v2.2.0', channel: 'stable', releaseNotes: sampleNotes }, jumpStorage);
+  jumped.start();
+  await settle();
+  assert.equal(jumped.element('release-notes-dialog').open, true);
+  assert.equal(jumped.element('release-notes-title').textContent, 'GameShelf Updated!');
+  assert.equal(jumped.element('release-notes-subtitle').textContent, "What's new in v2.2.0:");
+  assert.equal(jumped.element('release-notes-link').hidden, false);
+  assert.equal(jumped.element('release-notes-link').href, 'https://github.com/ShannonWetnight/GameShelf/releases/tag/v2.2.0');
+  const sections = jumped.element('release-notes-body').children;
+  assert.equal(sections.length, 2);
+  assert.equal(sections[0].children[0].textContent, 'Changes');
+  assert.equal(sections[1].children[0].textContent, 'Added');
+  // Verify inline code rendered as CODE elements without writing raw HTML.
+  const firstItem = sections[0].children[1].children[0];
+  assert.ok(firstItem.children.some(child => child.tagName === 'CODE' && child.textContent === '/data'));
+  assert.equal(jumped.element('release-notes-body').htmlWrites || 0, 0);
+  jumped.click('release-notes-dismiss');
+  assert.equal(jumped.element('release-notes-dialog').open, false);
+  assert.equal(jumpStorage.get('gameshelf:last-seen-version'), 'v2.2.0');
+
+  // 3. Reopening on the same version after dismissal does NOT reopen.
+  const repeat = app({ version: 'v2.2.0', channel: 'stable', releaseNotes: sampleNotes, upgraded: true, previousVersion: 'v2.1.3' }, jumpStorage);
+  repeat.start();
+  await settle();
+  assert.notEqual(repeat.element('release-notes-dialog').open, true);
+
+  // 4. Server-reported legacy upgrade opens even in a brand-new browser.
+  const legacyServerStorage = new Map();
+  const legacyServer = app({ version: 'v2.2.0', channel: 'stable', releaseNotes: sampleNotes, upgraded: true, previousVersion: 'legacy' }, legacyServerStorage);
+  legacyServer.start();
+  await settle();
+  assert.equal(legacyServer.element('release-notes-dialog').open, true);
+  legacyServer.click('release-notes-close');
+  assert.equal(legacyServerStorage.get('gameshelf:last-seen-version'), 'v2.2.0');
+
+  // 5. Prior browser preferences without last-seen-version (e.g. upgraded from v2.1.3 without persistent /data) opens once.
+  const legacyBrowserStorage = new Map([['gameshelf:view', 'grid']]);
+  const legacyBrowser = app({ version: 'v2.2.0', channel: 'stable', releaseNotes: sampleNotes }, legacyBrowserStorage);
+  legacyBrowser.start();
+  await settle();
+  assert.equal(legacyBrowser.element('release-notes-dialog').open, true);
+
+  // 6. Downgrade (v2.3.0 -> v2.2.0) must NOT open.
+  const rollbackStorage = new Map([['gameshelf:last-seen-version', 'v2.3.0']]);
+  const rollback = app({ version: 'v2.2.0', channel: 'stable', releaseNotes: sampleNotes }, rollbackStorage);
+  rollback.start();
+  await settle();
+  assert.notEqual(rollback.element('release-notes-dialog').open, true);
+});

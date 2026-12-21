@@ -32,7 +32,8 @@ runs:
         mkdir -p reports "$CI_CACHE_ROOT/go/build" "$CI_CACHE_ROOT/go/mod"
         chmod -R a+rwX "$CI_CACHE_ROOT/go"
         args=(--platform linux/amd64 --load --build-arg "GAMESHELF_BUILD_VERSION=$VERSION"
-          --build-arg "GAMESHELF_BUILD_CHANNEL=$CHANNEL" --build-arg "GAMESHELF_SECURITY_EPOCH=$CI_CACHE_DATE")
+          --build-arg "GAMESHELF_BUILD_CHANNEL=$CHANNEL" --build-arg "GAMESHELF_RELEASE_NOTES_B64=${RELEASE_NOTES_B64:-}"
+          --build-arg "GAMESHELF_SECURITY_EPOCH=$CI_CACHE_DATE")
         if [[ -f "$CI_CACHE_ROOT/docker/index.json" ]]; then args+=(--cache-from "type=local,src=$CI_CACHE_ROOT/docker"); fi
         export_args=()
         if [[ "$GITHUB_EVENT_NAME" == push && "$GITHUB_REF" == refs/heads/edge && "$CACHE_HIT" != true ]]; then

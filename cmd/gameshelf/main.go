@@ -699,20 +699,6 @@ func findCover(dir string) string {
 
 // -------- Handlers --------
 
-func handleVersion(w http.ResponseWriter, r *http.Request) {
-	if r.Method != http.MethodGet {
-		http.Error(w, "method not allowed", http.StatusMethodNotAllowed)
-		return
-	}
-	w.Header().Set("Content-Type", "application/json")
-	if err := json.NewEncoder(w).Encode(struct {
-		Version string `json:"version"`
-		Channel string `json:"channel"`
-	}{buildVersion, buildChannel}); err != nil {
-		logEvent("errors", "encode version: %v", err)
-	}
-}
-
 type backupOptions struct {
 	IncludeState    bool
 	IncludeLogs     bool
@@ -1590,7 +1576,10 @@ func sanitizeFilename(name string) string {
 }
 
 type serverSettings struct {
-	onboarding json.RawMessage // private to the local settings file
+	onboarding   json.RawMessage // private to the local settings file
+	lastVersion  string          // private to the local settings file
+	upgradedFrom string          // private to the local settings file
+	upgradedTo   string          // private to the local settings file
 	Access *accessPolicy `json:"access,omitempty"`
 	Health *healthOptions `json:"health,omitempty"`
 	SetupCompleted bool `json:"setupCompleted,omitempty"`
@@ -1812,8 +1801,10 @@ func initializeServerSettings() serverSettings {
 	setupRequired.Store(false)
 	log.SetOutput(io.MultiWriter(os.Stdout, &applicationLogs))
 	value := defaults
+	settingsExisted := false
 	contents, err := os.ReadFile(settingsFile())
 	if err == nil {
+		settingsExisted = true
 		disk := storedSettings{serverSettings: value}
 		if jsonErr := json.Unmarshal(contents, &disk); jsonErr != nil || validateServerSettings(disk.serverSettings) != nil {
 			logEvent("errors", "invalid saved server settings; using container defaults")
@@ -1821,10 +1812,14 @@ func initializeServerSettings() serverSettings {
 		} else {
 			value = disk.serverSettings
 			value.onboarding = disk.Onboarding
+			value.lastVersion = disk.LastVersion
+			value.upgradedFrom = disk.UpgradedFrom
+			value.upgradedTo = disk.UpgradedTo
 		}
 	} else if !os.IsNotExist(err) {
 		logEvent("errors", "server settings unavailable: %v", err)
 	}
+	versionChanged := reconcileReleaseVersion(&value, settingsExisted || hasPriorDataFiles(settingsHome))
 	settingsMu.Lock()
 	value.LogOptions = normalizeLogOptions(value.LogOptions)
 	configuredSettings = value
@@ -1832,6 +1827,11 @@ func initializeServerSettings() serverSettings {
 	verboseLogging.Store(value.Verbose)
 	applicationLogs.Configure(value.LogOptions)
 	setupRequired.Store(needsFirstSetup(value))
+	if versionChanged && !setupRequired.Load() {
+		if err := saveJSONFile(settingsFile(), value.forStorage(), 0600); err != nil {
+			logEvent("errors", "save version state: %v", err)
+		}
+	}
 	return value
 }
 
@@ -1883,6 +1883,9 @@ func handleServerSettings(w http.ResponseWriter, r *http.Request) {
 		settingsMu.RUnlock()
 		value.Access = publicAccessPolicy(old.Access)
 		value.onboarding = old.onboarding
+		value.lastVersion = old.lastVersion
+		value.upgradedFrom = old.upgradedFrom
+		value.upgradedTo = old.upgradedTo
 		value.SetupCompleted = old.SetupCompleted
 		value.SetupStatus = old.SetupStatus
 		if view := profileView(r); view != nil && !view.Profile.UsesGuardianPIN {

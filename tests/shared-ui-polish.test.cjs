@@ -1080,3 +1080,99 @@ test('game cards, profile tiles, and comparable major boxes use softened hover a
  assert.equal(r.avatarOption.hasSoftRing,true,JSON.stringify(r.avatarOption));
  assert.equal(r.avatarOption.hasCheckmark,true,JSON.stringify(r.avatarOption));
 });
+
+test('release notes update popup respects all themes, viewports, UI scaling, scrolling, and focus recovery',()=>{
+ const longNotes=[
+  '## Changes',
+  '',
+  '- Redesigned settings, profile navigation, keyboard controls, and mobile layouts.',
+  '- Keep `/data` on persistent storage so settings, profiles, and edited artwork survive updates.',
+  '',
+  '## Fixed',
+  '',
+  '- Restored `GAMESHELF_ADDR` so upgrades preserve custom listener addresses.',
+  '- Fixed mobile grid, list, and dice-roll spacing across narrow viewports.',
+  '',
+  '## Added',
+  '',
+  ...Array.from({length:12},(_,i)=>`- Feature highlight ${i+1} with readable wrapping across narrow and wide layouts.`),
+  '',
+  '## Security',
+  '',
+  '- Added server-enforced profile permissions, Guardian approvals, and login rate limits.'
+ ].join('\n');
+
+ for(const [width,height,scales] of [[1280,900,[1,1.25,1.5]],[390,844,[1]],[320,640,[1]]]){
+  const r=fullUI(`
+   const notes=${JSON.stringify(longNotes)};
+   result.opened=GameShelfReleaseNotes.open({version:'v2.2.0',channel:'stable',releaseNotes:notes,upgraded:true,previousVersion:'v2.1.3'});
+   const dlg=$('release-notes-dialog'),body=$('release-notes-body'),closeBtn=$('release-notes-close'),dismiss=$('release-notes-dismiss'),link=$('release-notes-link'),heading=$('release-notes-title');
+   result.subtitle=$('release-notes-subtitle').textContent;
+   result.linkHref=link.href;
+   result.linkVisible=!link.hidden;
+   result.sections=body.querySelectorAll('.gs-release-notes-section').length;
+   result.codes=body.querySelectorAll('code').length;
+   result.initialFocus=document.activeElement?.id||'';
+   result.checks=[];
+   const themes=Array.from($('theme-select').options,o=>o.value).filter(t=>!['system','random'].includes(t));
+   const scales=${JSON.stringify(scales)};
+   for(const scale of scales){
+    uiScale=scale;applyUIScale();
+    for(const theme of (scale===1?themes:['classic','light','cartridge','winter'])){
+     document.documentElement.dataset.theme=theme;
+     await new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve)));
+     const box=dlg.getBoundingClientRect(),bBox=body.getBoundingClientRect(),cBox=closeBtn.getBoundingClientRect(),dBox=dismiss.getBoundingClientRect(),hBox=heading.getBoundingClientRect(),lBox=link.getBoundingClientRect();
+     const cs=getComputedStyle(dlg);
+     result.checks.push({
+      theme,scale,
+      inViewport:box.left>=-1&&box.right<=innerWidth+1&&box.top>=-1&&box.bottom<=innerHeight+1,
+      noHorizOverflow:dlg.scrollWidth<=dlg.clientWidth+1&&body.scrollWidth<=body.clientWidth+1,
+      bodyScrollable:body.scrollHeight>body.clientHeight,
+      footerBelowBody:dBox.top>=bBox.bottom-1,
+      headingClearOfClose:hBox.right<=cBox.left+1,
+      dismissSize:Math.min(dBox.width,dBox.height),
+      linkHeight:lBox.height,
+      bg:cs.backgroundColor,
+      color:cs.color
+     });
+    }
+   }
+   // Preserves open state and scroll offset when switching themes mid-read.
+   uiScale=1;applyUIScale();
+   body.scrollTop=60;
+   document.documentElement.dataset.theme='light';
+   await pause(30);
+   result.scrollKept=dlg.open&&body.scrollTop>=50;
+   await waitForClose(dlg,()=>dismiss.click(),'release notes closed');
+   result.persisted=localStorage.getItem('gameshelf:last-seen-version');
+   result.returnFocus=document.activeElement?.id||'';
+  `,{width,height,live:true,motion:0});
+
+  assert.equal(r.opened,true);
+  assert.equal(r.subtitle,"What's new in v2.2.0:");
+  assert.equal(r.linkVisible,true);
+  assert.equal(r.linkHref,'https://github.com/ShannonWetnight/GameShelf/releases/tag/v2.2.0');
+  assert.equal(r.sections,4);
+  assert.equal(r.codes,2);
+  assert.equal(r.initialFocus,'release-notes-dismiss');
+  assert.equal(r.scrollKept,true);
+  assert.equal(r.persisted,'v2.2.0');
+  assert.equal(r.returnFocus,'search-input');
+
+  const classicCheck=r.checks.find(c=>c.theme==='classic'&&c.scale===1);
+  const lightCheck=r.checks.find(c=>c.theme==='light'&&c.scale===1);
+  assert.notEqual(classicCheck.bg,lightCheck.bg,'Release notes dialog must adopt active theme background');
+  assert.notEqual(classicCheck.color,lightCheck.color,'Release notes dialog must adopt active theme text color');
+
+  for(const c of r.checks){
+   assert.equal(c.inViewport,true,JSON.stringify({width,height,c}));
+   assert.equal(c.noHorizOverflow,true,JSON.stringify({width,height,c}));
+   assert.equal(c.footerBelowBody,true,JSON.stringify({width,height,c}));
+   assert.equal(c.headingClearOfClose,true,JSON.stringify({width,height,c}));
+   if(width<=680){
+    assert.ok(c.dismissSize>=44,JSON.stringify({width,c}));
+    assert.ok(c.linkHeight>=44,JSON.stringify({width,c}));
+   }
+  }
+ }
+});

@@ -87,10 +87,10 @@ def check(image, root, port, expected, *, user=None, group=None, interval="0",
             assert str(group) in docker("exec", cid, "id", "-G").split()
         assert len(games) == expected, games
         version = json.loads(get("/api/version"))
-        assert version == {
-            "version": os.getenv("VERSION", "Development"),
-            "channel": os.getenv("CHANNEL", "development"),
-        }, version
+        assert version.get("version") == os.getenv("VERSION", "Development"), version
+        assert version.get("channel") == os.getenv("CHANNEL", "development"), version
+        if os.getenv("RELEASE_NOTES_B64"):
+            assert isinstance(version.get("releaseNotes"), str) and version["releaseNotes"].strip(), version
         assert b"GameShelf" in get("/")
         assert get("/app.js")
         assert get("/styles.css")
