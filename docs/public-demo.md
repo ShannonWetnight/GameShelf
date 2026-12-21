@@ -57,7 +57,7 @@ python3 -m http.server 8088 --directory dist/preview
 
 ## Auto-Updating Deployment Pipeline
 
-After the one-time hooks below are installed, a push to `main` runs `public-files` and then calls [Deploy live demo](../.github/workflows/demo-deploy.yml) on `edge`. The read-only build job checks out Edge tooling and the latest `main` separately, builds from `source/web`, verifies `dist/demo`, removes the build marker and saves a seven-day artifact. Only `source_ref: main` may publish; Edge and tag refs require `dry_run: true`. Edge supplies demo tooling, while the application frontend comes from Main. 
+After the one-time hooks below are installed, a push to `main` runs `public-files` and then calls [Deploy live demo](../.github/workflows/demo-deploy.yml) on `edge`. The read-only build job checks out Edge tooling and the latest `main` separately, builds from `source/web`, verifies `dist/demo`, removes the build marker and saves a seven-day artifact. Only `source_ref: main` may publish; Edge and tag refs require `dry_run: true`. Edge supplies demo tooling, while the application frontend comes from Main.
 
 The publish job uses the `gameshelf-demo` GitHub environment, requires its `CLOUDFLARE_DEPLOY_HOOK` secret, downloads that artifact by ID and force-pushes one parentless commit to **`gh-pages` only**. It explicitly triggers Cloudflare and waits for the public styles, themes and demo runtime to match the verified artifact byte-for-byte. Missing configuration, a rejected trigger or stale public assets fails the run. Its message identifies the frontend ref and exact commit. Treat that branch as disposable. It contains the static site, `CNAME` and `.nojekyll`. No generated files, demo scripts or deployment workflow are promoted to `main`.
 
